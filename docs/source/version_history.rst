@@ -39,6 +39,8 @@ New Features
    (connorlee77)
 #. Do not restrict :class:`Grid1D` and :class:`Grid2D` output to ``double``.
    (Sergiu Deitsch)
+#. Allow :class:`AutoDiffFirstOrderFunction` to set the number of parameters
+   at runtime using ``DYNAMIC``. (Sergiu Deitsch)
 #. Allow :func:`AngleAxisRotatePoint` to be applied in-place. (Sergiu Deitsch
    & @CatInTheRain)
 #. Allow specifying the memory layout of quaternion coefficients via a

@@ -54,10 +54,12 @@ Modeling
    automatic differentiation. To get an automatically differentiated function,
    define a functor with a templated ``operator()`` that takes
    ``const T* const parameters`` and writes the scalar objective to ``T* cost``.
+   The number of parameters can be specified either at compile time or at
+   runtime using ``DYNAMIC``.
 
    .. code-block:: c++
 
-      template <typename FirstOrderFunctor, int kNumParameters>
+      template <typename FirstOrderFunctor, int kNumParameters, int Stride = 4>
       class AutoDiffFirstOrderFunction : public FirstOrderFunction {
        public:
         template <class... Args>
@@ -66,7 +68,21 @@ Modeling
             std::unique_ptr<FirstOrderFunctor> functor);
         explicit AutoDiffFirstOrderFunction(FirstOrderFunctor* functor,
                                             Ownership ownership = TAKE_OWNERSHIP);
+        explicit AutoDiffFirstOrderFunction(
+            std::unique_ptr<FirstOrderFunctor> functor,
+            int num_parameters);
+        explicit AutoDiffFirstOrderFunction(FirstOrderFunctor* functor,
+                                            int num_parameters,
+                                            Ownership ownership = TAKE_OWNERSHIP);
       };
+
+   With ``kNumParameters`` set to ``DYNAMIC``, the last two constructors set
+   the number of parameters, and the gradient is computed in passes of
+   ``Stride`` partial derivatives each, as in
+   :class:`DynamicAutoDiffCostFunction`. The functor is then evaluated once per
+   pass, so the cost of the gradient grows with the number of parameters.
+   ``Stride`` applies only to ``DYNAMIC``, since a fixed number of parameters
+   is differentiated in a single pass.
 
 
 :class:`NumericDiffFirstOrderFunction`

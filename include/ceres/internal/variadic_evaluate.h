@@ -94,14 +94,15 @@ EIGEN_STRONG_INLINE bool VariadicEvaluate(const Functor& functor,
   }
 }
 
-// When differentiating dynamically sized CostFunctions, VariadicEvaluate
-// expects a functor with the signature:
+// When differentiating dynamically sized CostFunctions, VariadicEvaluate and
+// DynamicAutoDiffCostFunction expect a functor with the signature:
 //
-// bool operator()(double const* const* parameters, double* cost) const
+// bool operator()(T const* const* parameters, T* cost) const
 //
-// However for NumericDiffFirstOrderFunction, the functor has the signature
+// However for NumericDiffFirstOrderFunction and AutoDiffFirstOrderFunction, the
+// functor has the signature
 //
-// bool operator()(double const* parameters, double* cost) const
+// bool operator()(T const* parameters, T* cost) const
 //
 // This thin wrapper adapts the latter to the former.
 template <typename Functor>
@@ -109,7 +110,8 @@ class FirstOrderFunctorAdapter {
  public:
   explicit FirstOrderFunctorAdapter(const Functor& functor)
       : functor_(functor) {}
-  bool operator()(double const* const* parameters, double* cost) const {
+  template <typename T>
+  bool operator()(T const* const* parameters, T* cost) const {
     return functor_(*parameters, cost);
   }
 

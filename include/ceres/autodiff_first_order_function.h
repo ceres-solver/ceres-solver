@@ -36,9 +36,12 @@
 #include <utility>
 
 #include "Eigen/Core"
+#include "absl/log/check.h"
+#include "ceres/dynamic_autodiff_cost_function.h"
 #include "ceres/eigen.h"
 #include "ceres/first_order_function.h"
 #include "ceres/internal/autodiff.h"
+#include "ceres/internal/variadic_evaluate.h"
 #include "ceres/jet.h"
 #include "ceres/types.h"
 
@@ -99,24 +102,47 @@ namespace ceres {
 // "QuadraticCostFunctor", "4", describe the functor as computing a
 // 1-dimensional output from a four dimensional vector.
 //
+// If the number of parameters is not known at compile time, pass DYNAMIC as
+// the template argument and the number of parameters to the constructor:
+//
+//    auto function = std::make_unique<
+//        AutoDiffFirstOrderFunction<QuadraticCostFunctor, DYNAMIC>>(
+//            std::make_unique<QuadraticCostFunctor>(1.0), 4);
+//
+// The gradient is then computed in passes of Stride partial derivatives each,
+// four by default, which evaluate the functor once per pass, as
+// DynamicAutoDiffCostFunction does. Stride applies only to DYNAMIC, since a
+// fixed number of parameters is differentiated in a single pass.
+//
 // WARNING: Since the functor will get instantiated with different types for
 // T, you must convert from other numeric types to T before mixing
 // computations with other variables of type T. In the example above, this is
 // seen where instead of using a_ directly, a_ is wrapped with T(a_).
 
-template <typename FirstOrderFunctor, int kNumParameters>
+namespace internal {
+// Partial derivatives per pass of AutoDiffFirstOrderFunction with DYNAMIC.
+inline constexpr int kDefaultFirstOrderStride = 4;
+}  // namespace internal
+
+template <typename FirstOrderFunctor,
+          int kNumParameters,
+          int Stride = internal::kDefaultFirstOrderStride>
 class AutoDiffFirstOrderFunction final : public FirstOrderFunction {
  public:
   // Takes ownership of functor by default.
   explicit AutoDiffFirstOrderFunction(
       std::unique_ptr<FirstOrderFunctor> functor)
-      : AutoDiffFirstOrderFunction(std::move(functor), TAKE_OWNERSHIP) {
-    static_assert(kNumParameters > 0, "kNumParameters must be positive");
+      : AutoDiffFirstOrderFunction(
+            std::move(functor), TAKE_OWNERSHIP, kNumParameters) {
+    static_assert(kNumParameters != DYNAMIC,
+                  "With DYNAMIC, pass the number of parameters to the "
+                  "constructor.");
   }
 
   // Constructs the FirstOrderFunctor on the heap and takes ownership.
   template <typename... Args,
             typename = std::enable_if_t<
+                (kNumParameters != DYNAMIC) &&
                 std::is_constructible_v<FirstOrderFunctor, Args&&...>>>
   explicit AutoDiffFirstOrderFunction(Args&&... args)
       // NOTE We explicitly use direct initialization using parentheses instead
@@ -124,15 +150,40 @@ class AutoDiffFirstOrderFunction final : public FirstOrderFunction {
       // warnings.
       : AutoDiffFirstOrderFunction(
             std::make_unique<FirstOrderFunctor>(std::forward<Args>(args)...),
-            TAKE_OWNERSHIP) {}
+            TAKE_OWNERSHIP,
+            kNumParameters) {}
 
   // Takes ownership of functor if ownership == TAKE_OWNERSHIP.
   explicit AutoDiffFirstOrderFunction(FirstOrderFunctor* functor,
                                       Ownership ownership = TAKE_OWNERSHIP)
       : AutoDiffFirstOrderFunction(std::unique_ptr<FirstOrderFunctor>(functor),
-                                   ownership) {
-    static_assert(kNumParameters > 0, "kNumParameters must be positive");
+                                   ownership,
+                                   kNumParameters) {
+    static_assert(kNumParameters != DYNAMIC,
+                  "With DYNAMIC, pass the number of parameters to the "
+                  "constructor.");
   }
+
+  // Constructor for the case where the number of parameters is specified at
+  // run time. Takes ownership of functor.
+  explicit AutoDiffFirstOrderFunction(
+      std::unique_ptr<FirstOrderFunctor> functor, int num_parameters)
+      : AutoDiffFirstOrderFunction(
+            std::move(functor), TAKE_OWNERSHIP, num_parameters) {}
+
+  // Constructor for the case where the number of parameters is specified at
+  // run time. Takes ownership of functor if ownership == TAKE_OWNERSHIP.
+  explicit AutoDiffFirstOrderFunction(FirstOrderFunctor* functor,
+                                      int num_parameters,
+                                      Ownership ownership = TAKE_OWNERSHIP)
+      : AutoDiffFirstOrderFunction(std::unique_ptr<FirstOrderFunctor>(functor),
+                                   ownership,
+                                   num_parameters) {}
+
+  // Ownership converts to int, so without this overload the ownership would
+  // silently become the number of parameters.
+  AutoDiffFirstOrderFunction(std::unique_ptr<FirstOrderFunctor> functor,
+                             Ownership ownership) = delete;
 
   AutoDiffFirstOrderFunction(const AutoDiffFirstOrderFunction&) = delete;
   AutoDiffFirstOrderFunction& operator=(const AutoDiffFirstOrderFunction&) =
@@ -155,39 +206,75 @@ class AutoDiffFirstOrderFunction final : public FirstOrderFunction {
       return (*functor_)(parameters, cost);
     }
 
-    using JetT = Jet<double, kNumParameters>;
-    internal::ArraySelector<JetT,
-                            kNumParameters,
-                            CERES_AUTODIFF_MAX_PARAMETERS_ON_STACK>
-        x(kNumParameters);
-    internal::Make1stOrderPerturbation<kNumParameters, 0>(parameters,
-                                                          x.data());
+    if constexpr (kNumParameters == DYNAMIC) {
+      return cost_function_->Evaluate(&parameters, cost, &gradient);
+    } else {
+      using JetT = Jet<double, kNumParameters>;
+      internal::ArraySelector<JetT,
+                              kNumParameters,
+                              CERES_AUTODIFF_MAX_PARAMETERS_ON_STACK>
+          x(kNumParameters);
+      internal::Make1stOrderPerturbation<kNumParameters, 0>(parameters,
+                                                            x.data());
 
-    JetT output;
-    output.a = kImpossibleValue;
-    output.v.setConstant(kImpossibleValue);
+      JetT output;
+      output.a = kImpossibleValue;
+      output.v.setConstant(kImpossibleValue);
 
-    if (!(*functor_)(x.data(), &output)) {
-      return false;
+      if (!(*functor_)(x.data(), &output)) {
+        return false;
+      }
+
+      *cost = output.a;
+      Eigen::Map<Eigen::Matrix<double, kNumParameters, 1>>(
+          gradient, kNumParameters) = output.v;
+      return true;
     }
-
-    *cost = output.a;
-    Eigen::Map<Eigen::Matrix<double, kNumParameters, 1>>(
-        gradient, kNumParameters) = output.v;
-    return true;
   }
 
-  int NumParameters() const override { return kNumParameters; }
+  int NumParameters() const override { return num_parameters_; }
 
   const FirstOrderFunctor& functor() const { return *functor_; }
 
  private:
+  // Reuses the strided evaluation of DynamicAutoDiffCostFunction by treating
+  // the cost as the only residual of a single parameter block. Its Jacobian, a
+  // row vector, is the gradient.
+  using DynamicCostFunction = DynamicAutoDiffCostFunction<
+      internal::FirstOrderFunctorAdapter<FirstOrderFunctor>,
+      Stride>;
+
   AutoDiffFirstOrderFunction(std::unique_ptr<FirstOrderFunctor> functor,
-                             Ownership ownership)
-      : functor_(std::move(functor)), ownership_(ownership) {}
+                             Ownership ownership,
+                             int num_parameters)
+      : functor_(std::move(functor)),
+        ownership_(ownership),
+        num_parameters_(num_parameters) {
+    static_assert(kNumParameters > 0 || kNumParameters == DYNAMIC,
+                  "kNumParameters must be positive or DYNAMIC.");
+    static_assert(Stride > 0, "Stride must be positive");
+    static_assert(kNumParameters == DYNAMIC ||
+                      Stride == internal::kDefaultFirstOrderStride,
+                  "Stride applies only to DYNAMIC, since a fixed number of "
+                  "parameters is differentiated in a single pass. Omit Stride "
+                  "or use DYNAMIC.");
+    if constexpr (kNumParameters == DYNAMIC) {
+      CHECK_GT(num_parameters, 0);
+      // The adapter refers to the functor on the heap, which moving this
+      // object keeps in place.
+      cost_function_ = std::make_unique<DynamicCostFunction>(*functor_);
+      cost_function_->AddParameterBlock(num_parameters);
+      cost_function_->SetNumResiduals(1);
+    } else {
+      CHECK_EQ(num_parameters, kNumParameters);
+    }
+  }
 
   std::unique_ptr<FirstOrderFunctor> functor_;
   Ownership ownership_;
+  int num_parameters_;
+  // Only used with DYNAMIC.
+  std::unique_ptr<DynamicCostFunction> cost_function_;
 };
 
 }  // namespace ceres
