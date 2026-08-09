@@ -219,6 +219,33 @@ TEST(CovarianceImpl, ComputeCovarianceSparsity) {
               ElementsAreArray(expected_cols));
 }
 
+TEST(CovarianceImpl, ComputeCovarianceValuesAfterStandaloneSparsityCall) {
+  double x = 0.0;
+  ProblemImpl problem;
+  double jacobian_value = 2.0;
+  problem.AddResidualBlock(
+      new UnaryCostFunction(1, 1, &jacobian_value), nullptr, &x);
+
+  std::vector<std::pair<const double*, const double*>> covariance_blocks;
+  covariance_blocks.emplace_back(&x, &x);
+
+  Covariance::Options options;
+  options.algorithm_type = SPARSE_QR;
+  options.sparse_linear_algebra_library_type = EIGEN_SPARSE;
+
+  CovarianceImpl covariance_impl(options);
+  ASSERT_TRUE(
+      covariance_impl.ComputeCovarianceSparsity(covariance_blocks, &problem));
+  ASSERT_TRUE(covariance_impl.ComputeCovarianceValues());
+
+  // GetCovarianceBlock is unavailable here since it requires having gone
+  // through Compute, so read the single nonzero entry directly.
+  const CompressedRowSparseMatrix* crsm = covariance_impl.covariance_matrix();
+  ASSERT_EQ(crsm->num_nonzeros(), 1);
+  EXPECT_NEAR(
+      crsm->values()[0], 1.0 / (jacobian_value * jacobian_value), 1e-16);
+}
+
 TEST(CovarianceImpl, ComputeCovarianceSparsityWithConstantParameterBlock) {
   double parameters[10];
 

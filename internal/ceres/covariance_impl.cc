@@ -123,7 +123,6 @@ bool CovarianceImpl::Compute(const CovarianceBlocks& covariance_blocks,
                              ProblemImpl* problem) {
   CheckForDuplicates<std::pair<const double*, const double*>>(
       covariance_blocks);
-  problem_ = problem;
   parameter_block_to_row_index_.clear();
   covariance_matrix_ = nullptr;
   is_valid_ = (ComputeCovarianceSparsity(covariance_blocks, problem) &&
@@ -380,6 +379,9 @@ bool CovarianceImpl::GetCovarianceMatrixInTangentOrAmbientSpace(
 bool CovarianceImpl::ComputeCovarianceSparsity(
     const CovarianceBlocks& original_covariance_blocks, ProblemImpl* problem) {
   EventLogger event_logger("CovarianceImpl::ComputeCovarianceSparsity");
+
+  // ComputeCovarianceValues, which does not require Compute, needs the problem.
+  problem_ = problem;
 
   // Determine an ordering for the parameter block, by sorting the
   // parameter blocks by their pointers.

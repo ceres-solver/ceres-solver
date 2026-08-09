@@ -87,7 +87,7 @@ class CERES_NO_EXPORT CovarianceImpl {
  private:
   bool EvaluateJacobian(CRSMatrix* jacobian);
 
-  ProblemImpl* problem_;
+  ProblemImpl* problem_ = nullptr;
   Covariance::Options options_;
   Problem::EvaluateOptions evaluate_options_;
   bool is_computed_;

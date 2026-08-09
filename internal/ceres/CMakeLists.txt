@@ -646,4 +646,7 @@ if (_Ceres_FEATURE_BENCHMARKS)
   add_executable(first_order_function_differentiation_benchmark
     first_order_function_differentiation_benchmark.cc)
   add_dependencies_to_benchmark(first_order_function_differentiation_benchmark)
+
+  add_executable(covariance_benchmark covariance_benchmark.cc)
+  add_dependencies_to_benchmark(covariance_benchmark)
 endif (_Ceres_FEATURE_BENCHMARKS)

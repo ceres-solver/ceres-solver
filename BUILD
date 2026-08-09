@@ -263,6 +263,7 @@ BENCHMARK_DEPS = [
 ) for benchmark_name in [
     "autodiff_manifold_benchmark",
     "block_jacobi_preconditioner_benchmark",
+    "covariance_benchmark",
     "dense_linear_solver_benchmark",
     "first_order_function_differentiation_benchmark",
     "invert_psd_matrix_benchmark",
