@@ -60,6 +60,7 @@ cc_library(
     ],
     deps = [
         "//:ceres",
+        "@abseil-cpp//absl/types:span",
         "@googletest//:gtest",
     ],
 )
