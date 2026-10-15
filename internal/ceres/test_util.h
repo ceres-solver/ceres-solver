@@ -33,13 +33,22 @@
 #ifndef CERES_INTERNAL_TEST_UTIL_H_
 #define CERES_INTERNAL_TEST_UTIL_H_
 
+#include <cfenv>
+#include <cmath>
+#include <ostream>
 #include <string>
+#include <tuple>
+#include <vector>
 
 #include "absl/log/check.h"
+#include "absl/strings/str_format.h"
+#include "ceres/eigen.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
+#include "ceres/jet.h"
 #include "ceres/problem.h"
 #include "ceres/solver.h"
+#include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
 namespace ceres {
@@ -72,6 +81,285 @@ CERES_NO_EXPORT void ExpectArraysCloseUptoScale(int n,
                                                 const double* p,
                                                 const double* q,
                                                 double tolerance);
+
+// √2/2, i.e., the sine and cosine of π/4. Halving is exact in binary
+// floating-point arithmetic, so the value is correctly rounded.
+//
+// The constant is computed using mpmath by the following shell command:
+//
+// python3 - <<EOF
+// from mpmath import mp
+// mp.dps = 64
+// print(mp.sqrt(2) / 2)
+// EOF
+template <typename T>
+inline constexpr T kHalfSqrt2_v(
+    0.707106781186547524400844362104849039284835937688474036588339869L);
+inline constexpr double kHalfSqrt2 = kHalfSqrt2_v<double>;
+
+// Saves the floating-point environment, including the raised floating-point
+// exceptions and the rounding mode, and restores it on destruction, so that
+// changes of the environment stay within the scope of the guard.
+//
+// A test that checks that a computation raises no floating-point exception
+// declares the guard before clearing the exception flags, so that neither the
+// cleared flags nor the flags the test raises leak into later tests:
+//
+//   TEST(Jet, FmaxRaisesNoExceptions) {
+//     const ScopedFloatEnvironment scoped_float_environment;
+//     std::feclearexcept(FE_ALL_EXCEPT);
+//     EXPECT_THAT(fmax(x, nan), RelativelyNear(x, kTolerance));
+//     EXPECT_EQ(std::fetestexcept(FE_ALL_EXCEPT & ~FE_INEXACT), 0);
+//   }
+//
+// Code that runs inside such a test and must not raise exceptions of its own
+// declares the guard at the start of its computation. RelativeDifference, and
+// hence RelativelyNear, does so because computing a difference can overflow
+// or underflow, which would fail the check although fmax is correct:
+//
+//   double RelativeDifference(double actual, double expected) {
+//     const ScopedFloatEnvironment scoped_float_environment;
+//     ...
+//   }
+class CERES_NO_EXPORT ScopedFloatEnvironment {
+ public:
+  ScopedFloatEnvironment() { std::fegetenv(&environment_); }
+  ~ScopedFloatEnvironment() { std::fesetenv(&environment_); }
+
+  ScopedFloatEnvironment(const ScopedFloatEnvironment&) = delete;
+  ScopedFloatEnvironment& operator=(const ScopedFloatEnvironment&) = delete;
+
+ private:
+  std::fenv_t environment_;
+};
+
+// Returns the relative difference
+//
+//   |actual - expected| / max(|actual|, |expected|).
+//
+// Dividing by the larger magnitude makes the difference symmetric in actual and
+// expected as in ExpectClose. The exceptional cases are:
+//
+//   - If actual or expected is zero, the result is |actual - expected|.
+//   - If actual and expected are the same infinity, the result is zero.
+//   - If actual or expected is infinite otherwise, the result is infinite.
+//   - If both are NaN, the result is zero, so that a NaN result can be
+//     expected.
+//   - If exactly one of them is NaN, the result is NaN, which no tolerance
+//     accepts.
+//
+// The floating-point environment of the caller is left unchanged as described
+// for ScopedFloatEnvironment.
+CERES_NO_EXPORT double RelativeDifference(double actual, double expected);
+
+// Matches a double whose RelativeDifference to expected does not exceed
+// tolerance. Use as
+//
+//   EXPECT_THAT(actual, RelativelyNear(expected, tolerance));
+//
+// The matchers below follow the conventions of gMock. The description takes
+// the negation flag only to word the expectation printed for
+// Not(RelativelyNear(...)), whose result gMock inverts itself. The explanation
+// is written whether or not the value matches, since gMock prints it on a
+// failure of either the matcher or its negation.
+MATCHER_P2(RelativelyNear,
+           expected,
+           tolerance,
+           absl::StrFormat("%s within a relative difference of %s of %s",
+                           negation ? "isn't" : "is",
+                           ::testing::PrintToString(tolerance),
+                           ::testing::PrintToString(expected))) {
+  const double relative_difference = RelativeDifference(arg, expected);
+  *result_listener << "which is a relative difference of "
+                   << relative_difference;
+  return std::islessequal(relative_difference, tolerance);
+}
+
+// Matches a Jet whose scalar part and each coefficient of whose dual part are
+// RelativelyNear the corresponding parts of expected. Use as
+//
+//   EXPECT_THAT(actual, RelativelyNear(expected, tolerance));
+template <typename T, int N>
+::testing::Matcher<Jet<T, N>> RelativelyNear(const Jet<T, N>& expected,
+                                             double tolerance);
+
+// Matches a 2-tuple (actual, expected) of doubles or Jets with actual
+// RelativelyNear expected.
+//
+// gMock compares containers coefficient by coefficient with
+// ::testing::Pointwise, which passes each actual coefficient together with the
+// corresponding expected one to a matcher of 2-tuples, such as
+// ::testing::DoubleNear(tolerance) or ::testing::Eq(). This overload is the
+// relative counterpart of DoubleNear(tolerance) for this purpose and is not
+// meant to be applied to a tuple directly. Use as
+//
+//   EXPECT_THAT(actual_vector, Pointwise(RelativelyNear(tolerance), expected));
+//   EXPECT_THAT(actual_jets, Pointwise(RelativelyNear(tolerance), expected));
+//   EXPECT_THAT(actual_matrix,
+//               MatrixPointwise(RelativelyNear(tolerance), expected));
+MATCHER_P(RelativelyNear,
+          tolerance,
+          absl::StrFormat("%s within a relative difference of %s",
+                          negation ? "aren't" : "are",
+                          ::testing::PrintToString(tolerance))) {
+  return ::testing::ExplainMatchResult(
+      RelativelyNear(std::get<1>(arg), tolerance),
+      std::get<0>(arg),
+      result_listener);
+}
+
+// Returns the entrywise p-norm of matrix, which is the vector p-norm of its
+// coefficients. For p = 2, it is the Frobenius norm and for p =
+// Eigen::Infinity, the largest magnitude of a coefficient.
+template <int p>
+double EntrywiseNorm(const Matrix& matrix) {
+  static_assert(p == Eigen::Infinity || p >= 1,
+                "p must be positive or Eigen::Infinity");
+  if constexpr (p == Eigen::Infinity) {
+    // lpNorm<Eigen::Infinity> leaves it unspecified whether a NaN coefficient
+    // propagates to the norm.
+    return matrix.size() == 0
+               ? 0.0
+               : matrix.cwiseAbs().maxCoeff<Eigen::PropagateNaN>();
+  } else {
+    return matrix.lpNorm<p>();
+  }
+}
+
+// Polymorphic matcher comparing an Eigen matrix or vector to the expected one
+// by the entrywise p-norm of their difference. Use the NormNear and
+// RelativeNormNear factory functions to create it.
+class CERES_NO_EXPORT NormNearMatcher {
+ public:
+  using Norm = double (*)(const Matrix&);
+
+  NormNearMatcher(
+      Matrix expected, double tolerance, bool relative, int p, Norm norm);
+
+  template <typename Derived>
+  bool MatchAndExplain(const Eigen::DenseBase<Derived>& actual,
+                       ::testing::MatchResultListener* listener) const {
+    return MatchAndExplainMatrix(actual.template cast<double>(), listener);
+  }
+
+  void DescribeTo(std::ostream* os) const;
+  void DescribeNegationTo(std::ostream* os) const;
+
+ private:
+  bool MatchAndExplainMatrix(const Matrix& actual,
+                             ::testing::MatchResultListener* listener) const;
+  void Describe(std::ostream* os, bool negation) const;
+
+  Matrix expected_;
+  double tolerance_;
+  bool relative_;
+  int p_;
+  Norm norm_;
+};
+
+// Matches an Eigen matrix or vector of the same dimensions as expected with
+//
+//   ||actual - expected||_p <= tolerance,
+//
+// where ||.||_p is the EntrywiseNorm<p>. A NaN coefficient in actual or
+// expected yields a NaN distance, which no tolerance accepts. Use as
+//
+//   EXPECT_THAT(x, NormNear(expected_x, tolerance));
+//   EXPECT_THAT(x, NormNear<Eigen::Infinity>(expected_x, tolerance));
+template <int p = 2, typename Derived>
+::testing::PolymorphicMatcher<NormNearMatcher> NormNear(
+    const Eigen::DenseBase<Derived>& expected, double tolerance) {
+  return ::testing::MakePolymorphicMatcher(
+      NormNearMatcher(expected.template cast<double>(),
+                      tolerance,
+                      /*relative=*/false,
+                      p,
+                      &EntrywiseNorm<p>));
+}
+
+// Matches an Eigen matrix or vector of the same dimensions as expected with
+//
+//   ||actual - expected||_p <= tolerance * max(||actual||_p, ||expected||_p),
+//
+// where ||.||_p is the EntrywiseNorm<p>. Like RelativeDifference, the distance
+// is symmetric in actual and expected and becomes absolute as in NormNear if
+// either of them is zero.
+template <int p = 2, typename Derived>
+::testing::PolymorphicMatcher<NormNearMatcher> RelativeNormNear(
+    const Eigen::DenseBase<Derived>& expected, double tolerance) {
+  return ::testing::MakePolymorphicMatcher(
+      NormNearMatcher(expected.template cast<double>(),
+                      tolerance,
+                      /*relative=*/true,
+                      p,
+                      &EntrywiseNorm<p>));
+}
+
+// Polymorphic matcher comparing each coefficient of an Eigen matrix or vector
+// to the corresponding coefficient of the expected one using a matcher of
+// 2-tuples. Use the MatrixPointwise factory function to create it.
+class CERES_NO_EXPORT MatrixPointwiseMatcher {
+ public:
+  using TupleMatcher = ::testing::Matcher<std::tuple<double, double>>;
+
+  MatrixPointwiseMatcher(TupleMatcher tuple_matcher, Matrix expected);
+
+  template <typename Derived>
+  bool MatchAndExplain(const Eigen::DenseBase<Derived>& actual,
+                       ::testing::MatchResultListener* listener) const {
+    return MatchAndExplainMatrix(actual.template cast<double>(), listener);
+  }
+
+  void DescribeTo(std::ostream* os) const;
+  void DescribeNegationTo(std::ostream* os) const;
+
+ private:
+  bool MatchAndExplainMatrix(const Matrix& actual,
+                             ::testing::MatchResultListener* listener) const;
+
+  TupleMatcher tuple_matcher_;
+  Matrix expected_;
+};
+
+// Matches a matrix of the same dimensions as expected whose coefficients and
+// the corresponding expected coefficients satisfy the 2-tuple matcher. It is
+// the counterpart of ::testing::Pointwise for Eigen matrices and vectors and,
+// unlike Pointwise, reports the row and the column of the first mismatch. Like
+// Pointwise, it takes a matcher of 2-tuples (actual, expected) so that any
+// comparison of two coefficients applies, such as an absolute, a relative or an
+// exact one. Use as
+//
+//   EXPECT_THAT(actual, MatrixPointwise(DoubleNear(tolerance), expected));
+//   EXPECT_THAT(actual, MatrixPointwise(RelativelyNear(tolerance), expected));
+template <typename TupleMatcher, typename Derived>
+::testing::PolymorphicMatcher<MatrixPointwiseMatcher> MatrixPointwise(
+    const TupleMatcher& tuple_matcher,
+    const Eigen::DenseBase<Derived>& expected) {
+  return ::testing::MakePolymorphicMatcher(MatrixPointwiseMatcher(
+      ::testing::MatcherCast<std::tuple<double, double>>(tuple_matcher),
+      expected.template cast<double>()));
+}
+
+// Matches a matrix of the same dimensions as expected whose coefficients are
+// equal to the corresponding expected coefficients.
+template <typename Derived>
+::testing::PolymorphicMatcher<MatrixPointwiseMatcher> MatrixEq(
+    const Eigen::DenseBase<Derived>& expected) {
+  return MatrixPointwise(::testing::Eq(), expected);
+}
+
+// The Jet overload of RelativelyNear is defined after MatrixPointwise, which it
+// uses to compare the dual parts.
+template <typename T, int N>
+::testing::Matcher<Jet<T, N>> RelativelyNear(const Jet<T, N>& expected,
+                                             double tolerance) {
+  return ::testing::AllOf(
+      ::testing::Field(
+          "a", &Jet<T, N>::a, RelativelyNear(expected.a, tolerance)),
+      ::testing::Field("v",
+                       &Jet<T, N>::v,
+                       MatrixPointwise(RelativelyNear(tolerance), expected.v)));
+}
 
 // Construct a fully qualified path for the test file depending on the
 // local build/testing environment.
