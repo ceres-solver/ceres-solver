@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -205,7 +205,10 @@ enum LinearSolverOrderingType {
   // Approximate Minimum Degree.
   AMD,
   // Nested Dissection.
-  NESDIS
+  NESDIS,
+  // Let Ceres choose the fill reducing ordering algorithm based on the sparse
+  // linear algebra library.
+  AUTO
 };
 
 // Available dense linear algebra libraries.

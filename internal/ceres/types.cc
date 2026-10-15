@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -132,6 +132,7 @@ const char* LinearSolverOrderingTypeToString(LinearSolverOrderingType type) {
   switch (type) {
     CASESTR(AMD);
     CASESTR(NESDIS);
+    CASESTR(AUTO);
     default:
       return "UNKNOWN";
   }
@@ -142,6 +143,7 @@ bool StringToLinearSolverOrderingType(std::string value,
   UpperCase(&value);
   STRENUM(AMD);
   STRENUM(NESDIS);
+  STRENUM(AUTO);
   return false;
 }
 

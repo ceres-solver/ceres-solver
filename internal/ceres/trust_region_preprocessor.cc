@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -394,6 +394,10 @@ bool TrustRegionPreprocessor::Preprocess(const Solver::Options& options,
             *pp->options.inner_iteration_ordering);
   }
   ChangeNumThreadsIfNeeded(&pp->options);
+  if (pp->options.linear_solver_ordering_type == ceres::AUTO) {
+    pp->options.linear_solver_ordering_type = DefaultLinearSolverOrderingType(
+        pp->options.sparse_linear_algebra_library_type);
+  }
 
   pp->problem = problem;
   Program* program = problem->mutable_program();

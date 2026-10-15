@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -579,6 +579,7 @@ void PostSolveSummarize(const internal::PreprocessedProblem& pp,
 
   // clang-format off
   summary->inner_iterations_used          = pp.inner_iteration_minimizer != nullptr;
+  summary->linear_solver_ordering_type    = pp.options.linear_solver_ordering_type;
   summary->linear_solver_type_used        = pp.linear_solver_options.type;
   summary->mixed_precision_solves_used    = pp.options.use_mixed_precision_solves;
   summary->num_threads_used               = pp.options.num_threads;

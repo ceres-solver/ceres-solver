@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -42,6 +42,7 @@
 #include "ceres/manifold.h"
 #include "ceres/problem.h"
 #include "ceres/problem_impl.h"
+#include "ceres/reorder_program.h"
 #include "ceres/sized_cost_function.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -63,6 +64,18 @@ TEST(SolverOptions, DefaultLineSearchOptionsAreValid) {
   options.minimizer_type = LINE_SEARCH;
   std::string error;
   EXPECT_TRUE(options.IsValid(&error)) << error;
+}
+
+TEST(SolverOptions, LinearSolverOrderingTypeDefaultsToAuto) {
+  const Solver::Options options;
+  EXPECT_EQ(options.linear_solver_ordering_type, AUTO);
+}
+
+TEST(SolverOptions, LinearSolverOrderingTypeStringConversion) {
+  EXPECT_STREQ(LinearSolverOrderingTypeToString(AUTO), "AUTO");
+  LinearSolverOrderingType type = AMD;
+  EXPECT_TRUE(StringToLinearSolverOrderingType("auto", &type));
+  EXPECT_EQ(type, AUTO);
 }
 
 struct QuadraticCostFunctor {
@@ -301,6 +314,22 @@ TEST(Solver, TrustRegionProblemIsConstant) {
   EXPECT_EQ(summary.termination_type, CONVERGENCE);
   EXPECT_EQ(summary.initial_cost, 1.0 / 2.0);
   EXPECT_EQ(summary.final_cost, 1.0 / 2.0);
+}
+
+TEST(Solver, ConstantProblemReportsResolvedLinearSolverOrderingType) {
+  Problem problem;
+  double x = 1;
+  problem.AddResidualBlock(new UnaryIdentityCostFunction, nullptr, &x);
+  problem.SetParameterBlockConstant(&x);
+  Solver::Options options;
+  options.minimizer_type = TRUST_REGION;
+  options.linear_solver_ordering_type = AUTO;
+  Solver::Summary summary;
+  Solve(options, &problem, &summary);
+  ASSERT_EQ(summary.termination_type, CONVERGENCE) << summary.message;
+  EXPECT_EQ(summary.linear_solver_ordering_type,
+            DefaultLinearSolverOrderingType(
+                options.sparse_linear_algebra_library_type));
 }
 
 TEST(Solver, LineSearchProblemIsConstant) {
@@ -1321,6 +1350,46 @@ TEST(Solver, LargeCostProblem) {
   Solve(options, &problem, &summary);
   LOG(INFO) << summary.FullReport();
   EXPECT_EQ(summary.termination_type, FAILURE);
+}
+
+TEST(Solver, SummaryReportsResolvedLinearSolverOrderingType) {
+  Solver::Options options;
+  if (options.sparse_linear_algebra_library_type == NO_SPARSE) {
+    GTEST_SKIP() << "No sparse linear algebra library is available.";
+  }
+  options.linear_solver_type = SPARSE_NORMAL_CHOLESKY;
+  options.linear_solver_ordering_type = AUTO;
+  std::string error;
+  ASSERT_TRUE(options.IsValid(&error)) << error;
+
+  double x = 1.0;
+  Problem problem;
+  problem.AddResidualBlock(QuadraticCostFunctor::Create(), nullptr, &x);
+  Solver::Summary summary;
+  Solve(options, &problem, &summary);
+  ASSERT_TRUE(summary.IsSolutionUsable()) << summary.message;
+  EXPECT_EQ(summary.linear_solver_ordering_type,
+            DefaultLinearSolverOrderingType(
+                options.sparse_linear_algebra_library_type));
+  EXPECT_NE(summary.linear_solver_ordering_type, AUTO);
+}
+
+TEST(Solver, SummaryReportsExplicitLinearSolverOrderingType) {
+  Solver::Options options;
+  options.linear_solver_type = SPARSE_NORMAL_CHOLESKY;
+  options.linear_solver_ordering_type = NESDIS;
+  std::string error;
+  if (!options.IsValid(&error)) {
+    GTEST_SKIP() << error;
+  }
+
+  double x = 1.0;
+  Problem problem;
+  problem.AddResidualBlock(QuadraticCostFunctor::Create(), nullptr, &x);
+  Solver::Summary summary;
+  Solve(options, &problem, &summary);
+  ASSERT_TRUE(summary.IsSolutionUsable()) << summary.message;
+  EXPECT_EQ(summary.linear_solver_ordering_type, NESDIS);
 }
 
 }  // namespace ceres::internal

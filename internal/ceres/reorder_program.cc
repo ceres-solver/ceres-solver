@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -473,6 +473,7 @@ bool ReorderProgramForSchurTypeLinearSolver(
     ParameterBlockOrdering* parameter_block_ordering,
     Program* program,
     std::string* error) {
+  CHECK_NE(linear_solver_ordering_type, ceres::AUTO);
   if (parameter_block_ordering->NumElements() !=
       program->NumParameterBlocks()) {
     *error = absl::StrFormat(
@@ -571,6 +572,7 @@ bool ReorderProgramForSparseCholesky(
     int start_row_block,
     Program* program,
     std::string* error) {
+  CHECK_NE(linear_solver_ordering_type, ceres::AUTO);
   if (parameter_block_ordering.NumElements() != program->NumParameterBlocks()) {
     *error = absl::StrFormat(
         "The program has %d parameter blocks, but the parameter block "
@@ -640,6 +642,7 @@ bool AreJacobianColumnsOrdered(
     const PreconditionerType preconditioner_type,
     const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     const LinearSolverOrderingType linear_solver_ordering_type) {
+  CHECK_NE(linear_solver_ordering_type, ceres::AUTO);
   if (sparse_linear_algebra_library_type == SUITE_SPARSE) {
     if (linear_solver_type == SPARSE_NORMAL_CHOLESKY ||
         (linear_solver_type == CGNR && preconditioner_type == SUBSET)) {
@@ -668,6 +671,11 @@ bool AreJacobianColumnsOrdered(
   }
 
   return false;
+}
+
+LinearSolverOrderingType DefaultLinearSolverOrderingType(
+    SparseLinearAlgebraLibraryType /*sparse_linear_algebra_library_type*/) {
+  return AMD;
 }
 
 }  // namespace ceres::internal

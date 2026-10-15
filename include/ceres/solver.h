@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -403,9 +403,13 @@ class CERES_EXPORT Solver {
     // that works on all matrices, so determining which algorithm
     // works better is a matter of empirical experimentation.
     //
+    // AUTO lets Ceres choose the algorithm based on
+    // sparse_linear_algebra_library_type. It currently chooses AMD for every
+    // sparse linear algebra library.
+    //
     // The exact behaviour of this setting is affected by the value of
     // linear_solver_ordering as described below.
-    LinearSolverOrderingType linear_solver_ordering_type = AMD;
+    LinearSolverOrderingType linear_solver_ordering_type = AUTO;
 
     // Besides specifying the fill reducing ordering via
     // linear_solver_ordering_type, Ceres allows the user to provide varying
@@ -993,6 +997,9 @@ class CERES_EXPORT Solver {
 
     bool mixed_precision_solves_used = false;
 
+    // The fill reducing ordering algorithm used by the linear solver. If
+    // Solver::Options::linear_solver_ordering_type is AUTO, this is the
+    // algorithm Ceres chose.
     LinearSolverOrderingType linear_solver_ordering_type = AMD;
 
     // Size of the elimination groups given by the user as hints to

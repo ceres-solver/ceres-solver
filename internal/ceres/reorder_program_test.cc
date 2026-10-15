@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -436,6 +436,69 @@ TEST(ReorderProgram, ReorderResidualBlocksbyPartition) {
     EXPECT_THAT(
         absl::MakeConstSpan(actual_residual_blocks).subspan(start_bottom),
         Each(AnyOfArray(bottom.begin(), bottom.end())));
+  }
+}
+
+// Three parameter blocks coupled pairwise by residual blocks, so that each
+// fill reducing ordering has a nonempty graph to order.
+class ReorderProgramDeathTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    problem_.AddResidualBlock(new BinaryCostFunction(), nullptr, &x_, &y_);
+    problem_.AddResidualBlock(new BinaryCostFunction(), nullptr, &y_, &z_);
+    problem_.AddResidualBlock(new BinaryCostFunction(), nullptr, &z_, &x_);
+    for (double* parameter_block : {&x_, &y_, &z_}) {
+      parameter_block_ordering_.AddElementToGroup(parameter_block, 0);
+    }
+  }
+
+  ProblemImpl problem_;
+  ParameterBlockOrdering parameter_block_ordering_;
+  double x_ = 0.0;
+  double y_ = 0.0;
+  double z_ = 0.0;
+};
+
+TEST_F(ReorderProgramDeathTest, AreJacobianColumnsOrderedRejectsAuto) {
+  EXPECT_DEATH_IF_SUPPORTED(
+      AreJacobianColumnsOrdered(SPARSE_SCHUR, IDENTITY, EIGEN_SPARSE, AUTO),
+      "AUTO");
+}
+
+TEST_F(ReorderProgramDeathTest, ReorderProgramForSparseCholeskyRejectsAuto) {
+  std::string error;
+  EXPECT_DEATH_IF_SUPPORTED(
+      ReorderProgramForSparseCholesky(EIGEN_SPARSE,
+                                      AUTO,
+                                      parameter_block_ordering_,
+                                      /*start_row_block=*/0,
+                                      problem_.mutable_program(),
+                                      &error),
+      "AUTO");
+}
+
+TEST_F(ReorderProgramDeathTest,
+       ReorderProgramForSchurTypeLinearSolverRejectsAuto) {
+  std::string error;
+  EXPECT_DEATH_IF_SUPPORTED(
+      ReorderProgramForSchurTypeLinearSolver(SPARSE_SCHUR,
+                                             EIGEN_SPARSE,
+                                             AUTO,
+                                             problem_.parameter_map(),
+                                             &parameter_block_ordering_,
+                                             problem_.mutable_program(),
+                                             &error),
+      "AUTO");
+}
+
+TEST(DefaultLinearSolverOrderingType, IsAmdForEveryLibrary) {
+  for (const SparseLinearAlgebraLibraryType type : {SUITE_SPARSE,
+                                                    EIGEN_SPARSE,
+                                                    ACCELERATE_SPARSE,
+                                                    CUDA_SPARSE,
+                                                    NO_SPARSE}) {
+    EXPECT_EQ(DefaultLinearSolverOrderingType(type), AMD)
+        << SparseLinearAlgebraLibraryTypeToString(type);
   }
 }
 

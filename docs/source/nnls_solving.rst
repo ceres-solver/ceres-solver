@@ -1079,9 +1079,9 @@ used, to an exact order in which the variables should be eliminated,
 and a variety of possibilities in between.
 
 The simplest thing to do is to just set
-:member:`Solver::Options::linear_solver_ordering_type` to ``AMD``
-(default) or ``NESDIS`` based on your understanding of the problem or
-empirical testing.
+:member:`Solver::Options::linear_solver_ordering_type` to ``AUTO``
+(default), ``AMD`` or ``NESDIS`` based on your understanding of the
+problem or empirical testing.
 
 
 More information can be commmuniucated by using an instance
@@ -1685,7 +1685,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
 .. member:: LinearSolverOrderingType Solver::Options::linear_solver_ordering_type
 
-   Default: ``AMD``
+   Default: ``AUTO``
 
    The order in which variables are eliminated in a linear solver can
    have a significant impact on the efficiency and accuracy of the
@@ -1703,6 +1703,12 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    reducing ordering. There is no single algorithm that works on all
    matrices, so determining which algorithm works better is a matter
    of empirical experimentation.
+
+   ``AUTO`` lets Ceres choose the algorithm based on
+   :member:`Solver::Options::sparse_linear_algebra_library_type`. It
+   currently chooses ``AMD`` for every sparse linear algebra library.
+   :member:`Solver::Summary::linear_solver_ordering_type` reports the
+   chosen algorithm.
 
 .. member:: std::shared_ptr<ParameterBlockOrdering> Solver::Options::linear_solver_ordering
 
@@ -2631,6 +2637,12 @@ The three arrays will be:
    user is not available, e.g. The user requested
    ``SPARSE_NORMAL_CHOLESKY`` but no sparse linear algebra library was
    available.
+
+.. member:: LinearSolverOrderingType Solver::Summary::linear_solver_ordering_type
+
+   Fill reducing ordering algorithm used by the linear solver. If
+   :member:`Solver::Options::linear_solver_ordering_type` is ``AUTO``,
+   this is the algorithm Ceres chose.
 
 .. member:: std::vector<int> Solver::Summary::linear_solver_ordering_given
 

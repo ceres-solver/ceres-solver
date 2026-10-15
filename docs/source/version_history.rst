@@ -55,6 +55,10 @@ New Features
    libraries it links against when using CMake 4.3 or later. The SBOM is not
    generated if a static Abseil requires whole archive linkage. (Sergiu
    Deitsch)
+#. Add ``AUTO`` to ``LinearSolverOrderingType``, which lets Ceres choose the
+   fill reducing ordering algorithm based on the sparse linear algebra
+   library, and make it the default. ``Solver::Summary`` reports the chosen
+   algorithm. (Sergiu Deitsch)
 
 
 Backward Incompatible API Changes
