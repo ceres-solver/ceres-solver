@@ -206,6 +206,21 @@ TEST_F(DynamicSparseNormalCholeskySolverTest, SuiteSparseNESDIS) {
 #endif
 #endif
 
+#ifndef CERES_NO_MKL
+TEST_F(DynamicSparseNormalCholeskySolverTest, MklAMD) {
+  TestSolver(MKL_SPARSE, OrderingType::AMD);
+}
+
+TEST_F(DynamicSparseNormalCholeskySolverTest, MklNESDIS) {
+  TestSolver(MKL_SPARSE, OrderingType::NESDIS);
+}
+
+TEST_F(DynamicSparseNormalCholeskySolverTest, MklMixedPrecision) {
+  TestSolver(
+      MKL_SPARSE, OrderingType::AMD, /*use_mixed_precision_solves=*/true);
+}
+#endif  // CERES_NO_MKL
+
 #ifndef CERES_NO_CUDSS
 TEST_F(DynamicSparseNormalCholeskySolverTest, CudaAMD) {
   TestSolver(CUDA_SPARSE, OrderingType::AMD);

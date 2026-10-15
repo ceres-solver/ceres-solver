@@ -48,7 +48,7 @@ function(ceres_compile_options_to_components CURRENT_CERES_COMPILE_OPTIONS CERES
     list(APPEND COMPONENTS SuiteSparse SparseLinearAlgebraLibrary)
   endif()
   if (NOT CERES_NO_MKL IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
-    list(APPEND COMPONENTS MKL)
+    list(APPEND COMPONENTS MKL SparseLinearAlgebraLibrary)
   endif()
   if (NOT CERES_NO_ACCELERATE_SPARSE IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
     list(APPEND COMPONENTS AccelerateSparse SparseLinearAlgebraLibrary)

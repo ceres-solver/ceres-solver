@@ -99,7 +99,8 @@ ABSL_FLAG(bool, use_spse_initialization, false,
             "Use power series expansion to initialize the solution in ITERATIVE_SCHUR linear solver.");
 
 ABSL_FLAG(std::string, sparse_linear_algebra_library, "suite_sparse",
-              "Options are: suite_sparse, accelerate_sparse, eigen_sparse and cuda_sparse");
+              "Options are: suite_sparse, mkl_sparse, accelerate_sparse, "
+              "eigen_sparse and cuda_sparse");
 ABSL_FLAG(std::string, dense_linear_algebra_library, "eigen",
               "Options are: eigen, lapack, and cuda");
 ABSL_FLAG(std::string, ordering_type, "auto", "Options are: auto, amd, nesdis");

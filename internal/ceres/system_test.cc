@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -202,5 +202,16 @@ TEST_F(PowellTest, SparseNormalCholeskyUsingEigenSparse) {
                                             powells_function.mutable_problem());
 }
 #endif  // CERES_USE_EIGEN_SPARSE
+
+#ifndef CERES_NO_MKL
+TEST_F(PowellTest, SparseNormalCholeskyUsingMklSparse) {
+  PowellsFunction powells_function;
+  Solver::Options* options = powells_function.mutable_solver_options();
+  options->linear_solver_type = SPARSE_NORMAL_CHOLESKY;
+  options->sparse_linear_algebra_library_type = MKL_SPARSE;
+  RunSolverForConfigAndExpectResidualsMatch(*options,
+                                            powells_function.mutable_problem());
+}
+#endif  // CERES_NO_MKL
 
 }  // namespace ceres::internal

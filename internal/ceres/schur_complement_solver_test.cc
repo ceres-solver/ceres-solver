@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -118,6 +118,9 @@ std::vector<SolverConfig> SolverConfigs() {
 #endif  // CERES_NO_CHOLMOD_PARTITION
                      });
 #endif  // CERES_NO_SUITESPARSE
+#ifndef CERES_NO_MKL
+  add_sparse_configs(MKL_SPARSE, {OrderingType::AMD, OrderingType::NESDIS});
+#endif  // CERES_NO_MKL
 #ifndef CERES_NO_ACCELERATE_SPARSE
   add_sparse_configs(ACCELERATE_SPARSE,
                      {OrderingType::AMD, OrderingType::NESDIS});

@@ -118,7 +118,7 @@ bool CommonOptionsAreValid(const Solver::Options& options, std::string* error) {
 bool IsNestedDissectionAvailable(SparseLinearAlgebraLibraryType type) {
   return (((type == SUITE_SPARSE) &&
            internal::SuiteSparse::IsNestedDissectionAvailable()) ||
-          (type == ACCELERATE_SPARSE) ||
+          (type == ACCELERATE_SPARSE) || (type == MKL_SPARSE) ||
           ((type == EIGEN_SPARSE) &&
            internal::EigenSparse::IsNestedDissectionAvailable())
 #ifndef CERES_NO_CUDSS

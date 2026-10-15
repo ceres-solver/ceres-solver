@@ -53,8 +53,8 @@ New Features
 #. Added support for Intel oneMKL as the BLAS and LAPACK implementation.
    SuiteSparse is disabled if its BLAS integer interface does not match the
    one of oneMKL. (Sergiu Deitsch)
-#. Added the Intel oneMKL PARDISO sparse Cholesky factorization. (Sergiu
-   Deitsch)
+#. Added the Intel oneMKL PARDISO sparse Cholesky factorization, selected by
+   ``MKL_SPARSE``. (Sergiu Deitsch)
 
 
 Backward Incompatible API Changes

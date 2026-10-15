@@ -617,6 +617,39 @@ TEST(Solver, SparseNormalCholeskyOptionsEigenSparse) {
 #endif
 }
 
+TEST(Solver, PrefersSuiteSparseOverMklSparse) {
+  if (!IsSparseLinearAlgebraLibraryTypeAvailable(MKL_SPARSE)) {
+    GTEST_SKIP() << "Ceres was built without oneMKL.";
+  }
+  EXPECT_EQ(Solver::Options().sparse_linear_algebra_library_type,
+            IsSparseLinearAlgebraLibraryTypeAvailable(SUITE_SPARSE)
+                ? SUITE_SPARSE
+                : MKL_SPARSE);
+}
+
+TEST(Solver, SparseNormalCholeskyOptionsMklSparse) {
+  std::string message;
+  Solver::Options options;
+  options.linear_solver_type = SPARSE_NORMAL_CHOLESKY;
+  options.sparse_linear_algebra_library_type = MKL_SPARSE;
+
+  if (!IsSparseLinearAlgebraLibraryTypeAvailable(MKL_SPARSE)) {
+    EXPECT_FALSE(options.IsValid(&message));
+    return;
+  }
+
+  for (const LinearSolverOrderingType ordering_type : {AUTO, AMD, NESDIS}) {
+    options.linear_solver_ordering_type = ordering_type;
+    for (const bool use_mixed_precision_solves : {false, true}) {
+      options.use_mixed_precision_solves = use_mixed_precision_solves;
+      for (const bool dynamic_sparsity : {false, true}) {
+        options.dynamic_sparsity = dynamic_sparsity;
+        EXPECT_TRUE(options.IsValid(&message)) << message;
+      }
+    }
+  }
+}
+
 TEST(Solver, SparseNormalCholeskyOptionsSuiteSparse) {
   std::string message;
   Solver::Options options;

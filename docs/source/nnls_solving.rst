@@ -612,12 +612,32 @@ support for at least one of:
 4. `NVIDIA's cuDSS library
    <https://developer.nvidia.com/cudss>`_
    (``CUDA_SPARSE``).
+5. `Intel oneMKL's PARDISO solver
+   <https://www.intel.com/content/www/us/en/docs/onemkl/developer-reference-c/2026-0/onemkl-pardiso-parallel-direct-sparse-solver-iface.html#PARDISO-SPARSE-SOLVER-INTERFACE>`_
+   (``MKL_SPARSE``).
 
-SuiteSparse, Accelerate, and cuDSS offer high performance sparse Cholesky
-factorization routines (using level-3 BLAS routines on the CPU or GPU
+PARDISO uses up to :member:`Solver::Options::num_threads` threads, limited by
+the maximum number of threads configured for oneMKL. By default, oneMKL chooses
+this maximum based on the processor, and the ``MKL_NUM_THREADS``,
+``OMP_NUM_THREADS`` and ``MKL_DYNAMIC`` environment variables change it. Using
+more threads than this default can slow down the factorization. After a oneMKL
+call returns, its idle OpenMP threads can keep waiting actively for new work
+and compete with the threads Ceres uses, which can slow down small problems.
+Setting ``OMP_WAIT_POLICY=PASSIVE`` lets idle OpenMP threads release the
+processor.
+
+If both ``MKL_SPARSE`` and SuiteSparse are enabled, SuiteSparse must use the
+same oneMKL threading layer as Ceres, because oneMKL supports only one
+threading layer and one OpenMP runtime per application. For example, do not
+combine a SuiteSparse linked against ``libmkl_gnu_thread`` with a Ceres linked
+against ``libmkl_intel_thread``. Ceres does not check this, because SuiteSparse
+selects its BLAS and LAPACK libraries when it is built.
+
+SuiteSparse, Accelerate, oneMKL, and cuDSS offer high performance sparse
+Cholesky factorization routines (using level-3 BLAS routines on the CPU or GPU
 acceleration via CUDA). Eigen's sparse Cholesky routines are *simplicial* and do
 not use dense linear algebra routines and as a result cannot compete
-with SuiteSparse, Accelerate, or cuDSS, especially on large problems. As a
+with SuiteSparse, Accelerate, oneMKL, or cuDSS, especially on large problems. As a
 result to get the best performance out of SuiteSparse it should be
 linked to high quality BLAS and LAPACK implementations e.g. `OpenBLAS
 <https://www.openblas.net/>`_ or `Intel MKL
@@ -1176,8 +1196,8 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    Nested Dissection is used to compute a fill reducing ordering for
    the Schur Complement (or its preconditioner).
 
-``sparse_linear_algebra_library_type = EIGEN_SPARSE/ACCELERATE_SPARSE``
------------------------------------------------------------------------
+``sparse_linear_algebra_library_type = EIGEN_SPARSE/ACCELERATE_SPARSE/MKL_SPARSE``
+----------------------------------------------------------------------------------
 
 a. ``linear_solver_type = SPARSE_NORMAL_CHOLESKY`` or
    ``linear_solver_type = CGNR`` and ``preconditioner_type = SUBSET``
@@ -1486,6 +1506,9 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    iterations. Must be at least ``1``; values greater than the available
    hardware concurrency are clamped to the hardware limit.
 
+   With ``MKL_SPARSE``, this also bounds the number of threads used by the
+   sparse routines of oneMKL.
+
 .. member::  double Solver::Options::initial_trust_region_radius
 
    Default: ``1e4``
@@ -1583,8 +1606,8 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    Type of linear solver used to compute the solution to the linear
    least squares problem in each iteration of the Levenberg-Marquardt
-   algorithm. If Ceres is built with support for ``SuiteSparse`` or
-   ``Accelerate`` or ``Eigen``'s sparse Cholesky factorization, the
+   algorithm. If Ceres is built with support for ``SuiteSparse``,
+   ``Accelerate``, ``Eigen``'s sparse Cholesky factorization or oneMKL, the
    default is ``SPARSE_NORMAL_CHOLESKY``, it is ``DENSE_QR``
    otherwise.
 
@@ -1664,12 +1687,13 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 .. member:: SparseLinearAlgebraLibraryType Solver::Options::sparse_linear_algebra_library_type
 
    Default: The highest available according to: ``SUITE_SPARSE`` >
-   ``ACCELERATE_SPARSE`` > ``EIGEN_SPARSE`` > ``NO_SPARSE``
+   ``MKL_SPARSE`` > ``ACCELERATE_SPARSE`` > ``EIGEN_SPARSE`` > ``NO_SPARSE``
 
-   Ceres supports the use of four sparse linear algebra libraries:
+   Ceres supports the use of five sparse linear algebra libraries:
    ``SuiteSparse``, which is enabled by setting this parameter to
-   ``SUITE_SPARSE``; Apple's ``Accelerate`` framework, which can be
-   selected by setting this parameter to ``ACCELERATE_SPARSE``;
+   ``SUITE_SPARSE``; Intel ``oneMKL``, which is enabled by setting this
+   parameter to ``MKL_SPARSE``; Apple's ``Accelerate`` framework, which can
+   be selected by setting this parameter to ``ACCELERATE_SPARSE``;
    ``Eigen``, which is enabled by setting this parameter to
    ``EIGEN_SPARSE``; and NVIDIA's ``cuDSS``, which is enabled by
    setting this parameter to ``CUDA_SPARSE``.  Lastly, ``NO_SPARSE``
@@ -1712,7 +1736,8 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    ``AUTO`` lets Ceres choose the algorithm based on
    :member:`Solver::Options::sparse_linear_algebra_library_type`. It
-   currently chooses ``AMD`` for every sparse linear algebra library.
+   chooses ``NESDIS`` for ``MKL_SPARSE``, which is the default ordering of
+   PARDISO, and ``AMD`` for every other sparse linear algebra library.
    :member:`Solver::Summary::linear_solver_ordering_type` reports the
    chosen algorithm.
 

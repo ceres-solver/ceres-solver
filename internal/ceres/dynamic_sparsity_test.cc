@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -370,8 +370,9 @@ TEST(DynamicSparsity, StaticAndDynamicSparsityProduceSameSolution) {
   // Skip test if there is no sparse linear algebra library that
   // supports dynamic sparsity.
   if (!IsSparseLinearAlgebraLibraryTypeAvailable(SUITE_SPARSE) &&
-      !IsSparseLinearAlgebraLibraryTypeAvailable(EIGEN_SPARSE)) {
-    GTEST_SKIP() << "Neither SuiteSparse nor EigenSparse is available.";
+      !IsSparseLinearAlgebraLibraryTypeAvailable(EIGEN_SPARSE) &&
+      !IsSparseLinearAlgebraLibraryTypeAvailable(MKL_SPARSE)) {
+    GTEST_SKIP() << "None of SuiteSparse, EigenSparse and oneMKL is available.";
   }
 
   // Problem configuration.
@@ -433,6 +434,9 @@ TEST(DynamicSparsity, StaticAndDynamicSparsityProduceSameSolution) {
 #endif
 #if defined(CERES_USE_EIGEN_SPARSE)
       ceres::EIGEN_SPARSE,
+#endif
+#if !defined(CERES_NO_MKL)
+      ceres::MKL_SPARSE,
 #endif
 #if !defined(CERES_NO_CUDSS)
       ceres::CUDA_SPARSE,

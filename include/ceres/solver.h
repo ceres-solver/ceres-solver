@@ -378,6 +378,8 @@ class CERES_EXPORT Solver {
     SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type =
 #if !defined(CERES_NO_SUITESPARSE)
         SUITE_SPARSE;
+#elif !defined(CERES_NO_MKL)
+        MKL_SPARSE;
 #elif !defined(CERES_NO_ACCELERATE_SPARSE)
         ACCELERATE_SPARSE;
 #elif defined(CERES_USE_EIGEN_SPARSE)
@@ -404,8 +406,9 @@ class CERES_EXPORT Solver {
     // works better is a matter of empirical experimentation.
     //
     // AUTO lets Ceres choose the algorithm based on
-    // sparse_linear_algebra_library_type. It currently chooses AMD for every
-    // sparse linear algebra library.
+    // sparse_linear_algebra_library_type. It chooses NESDIS for MKL_SPARSE,
+    // which is the default ordering of PARDISO, and AMD for every other sparse
+    // linear algebra library.
     //
     // The exact behaviour of this setting is affected by the value of
     // linear_solver_ordering as described below.
@@ -502,8 +505,9 @@ class CERES_EXPORT Solver {
     // Nested Dissection is used to compute a fill reducing ordering for the
     // Schur Complement (or its preconditioner).
     //
-    // sparse_linear_algebra_library_type = EIGEN_SPARSE or ACCELERATE_SPARSE
-    // ======================================================================
+    // sparse_linear_algebra_library_type = EIGEN_SPARSE, ACCELERATE_SPARSE or
+    // MKL_SPARSE
+    // ==========================================================================
     //
     // a. linear_solver_type = SPARSE_NORMAL_CHOLESKY or
     //    linear_solver_type = CGNR and preconditioner_type = SUBSET

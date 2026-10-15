@@ -411,9 +411,11 @@ bool IsSparseLinearAlgebraLibraryTypeAvailable(
   }
 
   if (type == MKL_SPARSE) {
-    // The oneMKL sparse Cholesky factorization cannot be selected through
-    // Solver::Options yet.
+#ifdef CERES_NO_MKL
     return false;
+#else
+    return true;
+#endif
   }
 
   if (type == ACCELERATE_SPARSE) {
