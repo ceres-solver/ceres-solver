@@ -30,9 +30,11 @@
 
 #include "ceres/reorder_program.h"
 
+#include <deque>
 #include <memory>
 #include <random>
 #include <string>
+#include <tuple>
 #include <unordered_set>
 #include <vector>
 
@@ -266,6 +268,7 @@ class ReorderProgramForSparseCholeskyUsingSuiteSparseTest
                                                 ceres::AMD,
                                                 linear_solver_ordering,
                                                 0, /* use all rows */
+                                                1,
                                                 program,
                                                 &error))
         << error;
@@ -318,15 +321,183 @@ TEST_F(ReorderProgramForSparseCholeskyUsingSuiteSparseTest,
 }
 #endif  // CERES_NO_SUITESPARSE
 
-#ifdef CERES_USE_EIGEN_SPARSE
-class ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest
-    : public ::testing::TestWithParam<LinearSolverOrderingType> {};
+namespace {
 
-// Parameter blocks without a residual block in common form an independent
-// set, so that every parameter block is eliminated and the Schur complement
-// has no columns left to order.
-TEST_P(ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest,
-       AcceptsSchurComplementWithoutColumns) {
+// The sparse linear algebra libraries for which Ceres computes the fill
+// reducing ordering of the Schur complement and of the normal equations
+// without constraining it by the ordering groups.
+std::vector<SparseLinearAlgebraLibraryType> UnconstrainedOrderingLibraries() {
+  std::vector<SparseLinearAlgebraLibraryType> libraries;
+#ifdef CERES_USE_EIGEN_SPARSE
+  libraries.push_back(EIGEN_SPARSE);
+#endif  // CERES_USE_EIGEN_SPARSE
+#ifndef CERES_NO_MKL
+  libraries.push_back(MKL_SPARSE);
+#endif  // CERES_NO_MKL
+  return libraries;
+}
+
+using LibraryAndOrderingType =
+    std::tuple<SparseLinearAlgebraLibraryType, LinearSolverOrderingType>;
+
+std::string LibraryAndOrderingTypeToString(
+    const ::testing::TestParamInfo<LibraryAndOrderingType>& info) {
+  return std::string(
+             SparseLinearAlgebraLibraryTypeToString(std::get<0>(info.param))) +
+         "_" + LinearSolverOrderingTypeToString(std::get<1>(info.param));
+}
+
+}  // namespace
+
+class FillReducingOrderingTest
+    : public ::testing::TestWithParam<LibraryAndOrderingType> {};
+
+// Eliminating the center of a star first fills in the whole matrix, whereas
+// eliminating it last causes no fill-in. The center sits in the middle of the
+// program so that neither the identity nor its reversal moves it last.
+TEST_P(FillReducingOrderingTest, EliminatesStarCenterLast) {
+  const auto [library, ordering_type] = GetParam();
+#ifdef CERES_NO_EIGEN_METIS
+  if (library == EIGEN_SPARSE && ordering_type == NESDIS) {
+    GTEST_SKIP() << "Eigen nested dissection requires METIS.";
+  }
+#endif  // CERES_NO_EIGEN_METIS
+  constexpr int kNumParameterBlocks = 5;
+  constexpr int kCenter = 2;
+  ProblemImpl problem;
+  double parameters[kNumParameterBlocks];
+  for (double& parameter : parameters) {
+    problem.AddParameterBlock(&parameter, 1);
+  }
+  ParameterBlockOrdering ordering;
+  for (int i = 0; i < kNumParameterBlocks; ++i) {
+    ordering.AddElementToGroup(&parameters[i], 0);
+    if (i != kCenter) {
+      problem.AddResidualBlock(new BinaryCostFunction(),
+                               nullptr,
+                               &parameters[kCenter],
+                               &parameters[i]);
+    }
+  }
+
+  Program* program = problem.mutable_program();
+  std::string error;
+  ASSERT_TRUE(ReorderProgramForSparseCholesky(
+      library, ordering_type, ordering, 0, 1, program, &error))
+      << error;
+  EXPECT_EQ(program->parameter_blocks().back()->user_state(),
+            &parameters[kCenter]);
+}
+
+// A bundle adjustment problem, whose points SPARSE_SCHUR eliminates.
+class SchurOrderingTest
+    : public ::testing::TestWithParam<LibraryAndOrderingType> {
+ protected:
+  static constexpr int kNumCameras = 4;
+
+  void SetUp() override {
+#ifdef CERES_NO_EIGEN_METIS
+    if (std::get<0>(GetParam()) == EIGEN_SPARSE &&
+        std::get<1>(GetParam()) == NESDIS) {
+      GTEST_SKIP() << "Eigen nested dissection requires METIS.";
+    }
+#endif  // CERES_NO_EIGEN_METIS
+    for (double& camera : cameras_) {
+      problem_.AddParameterBlock(&camera, 1);
+      ordering_.AddElementToGroup(&camera, 1);
+    }
+  }
+
+  // Adds a point observed by the given cameras.
+  void AddPoint(const std::vector<int>& observed_cameras) {
+    double& point = points_.emplace_back(0.0);
+    problem_.AddParameterBlock(&point, 1);
+    ordering_.AddElementToGroup(&point, 0);
+    for (const int camera : observed_cameras) {
+      problem_.AddResidualBlock(
+          new BinaryCostFunction(), nullptr, &point, &cameras_[camera]);
+    }
+  }
+
+  // Adds a residual block that depends on two cameras but no point.
+  void CoupleCameras(const int first, const int second) {
+    problem_.AddResidualBlock(
+        new BinaryCostFunction(), nullptr, &cameras_[first], &cameras_[second]);
+  }
+
+  void Reorder() {
+    const auto [library, ordering_type] = GetParam();
+    std::string error;
+    ASSERT_TRUE(
+        ReorderProgramForSchurTypeLinearSolver(SPARSE_SCHUR,
+                                               library,
+                                               ordering_type,
+                                               problem_.parameter_map(),
+                                               1,
+                                               &ordering_,
+                                               problem_.mutable_program(),
+                                               &error))
+        << error;
+  }
+
+  const std::vector<ParameterBlock*>& parameter_blocks() const {
+    return problem_.program().parameter_blocks();
+  }
+
+  ProblemImpl problem_;
+  double cameras_[kNumCameras];
+  // A deque keeps the addresses of the points stable as points are added.
+  std::deque<double> points_;
+  ParameterBlockOrdering ordering_;
+};
+
+// Camera 1 shares a point with every other camera. Only the E'F part of the
+// Schur complement couples it with them, which makes it the center of a star
+// that must be eliminated last.
+TEST_P(SchurOrderingTest, EliminatesCameraSharingPointsWithAllCamerasLast) {
+  constexpr int kCenter = 1;
+  for (int camera = 0; camera < kNumCameras; ++camera) {
+    if (camera != kCenter) {
+      AddPoint({kCenter, camera});
+    }
+  }
+  ASSERT_NO_FATAL_FAILURE(Reorder());
+  EXPECT_EQ(parameter_blocks().back()->user_state(), &cameras_[kCenter]);
+}
+
+// Here, only the F'F part of the Schur complement couples camera 1 with the
+// other cameras.
+TEST_P(SchurOrderingTest, EliminatesCameraCoupledWithAllCamerasLast) {
+  constexpr int kCenter = 1;
+  for (int camera = 0; camera < kNumCameras; ++camera) {
+    AddPoint({camera});
+    if (camera != kCenter) {
+      CoupleCameras(kCenter, camera);
+    }
+  }
+  ASSERT_NO_FATAL_FAILURE(Reorder());
+  EXPECT_EQ(parameter_blocks().back()->user_state(), &cameras_[kCenter]);
+}
+
+// Camera 1 shares one residual block and one point with every other camera.
+// Both parts of the Schur complement then contribute a count of 1 to its
+// coupling with each camera, which F'F - F'EE'F would cancel, while the
+// coupling still belongs to the sparsity pattern.
+TEST_P(SchurOrderingTest, KeepsCouplingWhoseCountsCancel) {
+  constexpr int kCenter = 1;
+  for (int camera = 0; camera < kNumCameras; ++camera) {
+    if (camera != kCenter) {
+      AddPoint({kCenter, camera});
+      CoupleCameras(kCenter, camera);
+    }
+  }
+  ASSERT_NO_FATAL_FAILURE(Reorder());
+  EXPECT_EQ(parameter_blocks().back()->user_state(), &cameras_[kCenter]);
+}
+
+// There is nothing to order if every parameter block is eliminated.
+TEST_P(SchurOrderingTest, AcceptsProblemWithoutSchurBlocks) {
+  const auto [library, ordering_type] = GetParam();
   ProblemImpl problem;
   double x = 0.0;
   double y = 0.0;
@@ -339,9 +510,10 @@ TEST_P(ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest,
 
   std::string error;
   ASSERT_TRUE(ReorderProgramForSchurTypeLinearSolver(SPARSE_SCHUR,
-                                                     EIGEN_SPARSE,
-                                                     GetParam(),
+                                                     library,
+                                                     ordering_type,
                                                      problem.parameter_map(),
+                                                     1,
                                                      &ordering,
                                                      problem.mutable_program(),
                                                      &error))
@@ -351,54 +523,22 @@ TEST_P(ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest,
   EXPECT_EQ(ordering.GroupSize(0), 2);
 }
 
-// Each camera observes one point, and camera 1 shares a residual block with
-// every other camera. It is thus the center of a star in the Schur complement,
-// which a fill reducing ordering eliminates last.
-TEST_P(ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest,
-       EliminatesCameraCoupledWithAllCamerasLast) {
-#ifdef CERES_NO_EIGEN_METIS
-  if (GetParam() == NESDIS) {
-    GTEST_SKIP() << "Eigen nested dissection requires METIS.";
-  }
-#endif  // CERES_NO_EIGEN_METIS
-  constexpr int kNumCameras = 4;
-  constexpr int kCenter = 1;
-  ProblemImpl problem;
-  double points[kNumCameras] = {};
-  double cameras[kNumCameras] = {};
-  ParameterBlockOrdering ordering;
-  for (int i = 0; i < kNumCameras; ++i) {
-    problem.AddResidualBlock(
-        new BinaryCostFunction(), nullptr, &points[i], &cameras[i]);
-    if (i != kCenter) {
-      problem.AddResidualBlock(
-          new BinaryCostFunction(), nullptr, &cameras[kCenter], &cameras[i]);
-    }
-    ordering.AddElementToGroup(&points[i], 0);
-    ordering.AddElementToGroup(&cameras[i], 1);
-  }
-
-  std::string error;
-  ASSERT_TRUE(ReorderProgramForSchurTypeLinearSolver(SPARSE_SCHUR,
-                                                     EIGEN_SPARSE,
-                                                     GetParam(),
-                                                     problem.parameter_map(),
-                                                     &ordering,
-                                                     problem.mutable_program(),
-                                                     &error))
-      << error;
-  EXPECT_EQ(problem.program().parameter_blocks().back()->user_state(),
-            &cameras[kCenter]);
-}
+INSTANTIATE_TEST_SUITE_P(
+    Unconstrained,
+    FillReducingOrderingTest,
+    ::testing::Combine(::testing::ValuesIn(UnconstrainedOrderingLibraries()),
+                       ::testing::Values(AMD, NESDIS)),
+    LibraryAndOrderingTypeToString);
 
 INSTANTIATE_TEST_SUITE_P(
-    FillReducingOrderings,
-    ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest,
-    ::testing::Values(AMD, NESDIS),
-    [](const ::testing::TestParamInfo<LinearSolverOrderingType>& info) {
-      return std::string(LinearSolverOrderingTypeToString(info.param));
-    });
-#endif  // CERES_USE_EIGEN_SPARSE
+    Unconstrained,
+    SchurOrderingTest,
+    ::testing::Combine(::testing::ValuesIn(UnconstrainedOrderingLibraries()),
+                       ::testing::Values(AMD, NESDIS)),
+    LibraryAndOrderingTypeToString);
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FillReducingOrderingTest);
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SchurOrderingTest);
 
 TEST(ReorderProgram, ReorderResidualBlocksbyPartition) {
   ProblemImpl problem;
@@ -472,6 +612,7 @@ TEST_F(ReorderProgramDeathTest, ReorderProgramForSparseCholeskyRejectsAuto) {
                                       AUTO,
                                       parameter_block_ordering_,
                                       /*start_row_block=*/0,
+                                      /*max_num_threads=*/1,
                                       problem_.mutable_program(),
                                       &error),
       "AUTO");
@@ -485,13 +626,18 @@ TEST_F(ReorderProgramDeathTest,
                                              EIGEN_SPARSE,
                                              AUTO,
                                              problem_.parameter_map(),
+                                             /*max_num_threads=*/1,
                                              &parameter_block_ordering_,
                                              problem_.mutable_program(),
                                              &error),
       "AUTO");
 }
 
-TEST(DefaultLinearSolverOrderingType, IsAmdForEveryLibrary) {
+TEST(DefaultLinearSolverOrderingType, IsNesdisForMklSparse) {
+  EXPECT_EQ(DefaultLinearSolverOrderingType(MKL_SPARSE), NESDIS);
+}
+
+TEST(DefaultLinearSolverOrderingType, IsAmdForOtherLibraries) {
   for (const SparseLinearAlgebraLibraryType type : {SUITE_SPARSE,
                                                     EIGEN_SPARSE,
                                                     ACCELERATE_SPARSE,

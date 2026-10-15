@@ -73,11 +73,15 @@ CERES_NO_EXPORT bool LexicographicallyOrderResidualBlocks(
 //
 // Upon return, ordering contains the parameter block ordering that
 // was used to order the program.
+//
+// max_num_threads bounds the number of threads the sparse linear algebra
+// library uses to compute the fill reducing ordering.
 CERES_NO_EXPORT bool ReorderProgramForSchurTypeLinearSolver(
     LinearSolverType linear_solver_type,
     SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     LinearSolverOrderingType linear_solver_ordering_type,
     const ProblemImpl::ParameterMap& parameter_map,
+    int max_num_threads,
     ParameterBlockOrdering* parameter_block_ordering,
     Program* program,
     std::string* error);
@@ -92,11 +96,15 @@ CERES_NO_EXPORT bool ReorderProgramForSchurTypeLinearSolver(
 // fill-reducing ordering is available in the sparse linear algebra
 // library (SuiteSparse version >= 4.2.0) then the fill reducing
 // ordering will take it into account, otherwise it will be ignored.
+//
+// max_num_threads bounds the number of threads the sparse linear algebra
+// library uses to compute the fill reducing ordering.
 CERES_NO_EXPORT bool ReorderProgramForSparseCholesky(
     SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     LinearSolverOrderingType linear_solver_ordering_type,
     const ParameterBlockOrdering& parameter_block_ordering,
     int start_row_block,
+    int max_num_threads,
     Program* program,
     std::string* error);
 

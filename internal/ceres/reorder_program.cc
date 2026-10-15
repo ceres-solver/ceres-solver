@@ -45,9 +45,11 @@
 #include "absl/container/flat_hash_map.h"
 #include "absl/strings/str_format.h"
 #include "ceres/array_utils.h"
+#include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/internal/config.h"
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
+#include "ceres/mkl_sparse.h"
 #include "ceres/ordered_groups.h"
 #include "ceres/parameter_block.h"
 #include "ceres/parameter_block_ordering.h"
@@ -178,17 +180,105 @@ void OrderingForSparseNormalCholeskyUsingSuiteSparse(
 #endif  // CERES_NO_SUITESPARSE
 }
 
-void OrderingForSparseNormalCholeskyUsingEigenSparse(
-    const LinearSolverOrderingType linear_solver_ordering_type,
-    const TripletSparseMatrix& tsm_block_jacobian_transpose,
-    int* ordering) {
+#ifndef CERES_NO_MKL
+// Computes a PARDISO fill reducing ordering of the symmetric block sparsity
+// pattern, of which PARDISO only needs the upper triangle.
+bool OrderingUsingPardiso(const LinearSolverOrderingType ordering_type,
+                          const Eigen::SparseMatrix<int>& symmetric_pattern,
+                          const int max_num_threads,
+                          int* ordering,
+                          std::string* error) {
+  const int num_rows = static_cast<int>(symmetric_pattern.rows());
+  int num_nonzeros = 0;
+  // The pattern is symmetric, so its column major storage holds the rows.
+  for (int row = 0; row < num_rows; ++row) {
+    for (Eigen::SparseMatrix<int>::InnerIterator it(symmetric_pattern, row); it;
+         ++it) {
+      if (it.index() >= row) {
+        ++num_nonzeros;
+      }
+    }
+  }
+  CompressedRowSparseMatrix upper_triangle(num_rows, num_rows, num_nonzeros);
+  int* rows = upper_triangle.mutable_rows();
+  int* columns = upper_triangle.mutable_cols();
+  int index = 0;
+  for (int row = 0; row < num_rows; ++row) {
+    rows[row] = index;
+    for (Eigen::SparseMatrix<int>::InnerIterator it(symmetric_pattern, row); it;
+         ++it) {
+      if (it.index() >= row) {
+        columns[index++] = static_cast<int>(it.index());
+      }
+    }
+  }
+  rows[num_rows] = index;
+  upper_triangle.set_storage_type(
+      CompressedRowSparseMatrix::StorageType::UPPER_TRIANGULAR);
+  return ComputePardisoOrdering(
+      upper_triangle,
+      ordering_type == AMD ? OrderingType::AMD : OrderingType::NESDIS,
+      max_num_threads,
+      ordering,
+      error);
+}
+#endif  // CERES_NO_MKL
+// Computes a fill reducing ordering of the symmetric block sparsity pattern
+// using the sparse linear algebra library.
+bool ComputeFillReducingOrdering(
+    const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
+    const LinearSolverOrderingType ordering_type,
+    [[maybe_unused]] const Eigen::SparseMatrix<int>& symmetric_pattern,
+    [[maybe_unused]] const int max_num_threads,
+    [[maybe_unused]] int* ordering,
+    std::string* error) {
+  switch (sparse_linear_algebra_library_type) {
+    case EIGEN_SPARSE: {
 #ifndef CERES_USE_EIGEN_SPARSE
-  LOG(FATAL) << "SPARSE_NORMAL_CHOLESKY cannot be used with EIGEN_SPARSE "
-                "because Ceres was not built with support for "
-                "Eigen's SimplicialLDLT decomposition. "
-                "This requires enabling building with -DEIGENSPARSE=ON.";
+      LOG(FATAL) << "EIGEN_SPARSE cannot be used because Ceres was not built "
+                    "with support for Eigen's SimplicialLDLT decomposition. "
+                    "This requires enabling building with -DEIGENSPARSE=ON.";
 #else
+      Eigen::PermutationMatrix<Eigen::Dynamic, Eigen::Dynamic, int> perm;
+      if (ordering_type == ceres::AMD) {
+        Eigen::AMDOrdering<int> amd_ordering;
+        amd_ordering(symmetric_pattern, perm);
+      } else {
+#ifndef CERES_NO_EIGEN_METIS
+        Eigen::MetisOrdering<int> metis_ordering;
+        metis_ordering(symmetric_pattern, perm);
+#else
+        perm.setIdentity(symmetric_pattern.rows());
+#endif
+      }
+      std::copy_n(perm.indices().data(), symmetric_pattern.rows(), ordering);
+      return true;
+#endif  // CERES_USE_EIGEN_SPARSE
+    }
+    case MKL_SPARSE:
+#ifdef CERES_NO_MKL
+      *error = "Ceres was compiled without oneMKL support.";
+      return false;
+#else
+      return OrderingUsingPardiso(
+          ordering_type, symmetric_pattern, max_num_threads, ordering, error);
+#endif  // CERES_NO_MKL
+    default:
+      LOG(FATAL) << "Congratulations, you found a Ceres bug! "
+                 << "Please report this error to the developers.";
+  }
+  return false;
+}
 
+// Computes a fill reducing ordering of the block sparsity pattern of the
+// normal equations using the sparse linear algebra library.
+bool OrderingForSparseNormalCholesky(
+    const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
+    const LinearSolverOrderingType ordering_type,
+    const TripletSparseMatrix& tsm_block_jacobian_transpose,
+    const int max_num_threads,
+    int* ordering,
+    std::string* error) {
   // TODO(sameeragarwal): This conversion from a TripletSparseMatrix
   // to a Eigen::Triplet matrix is unfortunate, but unavoidable for
   // now. It is not a significant performance penalty in the grand
@@ -196,29 +286,16 @@ void OrderingForSparseNormalCholeskyUsingEigenSparse(
   // compressed row sparse matrix representation of the jacobian and
   // go from there. But that is a project for another day.
   using SparseMatrix = Eigen::SparseMatrix<int>;
-
   const SparseMatrix block_jacobian =
       CreateBlockJacobian(tsm_block_jacobian_transpose);
   const SparseMatrix block_hessian =
       block_jacobian.transpose() * block_jacobian;
-
-  Eigen::PermutationMatrix<Eigen::Dynamic, Eigen::Dynamic, int> perm;
-  if (linear_solver_ordering_type == ceres::AMD) {
-    Eigen::AMDOrdering<int> amd_ordering;
-    amd_ordering(block_hessian, perm);
-  } else {
-#ifndef CERES_NO_EIGEN_METIS
-    Eigen::MetisOrdering<int> metis_ordering;
-    metis_ordering(block_hessian, perm);
-#else
-    perm.setIdentity(block_hessian.rows());
-#endif
-  }
-
-  for (int i = 0; i < block_hessian.rows(); ++i) {
-    ordering[i] = perm.indices()[i];
-  }
-#endif  // CERES_USE_EIGEN_SPARSE
+  return ComputeFillReducingOrdering(sparse_linear_algebra_library_type,
+                                     ordering_type,
+                                     block_hessian,
+                                     max_num_threads,
+                                     ordering,
+                                     error);
 }
 
 }  // namespace
@@ -412,12 +489,21 @@ static void ReorderSchurComplementColumnsUsingSuiteSparse(
 #endif
 }
 
-static void ReorderSchurComplementColumnsUsingEigen(
-    LinearSolverOrderingType ordering_type,
+// Orders the f_blocks, i.e., the columns of the Schur complement, using a fill
+// reducing ordering of its block sparsity pattern computed by the sparse
+// linear algebra library. The e_blocks keep their order.
+static bool ReorderSchurComplementColumns(
+    const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
+    const LinearSolverOrderingType ordering_type,
     const int size_of_first_elimination_group,
-    const ProblemImpl::ParameterMap& /*parameter_map*/,
-    Program* program) {
-#if defined(CERES_USE_EIGEN_SPARSE)
+    const int max_num_threads,
+    Program* program,
+    std::string* error) {
+#ifndef CERES_USE_EIGEN_SPARSE
+  if (sparse_linear_algebra_library_type == EIGEN_SPARSE) {
+    return true;
+  }
+#endif
   std::unique_ptr<TripletSparseMatrix> tsm_block_jacobian_transpose(
       program->CreateJacobianBlockSparsityTranspose());
   using SparseMatrix = Eigen::SparseMatrix<int>;
@@ -436,21 +522,20 @@ static void ReorderSchurComplementColumnsUsingEigen(
                            num_rows,
                            num_cols - size_of_first_elimination_group);
 
-  // Block sparsity pattern of the schur complement.
+  // Block sparsity pattern of the Schur complement. All entries are positive,
+  // so the sum of both products has the union of their sparsity patterns.
   const SparseMatrix block_schur_complement =
-      F.transpose() * F - F.transpose() * E * E.transpose() * F;
+      F.transpose() * F + F.transpose() * E * E.transpose() * F;
 
-  Eigen::PermutationMatrix<Eigen::Dynamic, Eigen::Dynamic, int> perm;
-  if (ordering_type == ceres::AMD) {
-    Eigen::AMDOrdering<int> amd_ordering;
-    amd_ordering(block_schur_complement, perm);
-  } else {
-#ifndef CERES_NO_EIGEN_METIS
-    Eigen::MetisOrdering<int> metis_ordering;
-    metis_ordering(block_schur_complement, perm);
-#else
-    perm.setIdentity(block_schur_complement.rows());
-#endif
+  const int num_f_blocks = static_cast<int>(block_schur_complement.cols());
+  std::vector<int> f_ordering(num_f_blocks);
+  if (!ComputeFillReducingOrdering(sparse_linear_algebra_library_type,
+                                   ordering_type,
+                                   block_schur_complement,
+                                   max_num_threads,
+                                   f_ordering.data(),
+                                   error)) {
+    return false;
   }
 
   const std::vector<ParameterBlock*>& parameter_blocks =
@@ -463,15 +548,15 @@ static void ReorderSchurComplementColumnsUsingEigen(
     ordering[i] = parameter_blocks[i];
   }
 
-  // For the rest of the blocks, use the ordering computed using AMD.
-  for (int i = 0; i < block_schur_complement.cols(); ++i) {
+  // For the rest of the blocks, use the fill reducing ordering.
+  for (int i = 0; i < num_f_blocks; ++i) {
     ordering[size_of_first_elimination_group + i] =
-        parameter_blocks[size_of_first_elimination_group + perm.indices()[i]];
+        parameter_blocks[size_of_first_elimination_group + f_ordering[i]];
   }
 
   swap(*program->mutable_parameter_blocks(), ordering);
   program->SetParameterOffsetsAndIndex();
-#endif
+  return true;
 }
 
 bool ReorderProgramForSchurTypeLinearSolver(
@@ -479,6 +564,7 @@ bool ReorderProgramForSchurTypeLinearSolver(
     const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     const LinearSolverOrderingType linear_solver_ordering_type,
     const ProblemImpl::ParameterMap& parameter_map,
+    const int max_num_threads,
     ParameterBlockOrdering* parameter_block_ordering,
     Program* program,
     std::string* error) {
@@ -560,11 +646,16 @@ bool ReorderProgramForSchurTypeLinearSolver(
       // nested dissection too.
       ReorderSchurComplementColumnsUsingSuiteSparse(*parameter_block_ordering,
                                                     program);
-    } else if (sparse_linear_algebra_library_type == EIGEN_SPARSE) {
-      ReorderSchurComplementColumnsUsingEigen(linear_solver_ordering_type,
-                                              size_of_first_elimination_group,
-                                              parameter_map,
-                                              program);
+    } else if (sparse_linear_algebra_library_type == EIGEN_SPARSE ||
+               sparse_linear_algebra_library_type == MKL_SPARSE) {
+      if (!ReorderSchurComplementColumns(sparse_linear_algebra_library_type,
+                                         linear_solver_ordering_type,
+                                         size_of_first_elimination_group,
+                                         max_num_threads,
+                                         program,
+                                         error)) {
+        return false;
+      }
     }
   }
 
@@ -578,7 +669,8 @@ bool ReorderProgramForSparseCholesky(
     const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     const LinearSolverOrderingType linear_solver_ordering_type,
     const ParameterBlockOrdering& parameter_block_ordering,
-    int start_row_block,
+    const int start_row_block,
+    const int max_num_threads,
     Program* program,
     std::string* error) {
   CHECK_NE(linear_solver_ordering_type, ceres::AUTO);
@@ -617,11 +709,16 @@ bool ReorderProgramForSparseCholesky(
   } else if (sparse_linear_algebra_library_type == CUDA_SPARSE) {
     // cuDSS has the same limitation as Accelerate
     return true;
-  } else if (sparse_linear_algebra_library_type == EIGEN_SPARSE) {
-    OrderingForSparseNormalCholeskyUsingEigenSparse(
-        linear_solver_ordering_type,
-        *tsm_block_jacobian_transpose,
-        ordering.data());
+  } else if (sparse_linear_algebra_library_type == EIGEN_SPARSE ||
+             sparse_linear_algebra_library_type == MKL_SPARSE) {
+    if (!OrderingForSparseNormalCholesky(sparse_linear_algebra_library_type,
+                                         linear_solver_ordering_type,
+                                         *tsm_block_jacobian_transpose,
+                                         max_num_threads,
+                                         ordering.data(),
+                                         error)) {
+      return false;
+    }
   }
 
   // Apply ordering.
@@ -663,7 +760,8 @@ bool AreJacobianColumnsOrdered(
     return false;
   }
 
-  if (sparse_linear_algebra_library_type == ceres::EIGEN_SPARSE) {
+  if (sparse_linear_algebra_library_type == ceres::EIGEN_SPARSE ||
+      sparse_linear_algebra_library_type == ceres::MKL_SPARSE) {
     if (linear_solver_type == SPARSE_NORMAL_CHOLESKY ||
         linear_solver_type == SPARSE_SCHUR ||
         (linear_solver_type == CGNR && preconditioner_type == SUBSET)) {
@@ -682,7 +780,12 @@ bool AreJacobianColumnsOrdered(
 }
 
 LinearSolverOrderingType DefaultLinearSolverOrderingType(
-    SparseLinearAlgebraLibraryType /*sparse_linear_algebra_library_type*/) {
+    const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type) {
+  // The default ordering of PARDISO for symmetric positive definite matrices
+  // is its parallel nested dissection.
+  if (sparse_linear_algebra_library_type == MKL_SPARSE) {
+    return NESDIS;
+  }
   return AMD;
 }
 
