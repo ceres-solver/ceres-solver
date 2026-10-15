@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -29,6 +29,7 @@
 // Author: sameeragarwal@google.com (Sameer Agarwal)
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "Eigen/Cholesky"
@@ -49,6 +50,7 @@ namespace ceres {
 namespace internal {
 
 using ::testing::DoubleNear;
+using ::testing::HasSubstr;
 
 // TODO(sameeragarwal): These tests needs to be re-written to be more
 // thorough, they do not really test the dynamic nature of the
@@ -64,7 +66,9 @@ class DynamicSparseNormalCholeskySolverTest : public ::testing::Test {
     D_ = std::move(problem->D);
   }
 
-  void TestSolver(const LinearSolver::Options& options, double* D) {
+  // Solves the regularized normal equations with a dense double precision
+  // Cholesky factorization.
+  Vector ExpectedSolution(const double* D) const {
     Matrix dense_A;
     A_->ToDenseMatrix(&dense_A);
     Matrix lhs = dense_A.transpose() * dense_A;
@@ -78,8 +82,10 @@ class DynamicSparseNormalCholeskySolverTest : public ::testing::Test {
     Vector rhs(A_->num_cols());
     rhs.setZero();
     A_->LeftMultiplyAndAccumulate(b_.get(), rhs.data());
-    Vector expected_solution = lhs.llt().solve(rhs);
+    return lhs.llt().solve(rhs);
+  }
 
+  Vector ActualSolution(const LinearSolver::Options& options, double* D) {
     std::unique_ptr<LinearSolver> solver(LinearSolver::Create(options));
     LinearSolver::PerSolveOptions per_solve_options;
     per_solve_options.D = D;
@@ -88,26 +94,100 @@ class DynamicSparseNormalCholeskySolverTest : public ::testing::Test {
     summary = solver->Solve(
         A_.get(), b_.get(), per_solve_options, actual_solution.data());
 
-    EXPECT_EQ(summary.termination_type, LinearSolverTerminationType::SUCCESS);
+    EXPECT_EQ(summary.termination_type, LinearSolverTerminationType::SUCCESS)
+        << summary.message;
+    return actual_solution;
+  }
 
-    EXPECT_THAT(actual_solution,
-                MatrixPointwise(DoubleNear(1e-8), expected_solution));
+  void TestSolver(const LinearSolver::Options& options, double* D) {
+    EXPECT_THAT(ActualSolution(options, D),
+                MatrixPointwise(DoubleNear(kTolerance), ExpectedSolution(D)));
   }
 
   void TestSolver(
       const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
-      const OrderingType ordering_type) {
+      const OrderingType ordering_type,
+      const bool use_mixed_precision_solves = false) {
     LinearSolver::Options options;
     options.type = SPARSE_NORMAL_CHOLESKY;
     options.dynamic_sparsity = true;
     options.sparse_linear_algebra_library_type =
         sparse_linear_algebra_library_type;
     options.ordering_type = ordering_type;
+    options.use_mixed_precision_solves = use_mixed_precision_solves;
+    if (use_mixed_precision_solves) {
+      options.max_num_refinement_iterations =
+          kMixedPrecisionRefinementIterations;
+    }
     ContextImpl context;
+#ifndef CERES_NO_CUDA
+    if (sparse_linear_algebra_library_type == CUDA_SPARSE) {
+      std::string message;
+      ASSERT_TRUE(context.InitCuda(&message)) << message;
+    }
+#endif  // CERES_NO_CUDA
     options.context = &context;
     TestSolver(options, nullptr);
     TestSolver(options, D_.get());
   }
+
+  // Returns the largest deviation of a mixed precision solution from the
+  // double precision one.
+  double MixedPrecisionError(
+      const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
+      const int max_num_refinement_iterations) {
+    ContextImpl context;
+    LinearSolver::Options options;
+    options.type = SPARSE_NORMAL_CHOLESKY;
+    options.dynamic_sparsity = true;
+    options.sparse_linear_algebra_library_type =
+        sparse_linear_algebra_library_type;
+    options.use_mixed_precision_solves = true;
+    options.max_num_refinement_iterations = max_num_refinement_iterations;
+    options.context = &context;
+    return (ActualSolution(options, D_.get()) - ExpectedSolution(D_.get()))
+        .lpNorm<Eigen::Infinity>();
+  }
+
+  // Iterative refinement improves the solution of the single precision
+  // factorization up to the tolerance.
+  void TestMixedPrecisionRefinement(
+      const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type) {
+    const double unrefined_error =
+        MixedPrecisionError(sparse_linear_algebra_library_type, 0);
+    const double refined_error =
+        MixedPrecisionError(sparse_linear_algebra_library_type,
+                            kMixedPrecisionRefinementIterations);
+    EXPECT_GT(unrefined_error, refined_error);
+    EXPECT_LT(refined_error, kTolerance);
+  }
+
+  // Solving with a library Ceres was built without reports the CMake option
+  // that enables it.
+  void TestMissingLibrary(
+      const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
+      const std::string& cmake_option) {
+    LinearSolver::Options options;
+    options.type = SPARSE_NORMAL_CHOLESKY;
+    options.dynamic_sparsity = true;
+    options.sparse_linear_algebra_library_type =
+        sparse_linear_algebra_library_type;
+    ContextImpl context;
+    options.context = &context;
+    std::unique_ptr<LinearSolver> solver(LinearSolver::Create(options));
+    ASSERT_NE(solver, nullptr);
+    Vector solution(A_->num_cols());
+    const LinearSolver::Summary summary = solver->Solve(
+        A_.get(), b_.get(), LinearSolver::PerSolveOptions(), solution.data());
+    EXPECT_EQ(summary.termination_type,
+              LinearSolverTerminationType::FATAL_ERROR);
+    EXPECT_THAT(summary.message, HasSubstr(cmake_option));
+  }
+
+  static constexpr double kTolerance = 1e-8;
+  // Single precision solves reach the tolerance after a few refinement
+  // iterations.
+  static constexpr int kMixedPrecisionRefinementIterations = 5;
 
   std::unique_ptr<CompressedRowSparseMatrix> A_;
   std::unique_ptr<double[]> b_;
@@ -126,9 +206,24 @@ TEST_F(DynamicSparseNormalCholeskySolverTest, SuiteSparseNESDIS) {
 #endif
 #endif
 
+#ifndef CERES_NO_CUDSS
+TEST_F(DynamicSparseNormalCholeskySolverTest, CudaAMD) {
+  TestSolver(CUDA_SPARSE, OrderingType::AMD);
+}
+
+TEST_F(DynamicSparseNormalCholeskySolverTest, CudaMixedPrecision) {
+  TestSolver(
+      CUDA_SPARSE, OrderingType::AMD, /*use_mixed_precision_solves=*/true);
+}
+#endif  // CERES_NO_CUDSS
+
 #ifdef CERES_USE_EIGEN_SPARSE
 TEST_F(DynamicSparseNormalCholeskySolverTest, EigenAMD) {
   TestSolver(EIGEN_SPARSE, OrderingType::AMD);
+}
+
+TEST_F(DynamicSparseNormalCholeskySolverTest, EigenMixedPrecision) {
+  TestMixedPrecisionRefinement(EIGEN_SPARSE);
 }
 
 #ifndef CERES_NO_EIGEN_METIS
@@ -136,6 +231,18 @@ TEST_F(DynamicSparseNormalCholeskySolverTest, EigenNESDIS) {
   TestSolver(EIGEN_SPARSE, OrderingType::NESDIS);
 }
 #endif
+#endif  // CERES_USE_EIGEN_SPARSE
+
+#ifdef CERES_NO_SUITESPARSE
+TEST_F(DynamicSparseNormalCholeskySolverTest, MissingSuiteSparse) {
+  TestMissingLibrary(SUITE_SPARSE, "-DWITH_SUITESPARSE=ON");
+}
+#endif  // CERES_NO_SUITESPARSE
+
+#ifndef CERES_USE_EIGEN_SPARSE
+TEST_F(DynamicSparseNormalCholeskySolverTest, MissingEigenSparse) {
+  TestMissingLibrary(EIGEN_SPARSE, "-DWITH_EIGENSPARSE=ON");
+}
 #endif  // CERES_USE_EIGEN_SPARSE
 
 }  // namespace internal

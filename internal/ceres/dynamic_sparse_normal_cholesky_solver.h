@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -64,14 +64,20 @@ class CERES_NO_EXPORT DynamicSparseNormalCholeskySolver
                                   const LinearSolver::PerSolveOptions& options,
                                   double* x) final;
 
+#ifndef CERES_NO_SUITESPARSE
+  // Factorizes A^T A without forming it, since CHOLMOD factorizes the
+  // transpose of A directly. This uses less memory than the generic path
+  // below, which forms A^T A explicitly, but ignores the mixed precision and
+  // iterative refinement options.
   LinearSolver::Summary SolveImplUsingSuiteSparse(CompressedRowSparseMatrix* A,
                                                   double* rhs_and_solution);
+#endif  // CERES_NO_SUITESPARSE
 
-  LinearSolver::Summary SolveImplUsingEigen(CompressedRowSparseMatrix* A,
-                                            double* rhs_and_solution);
-
-  LinearSolver::Summary SolveImplUsingCuda(CompressedRowSparseMatrix* A,
-                                           double* rhs_and_solution);
+  // Solves the normal equations using the factorization SparseCholesky::Create
+  // chooses, which honors the mixed precision and iterative refinement
+  // options.
+  LinearSolver::Summary SolveImplUsingSparseCholesky(
+      CompressedRowSparseMatrix* A, double* rhs_and_solution);
 
   const LinearSolver::Options options_;
 };
