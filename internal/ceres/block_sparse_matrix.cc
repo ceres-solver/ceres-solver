@@ -401,52 +401,35 @@ void BlockSparseMatrix::SquaredColumnNorm(double* x,
 }
 
 void BlockSparseMatrix::ScaleColumns(const double* scale) {
-  CHECK(scale != nullptr);
-
-  for (int i = 0; i < block_structure_->rows.size(); ++i) {
-    int row_block_size = block_structure_->rows[i].block.size;
-    auto& cells = block_structure_->rows[i].cells;
-    for (const auto& cell : cells) {
-      int col_block_id = cell.block_id;
-      int col_block_size = block_structure_->cols[col_block_id].size;
-      int col_block_pos = block_structure_->cols[col_block_id].position;
-      MatrixRef m(values_ + cell.position, row_block_size, col_block_size);
-      m *= ConstVectorRef(scale + col_block_pos, col_block_size).asDiagonal();
-    }
-  }
+  ScaleColumns(scale, nullptr, 1);
 }
 
-// TODO(https://github.com/ceres-solver/ceres-solver/issues/933): This method
-// might benefit from caching column-block partition
 void BlockSparseMatrix::ScaleColumns(const double* scale,
                                      ContextImpl* context,
                                      int num_threads) {
-  if (transpose_block_structure_ == nullptr || num_threads == 1) {
-    ScaleColumns(scale);
-    return;
-  }
-
   CHECK(scale != nullptr);
-  auto transpose_bs = transpose_block_structure_.get();
-  auto values = values_;
-  const int num_col_blocks = transpose_bs->rows.size();
+  double* values = values_;
+  const auto* block_structure = block_structure_.get();
+  const int num_row_blocks = block_structure->rows.size();
   ParallelFor(
       context,
       0,
-      num_col_blocks,
+      num_row_blocks,
       num_threads,
-      [values, transpose_bs, scale](int row_block_id) {
-        const auto& row = transpose_bs->rows[row_block_id];
-
-        for (auto& cell : row.cells) {
-          const auto& col = transpose_bs->cols[cell.block_id];
-          MatrixRef m(values + cell.position, col.size, row.block.size);
-          m *= ConstVectorRef(scale + row.block.position, row.block.size)
+      [values, block_structure, scale](int row_block_id) {
+        const int row_block_size =
+            block_structure->rows[row_block_id].block.size;
+        const auto& cells = block_structure->rows[row_block_id].cells;
+        for (const auto& cell : cells) {
+          const int col_block_id = cell.block_id;
+          const int col_block_size = block_structure->cols[col_block_id].size;
+          const int col_block_pos =
+              block_structure->cols[col_block_id].position;
+          MatrixRef m(values + cell.position, row_block_size, col_block_size);
+          m *= ConstVectorRef(scale + col_block_pos, col_block_size)
                    .asDiagonal();
         }
-      },
-      transpose_bs->rows.data(),
-      [](const CompressedRow& row) { return row.cumulative_nnz; });
+      });
 }
 std::unique_ptr<CompressedRowSparseMatrix>
 BlockSparseMatrix::ToCompressedRowSparseMatrixTranspose() const {

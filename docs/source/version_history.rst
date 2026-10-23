@@ -117,6 +117,9 @@ Bug Fixes & Minor Changes
    implementing compound assignments in-place, precomputing scalar derivatives,
    and streamlining ``ArraySelector``, ``VariadicEvaluate``, and autodiff
    perturbation seeding. (Sameer Agarwal)
+#. Parallelize ``ScaleColumns`` over row blocks and reduce heap allocations
+   and validation overhead in CRS Jacobian writers and residual block
+   evaluation. (Sameer Agarwal)
 #. Improve numerical accuracy of ``Jet`` derivatives (``1 / Jet``,
    ``asin``/``acos`` near 1, ``atan2`` at extreme magnitudes, and ``tanh`` for
    large arguments), provide ``quiet_NaN`` and ``infinity`` in
