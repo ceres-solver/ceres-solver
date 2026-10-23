@@ -224,6 +224,7 @@ def ceres_library(
         visibility = ["//visibility:public"],
         deps = [
             "@eigen//:eigen",
+            "@abseil-cpp//absl/base:core_headers",
             "@abseil-cpp//absl/log",
             "@abseil-cpp//absl/container:fixed_array",
             "@abseil-cpp//absl/container:flat_hash_map",

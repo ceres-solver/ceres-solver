@@ -41,17 +41,6 @@
 
 namespace ceres::internal {
 
-bool IsArrayValid(const int64_t size, const double* x) {
-  if (x != nullptr) {
-    for (int64_t i = 0; i < size; ++i) {
-      if (!std::isfinite(x[i]) || (x[i] == kImpossibleValue)) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
 int64_t FindInvalidValue(const int64_t size, const double* x) {
   if (x == nullptr) {
     return size;
@@ -64,14 +53,6 @@ int64_t FindInvalidValue(const int64_t size, const double* x) {
   }
 
   return size;
-}
-
-void InvalidateArray(const int64_t size, double* x) {
-  if (x != nullptr) {
-    for (int64_t i = 0; i < size; ++i) {
-      x[i] = kImpossibleValue;
-    }
-  }
 }
 
 void AppendArrayToString(const int64_t size,

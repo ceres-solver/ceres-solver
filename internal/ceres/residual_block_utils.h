@@ -45,26 +45,65 @@
 
 #include <string>
 
+#include "absl/base/optimization.h"
+#include "ceres/array_utils.h"
 #include "ceres/internal/export.h"
+#include "ceres/parameter_block.h"
+#include "ceres/residual_block.h"
 
 namespace ceres::internal {
 
-class ResidualBlock;
+// Invalidate cost, residual and jacobian arrays (if not nullptr).
+inline void InvalidateEvaluation(const ResidualBlock& block,
+                                 double* cost,
+                                 double* residuals,
+                                 double** jacobians) {
+  const int num_residuals = block.NumResiduals();
 
-// Invalidate cost, resdual and jacobian arrays (if not nullptr).
-CERES_NO_EXPORT
-void InvalidateEvaluation(const ResidualBlock& block,
-                          double* cost,
-                          double* residuals,
-                          double** jacobians);
+  InvalidateArray(1, cost);
+  InvalidateArray(num_residuals, residuals);
+  if (jacobians == nullptr) {
+    return;
+  }
+  const int num_parameter_blocks = block.NumParameterBlocks();
+  ParameterBlock* const* parameter_blocks = block.parameter_blocks();
+  for (int i = 0; i < num_parameter_blocks; ++i) {
+    if (jacobians[i] != nullptr) {
+      const int parameter_block_size = parameter_blocks[i]->Size();
+      InvalidateArray(num_residuals * parameter_block_size, jacobians[i]);
+    }
+  }
+}
 
-// Check if any of the arrays cost, residuals or jacobians contains an
-// NaN, return true if it does.
-CERES_NO_EXPORT
-bool IsEvaluationValid(const ResidualBlock& block,
-                       double const* const* parameters,
-                       double* residuals,
-                       double** jacobians);
+// Check if any of the arrays residuals or jacobians contains an
+// invalid value (NaN, Inf, or uninitialized kImpossibleValue).
+inline bool IsEvaluationValid(const ResidualBlock& block,
+                              double const* const* /*parameters*/,
+                              double* residuals,
+                              double** jacobians) {
+  const int num_residuals = block.NumResiduals();
+
+  if (ABSL_PREDICT_FALSE(!IsArrayValid(num_residuals, residuals))) {
+    return false;
+  }
+
+  if (jacobians == nullptr) {
+    return true;
+  }
+  const int num_parameter_blocks = block.NumParameterBlocks();
+  ParameterBlock* const* parameter_blocks = block.parameter_blocks();
+  for (int i = 0; i < num_parameter_blocks; ++i) {
+    if (jacobians[i] != nullptr) {
+      const int parameter_block_size = parameter_blocks[i]->Size();
+      if (ABSL_PREDICT_FALSE(!IsArrayValid(num_residuals * parameter_block_size,
+                                           jacobians[i]))) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
 
 // Create a string representation of the Residual block containing the
 // value of the parameters, residuals and jacobians if present.

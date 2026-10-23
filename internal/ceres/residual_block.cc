@@ -35,6 +35,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "absl/base/optimization.h"
 #include "absl/container/fixed_array.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
@@ -84,6 +85,7 @@ bool ResidualBlock::Evaluate(const bool apply_loss_function,
 
   // Put pointers into the scratch space into global_jacobians as appropriate.
   absl::FixedArray<double*> global_jacobians(num_parameter_blocks);
+  bool has_plus_jacobian = false;
   if (jacobians != nullptr) {
     for (int i = 0; i < num_parameter_blocks; ++i) {
       const ParameterBlock* parameter_block = parameter_blocks_[i];
@@ -91,6 +93,7 @@ bool ResidualBlock::Evaluate(const bool apply_loss_function,
           parameter_block->PlusJacobian() != nullptr) {
         global_jacobians[i] = scratch;
         scratch += num_residuals * parameter_block->Size();
+        has_plus_jacobian = true;
       } else {
         global_jacobians[i] = jacobians[i];
       }
@@ -115,7 +118,8 @@ bool ResidualBlock::Evaluate(const bool apply_loss_function,
     return false;
   }
 
-  if (!IsEvaluationValid(*this, parameters.data(), residuals, eval_jacobians)) {
+  if (ABSL_PREDICT_FALSE(!IsEvaluationValid(
+          *this, parameters.data(), residuals, eval_jacobians))) {
     LOG(WARNING)
         << "\n\n"
            "Error in evaluating the ResidualBlock.\n\n"
@@ -133,7 +137,7 @@ bool ResidualBlock::Evaluate(const bool apply_loss_function,
   double squared_norm = VectorRef(residuals, num_residuals).squaredNorm();
 
   // Update the plus_jacobian for the manifolds.
-  if (jacobians != nullptr) {
+  if (has_plus_jacobian) {
     for (int i = 0; i < num_parameter_blocks; ++i) {
       if (jacobians[i] != nullptr) {
         const ParameterBlock* parameter_block = parameter_blocks_[i];

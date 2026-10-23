@@ -43,22 +43,38 @@
 #ifndef CERES_INTERNAL_ARRAY_UTILS_H_
 #define CERES_INTERNAL_ARRAY_UTILS_H_
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <string>
 
+#include "absl/base/optimization.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 
 // Fill the array x with an impossible value that the user code is
 // never expected to compute.
-CERES_NO_EXPORT void InvalidateArray(const int64_t size, double* x);
+inline void InvalidateArray(const int64_t size, double* x) {
+  if (x == nullptr) {
+    return;
+  }
+  std::fill_n(x, size, kImpossibleValue);
+}
 
 // Check if all the entries of the array x are valid, i.e. all the
 // values in the array should be finite and none of them should be
 // equal to the "impossible" value used by InvalidateArray.
-CERES_NO_EXPORT bool IsArrayValid(const int64_t size, const double* x);
+inline bool IsArrayValid(const int64_t size, const double* x) {
+  if (x == nullptr) {
+    return true;
+  }
+  return std::all_of(x, x + size, [](double v) {
+    return ABSL_PREDICT_TRUE(std::isfinite(v) && v != kImpossibleValue);
+  });
+}
 
 // If the array contains an invalid value, return the index for it,
 // otherwise return size.

@@ -160,5 +160,56 @@ TEST(ResidualBlockUtils, CheckAllCombinationsOfBadness) {
   CheckEvaluation(bad_jacobian, false);
 }
 
+TEST(ResidualBlockUtils, NullAndPartialJacobians) {
+  class BinaryCostFunction : public SizedCostFunction<1, 1, 1> {
+   public:
+    explicit BinaryCostFunction(double j1_value) : j1_value_(j1_value) {}
+    bool Evaluate(double const* const* /*parameters*/,
+                  double* residuals,
+                  double** jacobians) const final {
+      residuals[0] = 1.0;
+      if (jacobians != nullptr) {
+        if (jacobians[0] != nullptr) {
+          jacobians[0][0] = 2.0;
+        }
+        if (jacobians[1] != nullptr) {
+          jacobians[1][0] = j1_value_;
+        }
+      }
+      return true;
+    }
+
+   private:
+    double j1_value_;
+  };
+
+  double x0 = 1.0;
+  double x1 = 2.0;
+  ParameterBlock pb0(&x0, 1, -1);
+  ParameterBlock pb1(&x1, 1, -1);
+  std::vector<ParameterBlock*> parameter_blocks = {&pb0, &pb1};
+
+  BinaryCostFunction good_fn(3.0);
+  ResidualBlock good_block(&good_fn, nullptr, parameter_blocks, -1);
+  std::unique_ptr<double[]> scratch(
+      new double[good_block.NumScratchDoublesForEvaluate()]);
+
+  double cost = 0.0;
+  double residual = 0.0;
+  EXPECT_TRUE(
+      good_block.Evaluate(true, &cost, &residual, nullptr, scratch.get()));
+
+  double j1 = 0.0;
+  double* partial_jacobians[] = {nullptr, &j1};
+  EXPECT_TRUE(good_block.Evaluate(
+      true, &cost, &residual, partial_jacobians, scratch.get()));
+  EXPECT_EQ(j1, 3.0);
+
+  BinaryCostFunction nan_fn(std::numeric_limits<double>::quiet_NaN());
+  ResidualBlock nan_block(&nan_fn, nullptr, parameter_blocks, -1);
+  EXPECT_FALSE(nan_block.Evaluate(
+      true, &cost, &residual, partial_jacobians, scratch.get()));
+}
+
 }  // namespace internal
 }  // namespace ceres

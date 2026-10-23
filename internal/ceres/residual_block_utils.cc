@@ -46,23 +46,6 @@
 
 namespace ceres::internal {
 
-void InvalidateEvaluation(const ResidualBlock& block,
-                          double* cost,
-                          double* residuals,
-                          double** jacobians) {
-  const int num_parameter_blocks = block.NumParameterBlocks();
-  const int num_residuals = block.NumResiduals();
-
-  InvalidateArray(1, cost);
-  InvalidateArray(num_residuals, residuals);
-  if (jacobians != nullptr) {
-    for (int i = 0; i < num_parameter_blocks; ++i) {
-      const int parameter_block_size = block.parameter_blocks()[i]->Size();
-      InvalidateArray(num_residuals * parameter_block_size, jacobians[i]);
-    }
-  }
-}
-
 std::string EvaluationToString(const ResidualBlock& block,
                                double const* const* parameters,
                                double* cost,
@@ -118,32 +101,6 @@ std::string EvaluationToString(const ResidualBlock& block,
   }
   absl::StrAppend(&result, "\n");
   return result;
-}
-
-// TODO(sameeragarwal) Check cost value validness here
-// Cost value is a part of evaluation but not checked here since according to
-// residual_block.cc cost is not valid at the time this method is called
-bool IsEvaluationValid(const ResidualBlock& block,
-                       double const* const* /*parameters*/,
-                       double* residuals,
-                       double** jacobians) {
-  const int num_parameter_blocks = block.NumParameterBlocks();
-  const int num_residuals = block.NumResiduals();
-
-  if (!IsArrayValid(num_residuals, residuals)) {
-    return false;
-  }
-
-  if (jacobians != nullptr) {
-    for (int i = 0; i < num_parameter_blocks; ++i) {
-      const int parameter_block_size = block.parameter_blocks()[i]->Size();
-      if (!IsArrayValid(num_residuals * parameter_block_size, jacobians[i])) {
-        return false;
-      }
-    }
-  }
-
-  return true;
 }
 
 }  // namespace ceres::internal
