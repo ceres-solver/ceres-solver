@@ -229,6 +229,7 @@ def ceres_library(
             "@abseil-cpp//absl/container:fixed_array",
             "@abseil-cpp//absl/container:flat_hash_map",
             "@abseil-cpp//absl/container:flat_hash_set",
+            "@abseil-cpp//absl/container:inlined_vector",
             "@abseil-cpp//absl/strings",
             "@abseil-cpp//absl/time",
             "@abseil-cpp//absl/container:btree",

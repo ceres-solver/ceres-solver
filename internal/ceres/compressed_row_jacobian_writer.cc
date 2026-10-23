@@ -75,15 +75,14 @@ void CompressedRowJacobianWriter::PopulateJacobianRowAndColumnBlockVectors(
 void CompressedRowJacobianWriter::GetOrderedParameterBlocks(
     const Program* program,
     int residual_id,
-    std::vector<std::pair<int, int>>* evaluated_jacobian_blocks) {
-  auto residual_block = program->residual_blocks()[residual_id];
+    absl::InlinedVector<std::pair<int, int>, 8>* evaluated_jacobian_blocks) {
+  const auto* residual_block = program->residual_blocks()[residual_id];
   const int num_parameter_blocks = residual_block->NumParameterBlocks();
 
   for (int j = 0; j < num_parameter_blocks; ++j) {
-    auto parameter_block = residual_block->parameter_blocks()[j];
+    const auto* parameter_block = residual_block->parameter_blocks()[j];
     if (!parameter_block->IsConstant()) {
-      evaluated_jacobian_blocks->push_back(
-          std::make_pair(parameter_block->index(), j));
+      evaluated_jacobian_blocks->emplace_back(parameter_block->index(), j);
     }
   }
   std::sort(evaluated_jacobian_blocks->begin(),
@@ -135,13 +134,14 @@ std::unique_ptr<SparseMatrix> CompressedRowJacobianWriter::CreateJacobian()
 
   int row_pos = 0;
   rows[0] = 0;
+  absl::InlinedVector<int, 8> parameter_indices;
   for (auto* residual_block : residual_blocks) {
     const int num_parameter_blocks = residual_block->NumParameterBlocks();
 
     // Count the number of derivatives for a row of this residual block and
     // build a list of active parameter block indices.
     int num_derivatives = 0;
-    std::vector<int> parameter_indices;
+    parameter_indices.clear();
     for (int j = 0; j < num_parameter_blocks; ++j) {
       auto parameter_block = residual_block->parameter_blocks()[j];
       if (!parameter_block->IsConstant()) {
@@ -152,7 +152,8 @@ std::unique_ptr<SparseMatrix> CompressedRowJacobianWriter::CreateJacobian()
 
     // Sort the parameters by their position in the state vector.
     std::sort(parameter_indices.begin(), parameter_indices.end());
-    if (adjacent_find(parameter_indices.begin(), parameter_indices.end()) !=
+    if (std::adjacent_find(parameter_indices.begin(),
+                           parameter_indices.end()) !=
         parameter_indices.end()) {
       std::string parameter_block_description;
       for (int j = 0; j < num_parameter_blocks; ++j) {
@@ -210,10 +211,10 @@ void CompressedRowJacobianWriter::Write(int residual_id,
   double* jacobian_values = jacobian->mutable_values();
   const int* jacobian_rows = jacobian->rows();
 
-  auto residual_block = program_->residual_blocks()[residual_id];
+  const auto* residual_block = program_->residual_blocks()[residual_id];
   const int num_residuals = residual_block->NumResiduals();
 
-  std::vector<std::pair<int, int>> evaluated_jacobian_blocks;
+  absl::InlinedVector<std::pair<int, int>, 8> evaluated_jacobian_blocks;
   GetOrderedParameterBlocks(program_, residual_id, &evaluated_jacobian_blocks);
 
   // Where in the current row does the jacobian for a parameter block begin.

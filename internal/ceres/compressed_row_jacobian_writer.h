@@ -35,8 +35,8 @@
 
 #include <memory>
 #include <utility>
-#include <vector>
 
+#include "absl/container/inlined_vector.h"
 #include "ceres/evaluator.h"
 #include "ceres/internal/export.h"
 #include "ceres/scratch_evaluate_preparer.h"
@@ -82,7 +82,7 @@ class CERES_NO_EXPORT CompressedRowJacobianWriter {
   static void GetOrderedParameterBlocks(
       const Program* program,
       int residual_id,
-      std::vector<std::pair<int, int>>* evaluated_jacobian_blocks);
+      absl::InlinedVector<std::pair<int, int>, 8>* evaluated_jacobian_blocks);
 
   // JacobianWriter interface.
 
