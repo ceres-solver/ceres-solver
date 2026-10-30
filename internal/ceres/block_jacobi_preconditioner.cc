@@ -75,9 +75,6 @@ bool BlockSparseJacobiPreconditioner::UpdateImpl(const BlockSparseMatrix& A,
                   int r, c, row_stride, col_stride;
                   CellInfo* cell_info = m_->GetCell(
                       block_id, block_id, &r, &c, &row_stride, &col_stride);
-                  MatrixRef m(cell_info->values, row_stride, col_stride);
-                  ConstMatrixRef b(
-                      values + cell.position, row_block_size, col_block_size);
                   auto lock =
                       MakeConditionalLock(options_.num_threads, cell_info->m);
                   // clang-format off
@@ -104,9 +101,7 @@ bool BlockSparseJacobiPreconditioner::UpdateImpl(const BlockSparseMatrix& A,
                   MatrixRef m(cell_info->values, row_stride, col_stride);
                   m.block(r, c, block_size, block_size).diagonal() +=
                       ConstVectorRef(D + bs->cols[i].position, block_size)
-                          .array()
-                          .square()
-                          .matrix();
+                          .cwiseAbs2();
                 });
   }
 
@@ -212,8 +207,7 @@ bool BlockCRSJacobiPreconditioner::UpdateImpl(
         MatrixRef m(m_values + m_rows[col], col_block_size, col_block_size);
 
         if (D != nullptr) {
-          m.diagonal() +=
-              ConstVectorRef(D + col, col_block_size).array().square().matrix();
+          m.diagonal() += ConstVectorRef(D + col, col_block_size).cwiseAbs2();
         }
 
         // TODO(sameeragarwal): Deal with Cholesky inversion failure here and

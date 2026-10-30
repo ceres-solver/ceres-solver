@@ -195,7 +195,7 @@ void ImplicitSchurComplement::AddDiagonalAndInvert(
 
                 if (D != nullptr) {
                   ConstVectorRef d(D + row_block_pos, row_block_size);
-                  m += d.array().square().matrix().asDiagonal();
+                  m.diagonal() += d.cwiseAbs2();
                 }
 
                 m = m.selfadjointView<Eigen::Upper>().llt().solve(
