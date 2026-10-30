@@ -126,11 +126,8 @@ class CERES_NO_EXPORT FloatEigenDenseCholesky final : public DenseCholesky {
                                     std::string* message) override;
 
  private:
-  Eigen::MatrixXf lhs_;
-  Eigen::VectorXf rhs_;
-  Eigen::VectorXf solution_;
-  using LLTType = Eigen::LLT<Eigen::MatrixXf, Eigen::Lower>;
-  std::unique_ptr<LLTType> llt_;
+  Eigen::LLT<Eigen::MatrixXf, Eigen::Lower> llt_;
+  Eigen::VectorXf rhs_and_solution_;
 };
 
 #ifndef CERES_NO_LAPACK

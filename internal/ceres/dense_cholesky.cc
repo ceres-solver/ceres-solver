@@ -179,10 +179,9 @@ LinearSolverTerminationType EigenDenseCholesky::Solve(const double* rhs,
 
 LinearSolverTerminationType FloatEigenDenseCholesky::Factorize(
     int num_cols, double* lhs, std::string* message) {
-  // TODO(sameeragarwal): Check if this causes a double allocation.
-  lhs_ = Eigen::Map<Eigen::MatrixXd>(lhs, num_cols, num_cols).cast<float>();
-  llt_ = std::make_unique<LLTType>(lhs_);
-  if (llt_->info() != Eigen::Success) {
+  llt_.compute(
+      Eigen::Map<const Eigen::MatrixXd>(lhs, num_cols, num_cols).cast<float>());
+  if (llt_.info() != Eigen::Success) {
     *message = "Eigen failure. Unable to perform dense Cholesky factorization.";
     return LinearSolverTerminationType::FAILURE;
   }
@@ -193,14 +192,14 @@ LinearSolverTerminationType FloatEigenDenseCholesky::Factorize(
 
 LinearSolverTerminationType FloatEigenDenseCholesky::Solve(
     const double* rhs, double* solution, std::string* message) {
-  if (llt_->info() != Eigen::Success) {
+  if (llt_.info() != Eigen::Success) {
     *message = "Eigen failure. Unable to perform dense Cholesky factorization.";
     return LinearSolverTerminationType::FAILURE;
   }
 
-  rhs_ = ConstVectorRef(rhs, llt_->cols()).cast<float>();
-  solution_ = llt_->solve(rhs_);
-  VectorRef(solution, llt_->cols()) = solution_.cast<double>();
+  rhs_and_solution_ = ConstVectorRef(rhs, llt_.cols()).cast<float>();
+  llt_.solveInPlace(rhs_and_solution_);
+  VectorRef(solution, llt_.cols()) = rhs_and_solution_.cast<double>();
   *message = "Success.";
   return LinearSolverTerminationType::SUCCESS;
 }
