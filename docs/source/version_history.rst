@@ -120,6 +120,8 @@ Bug Fixes & Minor Changes
 #. Parallelize ``ScaleColumns`` over row blocks and reduce heap allocations
    and validation overhead in CRS Jacobian writers and residual block
    evaluation. (Sameer Agarwal)
+#. Make ``TinySolver`` allocation-free across repeated solves with dynamic
+   dimensions. (Sameer Agarwal)
 #. Improve numerical accuracy of ``Jet`` derivatives (``1 / Jet``,
    ``asin``/``acos`` near 1, ``atan2`` at extreme magnitudes, and ``tanh`` for
    large arguments), provide ``quiet_NaN`` and ``infinity`` in

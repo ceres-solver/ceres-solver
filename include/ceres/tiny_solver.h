@@ -243,9 +243,9 @@ class TinySolver {
     // TODO(sameeragarwal): Refactor this to allow for DenseQR
     // factorization.
     jacobian_ = jacobian_ * jacobi_scaling_.asDiagonal();
-    jtj_ = jacobian_.transpose() * jacobian_;
-    g_ = jacobian_.transpose() * residuals_;
-    summary.gradient_max_norm = g_.array().abs().maxCoeff();
+    jtj_.noalias() = jacobian_.transpose() * jacobian_;
+    g_.noalias() = jacobian_.transpose() * residuals_;
+    summary.gradient_max_norm = g_.cwiseAbs().maxCoeff();
     cost_ = residuals_.squaredNorm() / 2;
     return true;
   }
@@ -281,10 +281,8 @@ class TinySolver {
       jtj_regularized_ = jtj_;
       const Scalar min_diagonal = 1e-6;
       const Scalar max_diagonal = 1e32;
-      for (int i = 0; i < dx_.rows(); ++i) {
-        jtj_regularized_(i, i) +=
-            u * std::clamp(jtj_(i, i), min_diagonal, max_diagonal);
-      }
+      jtj_regularized_.diagonal() +=
+          u * jtj_.diagonal().cwiseMax(min_diagonal).cwiseMin(max_diagonal);
 
       // TODO(sameeragarwal): Check for failure and deal with it.
       linear_solver_.compute(jtj_regularized_);
@@ -307,8 +305,10 @@ class TinySolver {
       function(&x_new_[0], &f_x_new_[0], nullptr);
 
       const Scalar cost_change = (2 * cost_ - f_x_new_.squaredNorm());
-      // TODO(sameeragarwal): Better more numerically stable evaluation.
-      const Scalar model_cost_change = lm_step_.dot(2 * g_ - jtj_ * lm_step_);
+      // Reuse dx_ to store jtj_ * lm_step_, avoiding a temporary allocation
+      // when kNumParameters == Eigen::Dynamic while keeping O(P^2) work.
+      dx_.noalias() = jtj_ * lm_step_;
+      const Scalar model_cost_change = lm_step_.dot(2 * g_ - dx_);
 
       // rho is the ratio of the actual reduction in error to the reduction
       // in error that would be obtained if the problem was linear. See [1]

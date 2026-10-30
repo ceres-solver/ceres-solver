@@ -206,6 +206,27 @@ TEST(TinySolver, AllDynamicWithMaxNumResidualsAndParameters) {
   TestHelper<ExampleAllDynamic, decltype(x0), 5, 5>(f, x0);
 }
 
+TEST(TinySolver, ReuseDynamicSolverDoesNotAllocate) {
+  VecX x0(3);
+  x0 << 0.76026643, -30.01799744, 0.55192142;
+
+  ExampleAllDynamic f;
+  TinySolver<ExampleAllDynamic> solver;
+
+  // The first Solve allocates workspace in Initialize().
+  VecX x = x0;
+  solver.Solve(f, &x);
+  EXPECT_NEAR(0.0, solver.summary.final_cost, 1e-10);
+
+  // Subsequent Solves of the same size must reuse the preallocated workspace
+  // without any dynamic memory allocation.
+  x = x0;
+  Eigen::internal::set_is_malloc_allowed(false);
+  solver.Solve(f, &x);
+  Eigen::internal::set_is_malloc_allowed(true);
+  EXPECT_NEAR(0.0, solver.summary.final_cost, 1e-10);
+}
+
 // A test case to make sure dynamic memory allocation assertions can be enabled
 // in Eigen. Eigen assertions are only enabled when NDEBUG is not defined.
 // Otherwise, the assertions are compiled out as no-op.
