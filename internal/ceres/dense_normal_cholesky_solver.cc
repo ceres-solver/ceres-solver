@@ -56,31 +56,32 @@ LinearSolver::Summary DenseNormalCholeskySolver::SolveImpl(
   const int num_rows = A->num_rows();
   const int num_cols = A->num_cols();
 
-  Matrix lhs(num_cols, num_cols);
-  lhs.setZero();
+  lhs_.resize(num_cols, num_cols);
+  lhs_.setZero();
 
   event_logger.AddEvent("Setup");
 
-  //   lhs += A'A
+  //   lhs_ += A'A
   //
   // Using rankUpdate instead of GEMM, exposes the fact that its the
   // same matrix being multiplied with itself and that the product is
   // symmetric.
-  lhs.selfadjointView<Eigen::Upper>().rankUpdate(A->matrix().transpose());
+  lhs_.selfadjointView<Eigen::Upper>().rankUpdate(A->matrix().transpose());
 
-  //   rhs = A'b
-  Vector rhs = A->matrix().transpose() * ConstVectorRef(b, num_rows);
+  //   rhs_ = A'b
+  rhs_.resize(num_cols);
+  rhs_.noalias() = A->matrix().transpose() * ConstVectorRef(b, num_rows);
 
   if (per_solve_options.D != nullptr) {
     ConstVectorRef D(per_solve_options.D, num_cols);
-    lhs += D.array().square().matrix().asDiagonal();
+    lhs_.diagonal() += D.cwiseAbs2();
   }
   event_logger.AddEvent("Product");
 
   LinearSolver::Summary summary;
   summary.num_iterations = 1;
   summary.termination_type = cholesky_->FactorAndSolve(
-      num_cols, lhs.data(), rhs.data(), x, &summary.message);
+      num_cols, lhs_.data(), rhs_.data(), x, &summary.message);
   event_logger.AddEvent("FactorAndSolve");
 
   return summary;

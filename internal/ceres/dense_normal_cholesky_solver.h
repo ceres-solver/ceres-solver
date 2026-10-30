@@ -37,6 +37,7 @@
 #include <memory>
 
 #include "ceres/dense_cholesky.h"
+#include "ceres/eigen.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
@@ -91,6 +92,8 @@ class CERES_NO_EXPORT DenseNormalCholeskySolver
 
   const LinearSolver::Options options_;
   std::unique_ptr<DenseCholesky> cholesky_;
+  Matrix lhs_;
+  Vector rhs_;
 };
 
 }  // namespace ceres::internal
