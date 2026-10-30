@@ -166,7 +166,7 @@ LinearSolverTerminationType EigenDenseQR::Factorize(int num_rows,
                                                     double* lhs,
                                                     std::string* message) {
   Eigen::Map<ColMajorMatrix> m(lhs, num_rows, num_cols);
-  qr_ = std::make_unique<QRType>(m);
+  qr_.emplace(m);
   *message = "Success.";
   return LinearSolverTerminationType::SUCCESS;
 }

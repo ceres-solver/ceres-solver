@@ -37,6 +37,7 @@
 // clang-format on
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "Eigen/Dense"
@@ -112,7 +113,7 @@ class CERES_NO_EXPORT EigenDenseCholesky final : public DenseCholesky {
 
  private:
   using LLTType = Eigen::LLT<Eigen::Ref<Eigen::MatrixXd>, Eigen::Lower>;
-  std::unique_ptr<LLTType> llt_;
+  std::optional<LLTType> llt_;
 };
 
 class CERES_NO_EXPORT FloatEigenDenseCholesky final : public DenseCholesky {

@@ -37,6 +37,7 @@
 // clang-format on
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "Eigen/Dense"
@@ -117,7 +118,7 @@ class CERES_NO_EXPORT EigenDenseQR final : public DenseQR {
 
  private:
   using QRType = Eigen::HouseholderQR<Eigen::Ref<ColMajorMatrix>>;
-  std::unique_ptr<QRType> qr_;
+  std::optional<QRType> qr_;
 };
 
 #ifndef CERES_NO_LAPACK
