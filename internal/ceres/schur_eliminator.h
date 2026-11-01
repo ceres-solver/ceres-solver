@@ -32,13 +32,13 @@
 #define CERES_INTERNAL_SCHUR_ELIMINATOR_H_
 
 #include <memory>
-#include <mutex>
 #include <vector>
 
 #include "Eigen/Dense"
 #include "absl/algorithm/container.h"
 #include "absl/container/btree_map.h"
 #include "absl/log/check.h"
+#include "absl/synchronization/mutex.h"
 #include "ceres/block_random_access_matrix.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/block_structure.h"
@@ -227,7 +227,7 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
   }
 
   // SchurEliminatorBase Interface
-  ~SchurEliminator() override;
+  ~SchurEliminator() override = default;
   void Init(int num_eliminate_blocks,
             const CompressedRowBlockStructure* bs) final;
   void Eliminate(const BlockSparseMatrixData& A,
@@ -351,7 +351,7 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
 
   // Locks for the blocks in the right hand side of the reduced linear
   // system.
-  std::vector<std::mutex*> rhs_locks_;
+  std::unique_ptr<absl::Mutex[]> rhs_locks_;
 };
 
 // SchurEliminatorForOneFBlock specializes the SchurEliminatorBase interface for

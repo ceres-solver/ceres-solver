@@ -72,14 +72,8 @@
 #include "ceres/parallel_for.h"
 #include "ceres/schur_eliminator.h"
 #include "ceres/small_blas.h"
-#include "ceres/stl_util.h"
 
 namespace ceres::internal {
-
-template <int kRowBlockSize, int kEBlockSize, int kFBlockSize>
-SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::~SchurEliminator() {
-  STLDeleteElements(&rhs_locks_);
-}
 
 template <int kRowBlockSize, int kEBlockSize, int kFBlockSize>
 void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Init(
@@ -168,11 +162,8 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Init(
   chunk_outer_product_buffer_ =
       std::make_unique<double[]>(buffer_size_ * num_threads_);
 
-  STLDeleteElements(&rhs_locks_);
-  rhs_locks_.resize(num_col_blocks - num_eliminate_blocks_);
-  for (int i = 0; i < num_col_blocks - num_eliminate_blocks_; ++i) {
-    rhs_locks_[i] = new std::mutex;
-  }
+  rhs_locks_ = std::make_unique<absl::Mutex[]>(num_col_blocks -
+                                               num_eliminate_blocks_);
 }
 
 template <int kRowBlockSize, int kEBlockSize, int kFBlockSize>
@@ -408,7 +399,8 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::UpdateRhs(
       const int block_id = row.cells[c].block_id;
       const int block_size = bs->cols[block_id].size;
       const int block = block_id - num_eliminate_blocks_;
-      auto lock = MakeConditionalLock(num_threads_, *rhs_locks_[block]);
+      absl::MutexLockMaybe lock(num_threads_ > 1 ? &rhs_locks_[block]
+                                                 : nullptr);
       // clang-format off
       MatrixTransposeVectorMultiply<kRowBlockSize, kFBlockSize, 1>(
           values + row.cells[c].position,
@@ -548,7 +540,7 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::
           lhs->GetCell(block1, block2, &r, &c, &row_stride, &col_stride);
       if (cell_info != nullptr) {
         const int block2_size = bs->cols[it2->first].size;
-        auto lock = MakeConditionalLock(num_threads_, cell_info->m);
+        absl::MutexLockMaybe lock(num_threads_ > 1 ? &cell_info->m : nullptr);
         // clang-format off
         MatrixMatrixMultiply
             <kFBlockSize, kEBlockSize, kEBlockSize, kFBlockSize, -1>(
@@ -625,7 +617,7 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::
     CellInfo* cell_info =
         lhs->GetCell(block1, block1, &r, &c, &row_stride, &col_stride);
     if (cell_info != nullptr) {
-      auto lock = MakeConditionalLock(num_threads_, cell_info->m);
+      absl::MutexLockMaybe lock(num_threads_ > 1 ? &cell_info->m : nullptr);
       // This multiply currently ignores the fact that this is a
       // symmetric outer product.
       // clang-format off
@@ -646,7 +638,7 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::
           lhs->GetCell(block1, block2, &r, &c, &row_stride, &col_stride);
       if (cell_info != nullptr) {
         const int block2_size = bs->cols[row.cells[j].block_id].size;
-        auto lock = MakeConditionalLock(num_threads_, cell_info->m);
+        absl::MutexLockMaybe lock(num_threads_ > 1 ? &cell_info->m : nullptr);
         // clang-format off
         MatrixTransposeMatrixMultiply
             <Eigen::Dynamic, Eigen::Dynamic, Eigen::Dynamic, Eigen::Dynamic, 1>(
@@ -680,7 +672,7 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::
     CellInfo* cell_info =
         lhs->GetCell(block1, block1, &r, &c, &row_stride, &col_stride);
     if (cell_info != nullptr) {
-      auto lock = MakeConditionalLock(num_threads_, cell_info->m);
+      absl::MutexLockMaybe lock(num_threads_ > 1 ? &cell_info->m : nullptr);
       // block += b1.transpose() * b1;
       // clang-format off
       MatrixTransposeMatrixMultiply
@@ -701,7 +693,7 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::
           lhs->GetCell(block1, block2, &r, &c, &row_stride, &col_stride);
       if (cell_info != nullptr) {
         // block += b1.transpose() * b2;
-        auto lock = MakeConditionalLock(num_threads_, cell_info->m);
+        absl::MutexLockMaybe lock(num_threads_ > 1 ? &cell_info->m : nullptr);
         // clang-format off
         MatrixTransposeMatrixMultiply
             <kRowBlockSize, kFBlockSize, kRowBlockSize, kFBlockSize, 1>(

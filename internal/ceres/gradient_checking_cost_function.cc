@@ -33,7 +33,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,6 +41,7 @@
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
+#include "absl/synchronization/mutex.h"
 #include "ceres/eigen.h"
 #include "ceres/gradient_checker.h"
 #include "ceres/iteration_callback.h"
@@ -145,7 +145,7 @@ CallbackReturnType GradientCheckingIterationCallback::operator()(
 
 void GradientCheckingIterationCallback::SetGradientErrorDetected(
     std::string& error_log) {
-  std::lock_guard<std::mutex> l(mutex_);
+  absl::MutexLock l(mutex_);
   gradient_error_detected_ = true;
   absl::StrAppend(&error_log_, "\n", error_log);
 }

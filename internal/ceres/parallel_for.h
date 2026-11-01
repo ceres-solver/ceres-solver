@@ -32,7 +32,6 @@
 #ifndef CERES_INTERNAL_PARALLEL_FOR_H_
 #define CERES_INTERNAL_PARALLEL_FOR_H_
 
-#include <mutex>
 #include <vector>
 
 #include "absl/log/check.h"
@@ -43,13 +42,6 @@
 #include "ceres/partition_range_for_parallel_for.h"
 
 namespace ceres::internal {
-
-// Use a dummy mutex if num_threads = 1.
-inline decltype(auto) MakeConditionalLock(const int num_threads,
-                                          std::mutex& m) {
-  return (num_threads == 1) ? std::unique_lock<std::mutex>{}
-                            : std::unique_lock<std::mutex>{m};
-}
 
 // Execute the function for every element in the range [start, end) with at most
 // num_threads. It will execute all the work on the calling thread if

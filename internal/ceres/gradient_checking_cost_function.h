@@ -33,9 +33,9 @@
 #define CERES_INTERNAL_GRADIENT_CHECKING_COST_FUNCTION_H_
 
 #include <memory>
-#include <mutex>
 #include <string>
 
+#include "absl/synchronization/mutex.h"
 #include "ceres/cost_function.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
@@ -67,7 +67,7 @@ class CERES_NO_EXPORT GradientCheckingIterationCallback
  private:
   bool gradient_error_detected_;
   std::string error_log_;
-  std::mutex mutex_;
+  absl::Mutex mutex_;
 };
 
 // Creates a CostFunction that checks the Jacobians that cost_function computes

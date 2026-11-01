@@ -238,6 +238,7 @@ def ceres_library(
             "@abseil-cpp//absl/log:vlog_is_on",
             "@abseil-cpp//absl/strings",
             "@abseil-cpp//absl/strings:str_format",
+            "@abseil-cpp//absl/synchronization",
             "@abseil-cpp//absl/time",
         ],
     )

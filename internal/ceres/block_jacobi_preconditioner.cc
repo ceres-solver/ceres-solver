@@ -31,13 +31,13 @@
 #include "ceres/block_jacobi_preconditioner.h"
 
 #include <memory>
-#include <mutex>
 #include <utility>
 #include <vector>
 
 #include "Eigen/Core"
 #include "Eigen/Dense"
 #include "absl/log/check.h"
+#include "absl/synchronization/mutex.h"
 #include "ceres/block_random_access_diagonal_matrix.h"
 #include "ceres/block_random_access_matrix.h"
 #include "ceres/block_sparse_matrix.h"
@@ -77,8 +77,8 @@ bool BlockSparseJacobiPreconditioner::UpdateImpl(const BlockSparseMatrix& A,
                   int r, c, row_stride, col_stride;
                   CellInfo* cell_info = m_->GetCell(
                       block_id, block_id, &r, &c, &row_stride, &col_stride);
-                  auto lock =
-                      MakeConditionalLock(options_.num_threads, cell_info->m);
+                  absl::MutexLockMaybe lock(
+                      options_.num_threads > 1 ? &cell_info->m : nullptr);
                   // clang-format off
                   MatrixTransposeMatrixMultiply<Eigen::Dynamic, Eigen::Dynamic,
                       Eigen::Dynamic,Eigen::Dynamic, 1>(
@@ -111,9 +111,14 @@ bool BlockSparseJacobiPreconditioner::UpdateImpl(const BlockSparseMatrix& A,
   return true;
 }
 
+// In reality we only need num_col_blocks locks, however that would require
+// that in UpdateImpl we are able to look up the column block from its first
+// column. To save ourselves this map we will instead spend a few extra lock
+// objects.
 BlockCRSJacobiPreconditioner::BlockCRSJacobiPreconditioner(
     Preconditioner::Options options, const CompressedRowSparseMatrix& A)
-    : options_(std::move(options)), locks_(A.col_blocks().size()) {
+    : options_(std::move(options)),
+      locks_(std::make_unique<absl::Mutex[]>(A.num_cols())) {
   const std::vector<Block>& col_blocks = A.col_blocks();
 
   // Compute the number of non-zeros in the preconditioner. This is needed so
@@ -142,12 +147,6 @@ BlockCRSJacobiPreconditioner::BlockCRSJacobiPreconditioner(
     }
   }
 
-  // In reality we only need num_col_blocks locks, however that would require
-  // that in UpdateImpl we are able to look up the column block from the it
-  // first column. To save ourselves this map we will instead spend a few extra
-  // lock objects.
-  std::vector<std::mutex> locks(A.num_cols());
-  locks_.swap(locks);
   CHECK_EQ(m_rows[A.num_cols()], m_nnz);
 }
 
@@ -192,7 +191,8 @@ bool BlockCRSJacobiPreconditioner::UpdateImpl(
           // MatrixTransposeMatrixMultiply, otherwise we could use it
           // here to further speed up the following expression.
           auto b = row_block.middleCols(c, col_block_size);
-          auto lock = MakeConditionalLock(options_.num_threads, locks_[col]);
+          absl::MutexLockMaybe lock(options_.num_threads > 1 ? &locks_[col]
+                                                             : nullptr);
           m.noalias() += b.transpose() * b;
           c += col_block_size;
         }

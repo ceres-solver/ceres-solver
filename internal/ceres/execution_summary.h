@@ -32,10 +32,10 @@
 #define CERES_INTERNAL_EXECUTION_SUMMARY_H_
 
 #include <map>
-#include <mutex>
 #include <string>
 #include <utility>
 
+#include "absl/synchronization/mutex.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "ceres/internal/export.h"
@@ -53,7 +53,7 @@ struct CallStatistics {
 class ExecutionSummary {
  public:
   void IncrementTimeBy(const std::string& name, absl::Duration delta) {
-    std::lock_guard<std::mutex> l(mutex_);
+    absl::MutexLock l(mutex_);
     CallStatistics& call_stats = statistics_[name];
     call_stats.time += delta;
     ++call_stats.calls;
@@ -64,7 +64,7 @@ class ExecutionSummary {
   }
 
  private:
-  std::mutex mutex_;
+  absl::Mutex mutex_;
   std::map<std::string, CallStatistics> statistics_;
 };
 

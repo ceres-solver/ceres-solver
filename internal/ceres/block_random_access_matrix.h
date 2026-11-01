@@ -33,8 +33,7 @@
 #ifndef CERES_INTERNAL_BLOCK_RANDOM_ACCESS_MATRIX_H_
 #define CERES_INTERNAL_BLOCK_RANDOM_ACCESS_MATRIX_H_
 
-#include <mutex>
-
+#include "absl/synchronization/mutex.h"
 #include "ceres/internal/export.h"
 
 namespace ceres::internal {
@@ -78,7 +77,7 @@ namespace ceres::internal {
 //
 //  if (cell != nullptr) {
 //     MatrixRef m(cell->values, row_stride, col_stride);
-//     std::lock_guard<std::mutex> l(&cell->m);
+//     absl::MutexLock l(cell->m);
 //     m.block(row, col, row_block_size, col_block_size) = ...
 //  }
 
@@ -89,7 +88,7 @@ struct CERES_NO_EXPORT CellInfo {
   explicit CellInfo(double* values) : values(values) {}
 
   double* values{nullptr};
-  std::mutex m;
+  absl::Mutex m;
 };
 
 class CERES_NO_EXPORT BlockRandomAccessMatrix {

@@ -64,6 +64,7 @@ TEST(BlockSparseJacobiPreconditioner, InvertsDiagonalBlocksOfHessian) {
 
   Preconditioner::Options preconditioner_options;
   ContextImpl context;
+  context.EnsureMinimumThreads(4);
   preconditioner_options.context = &context;
 
   for (int trial = 0; trial < kNumtrials; ++trial) {
@@ -75,27 +76,31 @@ TEST(BlockSparseJacobiPreconditioner, InvertsDiagonalBlocksOfHessian) {
     Matrix hessian = dense_jacobian.transpose() * dense_jacobian;
     hessian.diagonal() += diagonal.array().square().matrix();
 
-    BlockSparseJacobiPreconditioner pre(preconditioner_options, *jacobian);
-    pre.Update(*jacobian, diagonal.data());
+    for (int num_threads : {1, 4}) {
+      preconditioner_options.num_threads = num_threads;
+      BlockSparseJacobiPreconditioner pre(preconditioner_options, *jacobian);
+      pre.Update(*jacobian, diagonal.data());
 
-    // The const_cast is needed to be able to call GetCell.
-    auto* m = const_cast<BlockRandomAccessDiagonalMatrix*>(&pre.matrix());
-    EXPECT_EQ(m->num_rows(), jacobian->num_cols());
-    EXPECT_EQ(m->num_cols(), jacobian->num_cols());
+      // The const_cast is needed to be able to call GetCell.
+      auto* m = const_cast<BlockRandomAccessDiagonalMatrix*>(&pre.matrix());
+      EXPECT_EQ(m->num_rows(), jacobian->num_cols());
+      EXPECT_EQ(m->num_cols(), jacobian->num_cols());
 
-    const CompressedRowBlockStructure* bs = jacobian->block_structure();
-    for (int i = 0; i < bs->cols.size(); ++i) {
-      const int block_size = bs->cols[i].size;
-      int r, c, row_stride, col_stride;
-      CellInfo* cell_info = m->GetCell(i, i, &r, &c, &row_stride, &col_stride);
-      Matrix actual_block_inverse =
-          MatrixRef(cell_info->values, row_stride, col_stride)
-              .block(r, c, block_size, block_size);
-      Matrix expected_block = hessian.block(
-          bs->cols[i].position, bs->cols[i].position, block_size, block_size);
-      EXPECT_THAT(actual_block_inverse * expected_block,
-                  NormNear(Matrix::Identity(block_size, block_size), 1e-12))
-          << "Block: " << i;
+      const CompressedRowBlockStructure* bs = jacobian->block_structure();
+      for (int i = 0; i < bs->cols.size(); ++i) {
+        const int block_size = bs->cols[i].size;
+        int r, c, row_stride, col_stride;
+        CellInfo* cell_info =
+            m->GetCell(i, i, &r, &c, &row_stride, &col_stride);
+        Matrix actual_block_inverse =
+            MatrixRef(cell_info->values, row_stride, col_stride)
+                .block(r, c, block_size, block_size);
+        Matrix expected_block = hessian.block(
+            bs->cols[i].position, bs->cols[i].position, block_size, block_size);
+        EXPECT_THAT(actual_block_inverse * expected_block,
+                    NormNear(Matrix::Identity(block_size, block_size), 1e-12))
+            << "Block: " << i << " num_threads: " << num_threads;
+      }
     }
     options.num_col_blocks++;
     options.num_row_blocks++;
@@ -117,6 +122,7 @@ TEST(CompressedRowSparseJacobiPreconditioner, InvertsDiagonalBlocksOfHessian) {
 
   Preconditioner::Options preconditioner_options;
   ContextImpl context;
+  context.EnsureMinimumThreads(4);
   preconditioner_options.context = &context;
 
   for (int trial = 0; trial < kNumtrials; ++trial) {
@@ -130,31 +136,34 @@ TEST(CompressedRowSparseJacobiPreconditioner, InvertsDiagonalBlocksOfHessian) {
     Matrix hessian = dense_jacobian.transpose() * dense_jacobian;
     hessian.diagonal() += diagonal.array().square().matrix();
 
-    BlockCRSJacobiPreconditioner pre(preconditioner_options, *jacobian);
-    pre.Update(*jacobian, diagonal.data());
-    auto& m = pre.matrix();
+    for (int num_threads : {1, 4}) {
+      preconditioner_options.num_threads = num_threads;
+      BlockCRSJacobiPreconditioner pre(preconditioner_options, *jacobian);
+      pre.Update(*jacobian, diagonal.data());
+      auto& m = pre.matrix();
 
-    EXPECT_EQ(m.num_rows(), jacobian->num_cols());
-    EXPECT_EQ(m.num_cols(), jacobian->num_cols());
+      EXPECT_EQ(m.num_rows(), jacobian->num_cols());
+      EXPECT_EQ(m.num_cols(), jacobian->num_cols());
 
-    const auto& col_blocks = jacobian->col_blocks();
-    for (int i = 0, col = 0; i < col_blocks.size(); ++i) {
-      const int block_size = col_blocks[i].size;
-      int idx = m.rows()[col];
-      for (int j = 0; j < block_size; ++j) {
-        EXPECT_EQ(m.rows()[col + j + 1] - m.rows()[col + j], block_size);
-        for (int k = 0; k < block_size; ++k, ++idx) {
-          EXPECT_EQ(m.cols()[idx], col + k);
+      const auto& col_blocks = jacobian->col_blocks();
+      for (int i = 0, col = 0; i < col_blocks.size(); ++i) {
+        const int block_size = col_blocks[i].size;
+        int idx = m.rows()[col];
+        for (int j = 0; j < block_size; ++j) {
+          EXPECT_EQ(m.rows()[col + j + 1] - m.rows()[col + j], block_size);
+          for (int k = 0; k < block_size; ++k, ++idx) {
+            EXPECT_EQ(m.cols()[idx], col + k);
+          }
         }
-      }
 
-      ConstMatrixRef actual_block_inverse(
-          m.values() + m.rows()[col], block_size, block_size);
-      Matrix expected_block = hessian.block(col, col, block_size, block_size);
-      EXPECT_THAT(actual_block_inverse * expected_block,
-                  NormNear(Matrix::Identity(block_size, block_size), 1e-12))
-          << "Block: " << i;
-      col += block_size;
+        ConstMatrixRef actual_block_inverse(
+            m.values() + m.rows()[col], block_size, block_size);
+        Matrix expected_block = hessian.block(col, col, block_size, block_size);
+        EXPECT_THAT(actual_block_inverse * expected_block,
+                    NormNear(Matrix::Identity(block_size, block_size), 1e-12))
+            << "Block: " << i << " num_threads: " << num_threads;
+        col += block_size;
+      }
     }
     options.num_col_blocks++;
     options.num_row_blocks++;

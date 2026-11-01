@@ -124,11 +124,13 @@ class SchurEliminatorTest : public ::testing::Test {
 
   void EliminateSolveAndCompare(const VectorRef& diagonal,
                                 bool use_static_structure,
-                                const double relative_tolerance) {
+                                const double relative_tolerance,
+                                int num_threads) {
+    context_.EnsureMinimumThreads(num_threads);
     const CompressedRowBlockStructure* bs = A->block_structure();
     const int num_col_blocks = bs->cols.size();
     auto blocks = Tail(bs->cols, num_col_blocks - num_eliminate_blocks);
-    BlockRandomAccessDenseMatrix lhs(blocks, &context_, 1);
+    BlockRandomAccessDenseMatrix lhs(blocks, &context_, num_threads);
 
     const int num_cols = A->num_cols();
     const int schur_size = lhs.num_rows();
@@ -137,6 +139,7 @@ class SchurEliminatorTest : public ::testing::Test {
 
     LinearSolver::Options options;
     options.context = &context_;
+    options.num_threads = num_threads;
     options.elimination_groups.push_back(num_eliminate_blocks);
     if (use_static_structure) {
       DetectStructure(*bs,
@@ -194,27 +197,41 @@ TEST_F(SchurEliminatorTest, ScalarProblemNoRegularization) {
   zero.setZero();
 
   ComputeReferenceSolution(VectorRef(zero.data(), A->num_cols()));
-  EliminateSolveAndCompare(VectorRef(zero.data(), A->num_cols()), true, 1e-14);
-  EliminateSolveAndCompare(VectorRef(zero.data(), A->num_cols()), false, 1e-14);
+  for (int num_threads : {1, 4}) {
+    EliminateSolveAndCompare(
+        VectorRef(zero.data(), A->num_cols()), true, 1e-14, num_threads);
+    EliminateSolveAndCompare(
+        VectorRef(zero.data(), A->num_cols()), false, 1e-14, num_threads);
+  }
 }
 
 TEST_F(SchurEliminatorTest, ScalarProblemWithRegularization) {
   SetUpFromId(2);
   ComputeReferenceSolution(VectorRef(D.get(), A->num_cols()));
-  EliminateSolveAndCompare(VectorRef(D.get(), A->num_cols()), true, 1e-14);
-  EliminateSolveAndCompare(VectorRef(D.get(), A->num_cols()), false, 1e-14);
+  for (int num_threads : {1, 4}) {
+    EliminateSolveAndCompare(
+        VectorRef(D.get(), A->num_cols()), true, 1e-14, num_threads);
+    EliminateSolveAndCompare(
+        VectorRef(D.get(), A->num_cols()), false, 1e-14, num_threads);
+  }
 }
 
 TEST_F(SchurEliminatorTest, VaryingFBlockSizeWithStaticStructure) {
   SetUpFromId(4);
   ComputeReferenceSolution(VectorRef(D.get(), A->num_cols()));
-  EliminateSolveAndCompare(VectorRef(D.get(), A->num_cols()), true, 1e-14);
+  for (int num_threads : {1, 4}) {
+    EliminateSolveAndCompare(
+        VectorRef(D.get(), A->num_cols()), true, 1e-14, num_threads);
+  }
 }
 
 TEST_F(SchurEliminatorTest, VaryingFBlockSizeWithoutStaticStructure) {
   SetUpFromId(4);
   ComputeReferenceSolution(VectorRef(D.get(), A->num_cols()));
-  EliminateSolveAndCompare(VectorRef(D.get(), A->num_cols()), false, 1e-14);
+  for (int num_threads : {1, 4}) {
+    EliminateSolveAndCompare(
+        VectorRef(D.get(), A->num_cols()), false, 1e-14, num_threads);
+  }
 }
 
 TEST(SchurEliminatorForOneFBlock, MatchesSchurEliminator) {

@@ -32,7 +32,6 @@
 #ifndef CERES_INTERNAL_PARALLEL_VECTOR_OPS_H_
 #define CERES_INTERNAL_PARALLEL_VECTOR_OPS_H_
 
-#include <mutex>
 #include <vector>
 
 #include "absl/log/check.h"
