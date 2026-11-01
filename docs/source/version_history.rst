@@ -18,8 +18,9 @@ New Features
 ------------
 
 #. Added ``CUDA_SPARSE`` sparse linear algebra library backend powered by
-   NVIDIA ``cuDSS``, enabling GPU-accelerated ``SPARSE_NORMAL_CHOLESKY`` and
-   ``SPARSE_SCHUR`` solves. (Mark Shachkov, Ben Hamilton & Sameer Agarwal)
+   NVIDIA ``cuDSS`` (configurable via ``WITH_CUDSS``), enabling GPU-accelerated
+   ``SPARSE_NORMAL_CHOLESKY`` and ``SPARSE_SCHUR`` solves. (Mark Shachkov, Ben
+   Hamilton, @DuVogel87 & Sameer Agarwal)
 #. Mixed precision solves + iterative refinement when using ``SUITE_SPARSE``
    as the sparse linear algebra library. (Sameer Agarwal)
 #. Added ``AccurateNorm`` and ``AccurateRNorm`` for overflow and underflow safe
@@ -34,24 +35,16 @@ New Features
    ``kMaxParameters``) to ``TinySolver``,
    ``TinySolverAutoDiffFunction``, and
    ``TinySolverCostFunctionAdapter`` to support zero dynamic memory
-   allocation when dimensions are ``Eigen::Dynamic``. (Pez Firoozfam)
-#. Add ``Residuals()`` and ``Jacobian()`` getters to ``TinySolver``.
-   (connorlee77)
+   allocation when dimensions are ``Eigen::Dynamic`` (Pez Firoozfam), and add
+   ``Residuals()`` and ``Jacobian()`` getters to ``TinySolver`` (connorlee77).
 #. Do not restrict :class:`Grid1D` and :class:`Grid2D` output to ``double``.
-   (Sergiu Deitsch)
+   (Sergiu Deitsch & Nate Merrill)
 #. Allow :class:`AutoDiffFirstOrderFunction` to set the number of parameters
    at runtime using ``DYNAMIC``. (Sergiu Deitsch)
-#. Allow :func:`AngleAxisRotatePoint` to be applied in-place. (Sergiu Deitsch
-   & @CatInTheRain)
 #. Allow specifying the memory layout of quaternion coefficients via a
    template parameter in rotation functions and reuse rotation functionality in
    :class:`QuaternionManifold` and :class:`EigenQuaternionManifold`. (Sergiu
    Deitsch)
-#. Provide ``Eigen::NumTraits`` ``quiet_NaN`` and ``infinity`` for
-   ``Jet``. (Sergiu Deitsch)
-#. Move C++17 Bessel functions availability checks from configuration time to
-   inclusion time, with fallback to POSIX implementations on ``libc++``.
-   (Sergiu Deitsch)
 #. Install a software bill of materials (SBOM) in the `SPDX
    <https://spdx.dev/>`_ format describing the package, its license, and the
    libraries it links against when using CMake 4.3 or later. The SBOM is not
@@ -85,7 +78,7 @@ Backward Incompatible API Changes
 #. The ``WITH_SUITESPARSE`` CMake option (formerly ``SUITESPARSE``) now
    defaults to ``OFF``. Passing ``-DWITH_SUITESPARSE=ON`` restores the
    previous behavior, but makes the resulting Ceres build GPL licensed unless
-   you hold a commercial SuiteSparse license. (Sergiu Deitsch)
+   you hold a commercial SuiteSparse license. (Sergiu Deitsch & Juraj Oršulić)
 #. CMake configuration now reports dependencies using standard package output
    and ``FeatureSummary``, and feature options are renamed with a ``WITH_``
    prefix (e.g. ``SUITESPARSE`` is now ``WITH_SUITESPARSE``, ``USE_CUDA`` is
@@ -102,6 +95,8 @@ Backward Incompatible API Changes
    a deprecation warning; link against ``Ceres::ceres`` instead. (Sergiu
    Deitsch)
 #. Support for 32-bit MinGW has been removed. (Sergiu Deitsch)
+#. Retire ``cmake/iOS.cmake`` in favor of CMake's built-in iOS toolchain
+   support (``-DCMAKE_SYSTEM_NAME=iOS``). (Sameer Agarwal)
 #. Dividing a ``Jet`` divides its scalar part and derivatives directly instead
    of multiplying them by the reciprocal of the divisor, so that the quotient
    rounds like scalar division. Division is slower as a result. For a scalar
@@ -115,92 +110,128 @@ Bug Fixes & Minor Changes
 #. Use ``absl`` hash and B-tree containers in graph algorithms and
    preprocessor, substantially reducing preprocessor time when finding an
    automatic Schur ordering. (Sameer Agarwal)
-#. Remove a level of indirection when using ``CellInfo``, improving the
-   performance of the Schur eliminator and block diagonal preconditioners.
-   (Sameer Agarwal)
-#. Reorder the fields in ``ParameterBlock`` to group hot fields together and
-   reduce cache misses. (Sameer Agarwal)
-#. Preserve caller orderings during preprocessing so subsequent ``Solve``
-   calls are not mutated. (RanaPriyansh)
-#. Apply deterministic parameter block reordering. (Johannes Schönberger)
-#. Fix threading bug in ``CovarianceImpl`` where an extra thread was spawned
-   even when ``num_threads = 1``. (Matt Vitelli)
-#. Fix a bug in inner iterations where round-off error could cause an inner
-   iteration with slightly higher cost to be accepted. (Sameer Agarwal)
-#. Skip structure detection on preprocessor failure. (Dmitriy Korchemkin)
-#. Fix discrepancy in ``QuaternionRotatePoint`` for different quaternion
-   orders. (Sergiu Deitsch)
-#. Do not differentiate the norm at gimbal lock to avoid ``NaN`` derivatives.
+#. Remove a level of indirection in ``CellInfo`` and reorder fields in
+   ``ParameterBlock`` to group hot fields together, reducing cache misses in
+   the Schur eliminator and block diagonal preconditioners. (Sameer Agarwal)
+#. Optimize ``Jet`` arithmetic and elementary functions by inlining operators,
+   implementing compound assignments in-place, precomputing scalar derivatives,
+   and streamlining ``ArraySelector``, ``VariadicEvaluate``, and autodiff
+   perturbation seeding. (Sameer Agarwal)
+#. Improve numerical accuracy of ``Jet`` derivatives (``1 / Jet``,
+   ``asin``/``acos`` near 1, ``atan2`` at extreme magnitudes, and ``tanh`` for
+   large arguments), provide ``quiet_NaN`` and ``infinity`` in
+   ``Eigen::NumTraits<Jet>``, and fix ``std::numeric_limits<Jet>``,
+   ``Eigen::NumTraits<Jet>::dummy_precision``, and unary plus return type.
    (Sergiu Deitsch)
-#. Use Euler parameters in ``QuaternionPlusImpl`` while preserving the
-   half-angle tangent space scaling convention. (Sergiu Deitsch)
-#. Avoid division by zero in rotation routines under
-   ``-fsanitize=float-divide-by-zero`` and partially revert 3-argument
-   ``std::hypot`` zero checks due to ``libc++`` underflow. (Sergiu Deitsch)
-#. Fix an initialization order error in ``cuda_sparse_cholesky.cc``. (Sameer
-   Agarwal)
-#. Fix ODR violations when compiling Ceres with Schur specializations and Link
-   Time Optimization (LTO). (Sergiu Deitsch)
-#. Ensure ``DynamicCostFunctionToFunctor`` is exported in shared library
-   builds and ensure consistent visibility attributes. (Sergiu Deitsch)
-#. Do not rely on a preprocessor define for disabling warnings in public
-   headers. (Sergiu Deitsch)
-#. Modernize public and internal headers (``AutoDiffCostFunction``,
-   ``NumericDiffCostFunction``, ``ProductManifold``, ``EuclideanManifold``,
-   ``TinySolver``, ``InvertPSDMatrix``, ``ParameterBlock``,
-   ``cubic_interpolation.h``, ``parameter_dims.h``, ``jet_traits.h``) to C++17
-   and Abseil conventions (``absl::FixedArray``, ``absl::strings``,
-   ``absl::time``, ``std::string_view``), add an ``EventLogger`` to
-   ``TrustRegionPreprocessor``, and extensive ClangTidy cleanups. (Sameer
-   Agarwal)
-#. Support Eigen 5.0.0. (Sergiu Deitsch)
-#. Support CUDA 13 (Mackay), set ``CMAKE_CUDA_ARCHITECTURES`` depending on
-   ``CUDAToolkit_VERSION`` and link static CUDA libraries when configured
-   (Markus Heß), expose Hopper (``sm_90``) support only for CUDA 12.0 and
-   later, and replace ``--extended-lambda`` with ``--expt-extended-lambda``
-   for NVCC (Sameer Agarwal).
+#. Make ``ComputeHouseholderVector`` robust against overflow and underflow for
+   arbitrary magnitudes and use ``AccurateNorm`` in quaternion manifolds.
+   (Sergiu Deitsch)
+#. Allow :func:`AngleAxisRotatePoint` to be applied in-place and fix rotation
+   and quaternion edge cases: resolve ``QuaternionRotatePoint`` discrepancies
+   across quaternion orders, avoid differentiating the norm at gimbal lock to
+   prevent ``NaN`` derivatives, use Euler parameters in ``QuaternionPlusImpl``
+   while preserving half-angle tangent space scaling, and avoid division by
+   zero under ``-fsanitize=float-divide-by-zero``. (Sergiu Deitsch,
+   @CatInTheRain, @h-huss, @dzywater & Kevin Doherty)
+#. Back-substitute to recover the best iterate on ``NO_CONVERGENCE`` in
+   ``SchurComplementSolver`` (Sameer Agarwal & @1784174022-ops), and fix a
+   crash of ``SPARSE_SCHUR`` with ``EIGEN_SPARSE`` and ``NESDIS`` when every
+   parameter block is eliminated (Sergiu Deitsch).
+#. Reuse ``cuDSS`` symbolic analysis after numeric factorization failure and
+   fix an initialization order error in ``cuda_sparse_cholesky.cc``. (Sameer
+   Agarwal & Mark Shachkov)
+#. Fix 32-bit integer overflow in Jacobian size checks across
+   ``BlockJacobianWriter`` and ``CompressedRowJacobianWriter``, and check
+   ``ParameterBlock::IsConstant`` in ``BlockJacobianWriter::CreateJacobian``.
+   (Sameer Agarwal & @jwmak)
+#. Fix singular value truncation in ``CovarianceImpl`` for wide Jacobians
+   (``num_rows < num_cols``) (Nathan Chandrasekar) and fix a threading bug
+   where ``CovarianceImpl`` spawned an extra thread when ``num_threads = 1``
+   (Matt Vitelli).
+#. Fix residual vector sizing during dense Cholesky iterative refinement.
+   (RanaPriyansh)
+#. Fix a round-off bug in inner iterations that could accept a slightly higher
+   cost. (Sameer Agarwal)
+#. Forward ``relative_step_size`` to Ridders differentiation in
+   :class:`GradientChecker`. (Sameer Agarwal & @reprojection-calibration)
+#. Preserve caller orderings during preprocessing (RanaPriyansh & Kun Huang),
+   apply deterministic parameter block reordering (Johannes Schönberger), and
+   skip structure detection on preprocessor failure (Dmitriy Korchemkin).
+#. Fix shared library and MSVC builds, ODR violations with Schur
+   specializations under LTO, and symbol visibility (export
+   ``DynamicCostFunctionToFunctor`` and hide internal symbols by default when
+   building against a system Abseil). (Sergiu Deitsch, @alan0526 & @LSXiang)
+#. Move C++17 Bessel functions availability checks from configuration time to
+   inclusion time, with fallback to POSIX implementations on ``libc++`` and
+   Apple platforms. (Sergiu Deitsch & Sameer Agarwal)
+#. Improve public header hygiene and compiler warnings: remove the
+   warning-suppression preprocessor define and ``<Eigen/StdVector>`` from
+   public headers, move Eigen type aliases into ``ceres/eigen.h``, mark
+   internal headers private for IWYU, and fix Clang 16, CUDA, and missing
+   ``std`` qualifier/include warnings. (Sergiu Deitsch, Sameer Agarwal,
+   Johannes Schönberger, Yuriy Chernyshov, @wendy-becls & @Gold856)
+#. Modernize public and internal headers to C++17 and Abseil conventions
+   (``absl::FixedArray``, ``absl::strings``, ``absl::time``,
+   ``std::string_view``), eliminate unnecessary heap allocations and copies,
+   add an ``EventLogger`` to ``TrustRegionPreprocessor``, reuse the version
+   string macro (Mark Shachkov), remove dead ``CXSparse`` and
+   ``CreateFakeBundleAdjustmentPartitionedJacobian`` code, and apply ClangTidy
+   and IWYU cleanups. (Sameer Agarwal)
+#. Support CUDA 13.3 (Sergiu Deitsch, Mackay & Sameer Agarwal), set
+   ``CMAKE_CUDA_ARCHITECTURES`` from ``CUDAToolkit_VERSION`` and link static
+   CUDA libraries when configured (Markus Heß), expose Hopper (``sm_90``) only
+   for CUDA 12.0+ (Sameer Agarwal & Nguyễn Hải Long), and replace
+   ``--extended-lambda`` with ``--expt-extended-lambda`` for NVCC (Sameer
+   Agarwal).
+#. Fix CMake dependency discovery and packaging for Abseil, SuiteSparse/METIS,
+   and TBB: fix Abseil config usage, version checking, and ``absl::log_flags``
+   linking (Reinhold Gschweicher, Sameer Agarwal, Sergiu Deitsch, Jan Quenzel
+   & @whuaegeanse); stop exporting the SuiteSparse ``Partition`` target, use
+   user-provided ``METIS`` targets, and harden SuiteSparse partitioning
+   detection (Sergiu Deitsch & @oxyhexagen); and use native CMake ``TBB``
+   package configuration (Sergiu Deitsch & Mona Jalal).
+#. Improve CMake configuration and tooling: add ``CUDA`` and ``Multithreading``
+   components to ``CeresConfig.cmake`` and stop discarding ``CMAKE_MODULE_PATH``
+   (Sergiu Deitsch & Julien Schueller); add ``CMakePresets.json`` sanitizer
+   presets, stop assuming Homebrew on macOS, enable Apple linker deduplication,
+   and fix CTest build configuration parameters (Sergiu Deitsch, Sergey Fedorov
+   & @StefanBruens); and set relative ``INSTALL_RPATH`` on shared ``libceres``
+   builds and clean up ``Find`` modules, uninstall, and Gerrit hook scripts
+   (Sameer Agarwal).
+#. Make the repository `REUSE <https://reuse.software/>`_ compliant
+   (``REUSE.toml``) with explicit ``BSD-3-Clause`` license metadata across all
+   source and data files. (Sergiu Deitsch)
 #. Update bundled dependencies to support GCC 15. (Sergiu Deitsch & @adam-ce)
-#. Fix Abseil CMake package configuration usage, version checking, and
-   ``absl::log_flags`` linking. (Reinhold Gschweicher, Sameer Agarwal & Sergiu
-   Deitsch)
-#. Make ``test_util`` GTest-optional to fix benchmark builds when
-   ``BUILD_TESTING=OFF``. (Sameer Agarwal)
-#. Fix vector operations benchmark compilation (Sergey Sharybin) and eliminate
-   Google Benchmark deprecation warnings (Sergiu Deitsch).
-#. Do not export the SuiteSparse ``Partition`` target and make SuiteSparse
-   partitioning detection more robust. (Sergiu Deitsch)
-#. Do not discard caller's ``CMAKE_MODULE_PATH`` in ``CeresConfig.cmake``, use
-   native CMake ``TBB`` package configuration, do not assume Homebrew usage on
-   macOS, and enable Apple linker library deduplication. (Sergiu Deitsch)
-#. Fix shared library builds, MSVC builds, CTest build configuration
-   parameters, and bundle adjuster perturbation assertions in debug mode.
-   (Sergiu Deitsch)
-#. Fix Clang 16 compiler warnings (Johannes Schönberger), CUDA set-but-unused
-   variable warnings (Sergiu Deitsch), and missing ``std`` qualifiers and
-   header includes (Yuriy Chernyshov, Sergiu Deitsch & Sameer Agarwal).
-#. Reuse macro to format version string (Mark Shachkov) and remove remaining
-   references to ``CXSparse`` and
-   ``CreateFakeBundleAdjustmentPartitionedJacobian`` (Sameer Agarwal).
+#. Make ``test_util`` GTest-optional when ``BUILD_TESTING=OFF``, configure
+   bundled GoogleTest without installing it, locate test data independently of
+   the build directory, migrate unit tests to explaining gMock matchers and
+   parameterized suites, and fix the Moré-Garbow-Hillstrom ``TestProblem11``
+   formula and bundle adjuster debug assertions. (Sameer Agarwal, Sergiu
+   Deitsch, @whuaegeanse & Tom Vercauteren)
+#. Expand microbenchmarks for ``Jet``, cost functions, manifolds, first-order
+   differentiation, and CRS evaluation (Sameer Agarwal), fix vector operations
+   benchmark compilation (Sergey Sharybin), and eliminate Google Benchmark
+   deprecation warnings (Sergiu Deitsch).
 #. Fix and modernize the Bazel build to use Bzlmod (``MODULE.bazel``), support
-   Bazel 8/9, and add missing sources, tests, benchmarks, and examples.
-   (Sameer Agarwal, Sergiu Deitsch & Laurenz)
-#. Add ReadTheDocs support, specify docs requirements, fix search on
-   ``ceres-solver.org``, document ``DumpLinearLeastSquaresProblem``, update
-   ``GradientChecker`` and installation docs, and fix various documentation
-   typos. (Sergiu Deitsch, Sameer Agarwal, Maxim Smolskiy, brettmichaelgreen,
-   reprojection.calibration, Ian Muldoon, Johannes Bruenger, @sarlinpe, Roger
-   Labbe & @valgur)
-#. Numerous GitHub Actions CI improvements (Ubuntu 24.04, macOS 14/15, Visual
-   Studio 2022, CUDA 12.5.1, Android NDK LTS, ``mold`` linker, SuiteSparse
-   testing, submodule checkout). (Sergiu Deitsch & Mark Shachkov)
-#. Fix a crash of ``SPARSE_SCHUR`` with ``EIGEN_SPARSE`` and ``NESDIS`` if
-   every parameter block is eliminated, such as when no two parameter blocks
-   share a residual block. (Sergiu Deitsch)
-#. Fix the square root information matrix in the pose graph examples.
-   (Sergiu Deitsch)
-#. Initialize the 2D pose graph example chordally. (Sergiu Deitsch)
-#. Use unit complex yaw and a von Mises yaw error in the 2D pose graph
-   example. (Sergiu Deitsch)
+   Bazel 8/9, enable Accelerate on Apple platforms, add a GitHub Actions Bazel
+   CI workflow, and add missing sources, tests, benchmarks, and examples.
+   (Sameer Agarwal, Sergiu Deitsch, Laurenz, Bharat Joshi & Alex Stewart)
+#. Fix the square root information matrix in the SLAM examples, write 2D pose
+   graph output poses with full precision, initialize the 2D pose graph example
+   chordally, and use unit complex yaw and a von Mises yaw error. (Sergiu
+   Deitsch)
+#. Modernize the Sphinx documentation build, switch the HTML theme to ``Furo``,
+   fix C++ domain cross-references, deploy documentation via GitHub Actions to
+   GitHub Pages, audit and fix math, code examples, stale options, and API
+   names across all guides, and fix documentation typos. (Sameer Agarwal,
+   Sergiu Deitsch, Marcin Wojdyr, Ian Smith, Nicolas Raynaud, Maxim Smolskiy,
+   brettmichaelgreen, @reprojection-calibration, Ian Muldoon, Johannes
+   Bruenger, @sarlinpe, Roger Labbe & @valgur)
+#. Numerous GitHub Actions CI improvements (Ubuntu 24.04/26.04, macOS 15,
+   Visual Studio 2022/2026, MinGW UCRT64, CUDA 12.5.1/13.3, Android NDK LTS,
+   ``mold`` linker, Debug and sanitizer jobs, install smoke tests, compiler and
+   dependency caching, Gerrit synchronization, SuiteSparse testing, submodule
+   checkout). (Sergiu Deitsch, Sameer Agarwal & Mark Shachkov)
 
 2.2.0
 =====
