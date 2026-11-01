@@ -30,33 +30,7 @@
 
 #include "ceres/parallel_invoke.h"
 
-#include <atomic>
-#include <condition_variable>
-#include <mutex>
-
-#include "absl/log/check.h"
-#include "ceres/internal/config.h"
-
 namespace ceres::internal {
-
-BlockUntilFinished::BlockUntilFinished(int num_total_jobs)
-    : num_total_jobs_finished_(0), num_total_jobs_(num_total_jobs) {}
-
-void BlockUntilFinished::Finished(int num_jobs_finished) {
-  if (num_jobs_finished == 0) return;
-  std::lock_guard<std::mutex> lock(mutex_);
-  num_total_jobs_finished_ += num_jobs_finished;
-  CHECK_LE(num_total_jobs_finished_, num_total_jobs_);
-  if (num_total_jobs_finished_ == num_total_jobs_) {
-    condition_.notify_one();
-  }
-}
-
-void BlockUntilFinished::Block() {
-  std::unique_lock<std::mutex> lock(mutex_);
-  condition_.wait(
-      lock, [this]() { return num_total_jobs_finished_ == num_total_jobs_; });
-}
 
 ParallelInvokeState::ParallelInvokeState(int start,
                                          int end,

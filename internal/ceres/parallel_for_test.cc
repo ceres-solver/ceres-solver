@@ -32,8 +32,6 @@
 
 #include <atomic>
 #include <cmath>
-#include <condition_variable>
-#include <mutex>
 #include <random>
 #include <thread>
 #include <tuple>
@@ -43,6 +41,7 @@
 #include "absl/algorithm/container.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
+#include "absl/synchronization/mutex.h"
 #include "absl/types/span.h"
 #include "ceres/context_impl.h"
 #include "ceres/eigen.h"
@@ -198,20 +197,15 @@ TEST(ParallelForWithThreadId, UniqueThreadIds) {
   context.EnsureMinimumThreads(/*num_threads=*/2);
   // Increment each element in the 2D matrix.
   std::vector<int> x(2, -1);
-  std::mutex mutex;
-  std::condition_variable condition;
+  absl::Mutex mutex;
   int count = 0;
-  ParallelFor(&context,
-              0,
-              2,
-              2,
-              [&x, &mutex, &condition, &count](int thread_id, int i) {
-                std::unique_lock<std::mutex> lock(mutex);
-                x[i] = thread_id;
-                ++count;
-                condition.notify_all();
-                condition.wait(lock, [&]() { return count == 2; });
-              });
+  ParallelFor(&context, 0, 2, 2, [&x, &mutex, &count](int thread_id, int i) {
+    absl::MutexLock lock(mutex);
+    x[i] = thread_id;
+    ++count;
+    const auto all_arrived = [&]() { return count == 2; };
+    mutex.Await(absl::Condition(&all_arrived));
+  });
 
   EXPECT_THAT(x, UnorderedElementsAreArray({0, 1}));
 }

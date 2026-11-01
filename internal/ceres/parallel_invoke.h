@@ -33,13 +33,12 @@
 #define CERES_INTERNAL_PARALLEL_INVOKE_H_
 
 #include <atomic>
-#include <condition_variable>
 #include <memory>
-#include <mutex>
 #include <tuple>
 #include <type_traits>
 
 #include "absl/log/check.h"
+#include "absl/synchronization/blocking_counter.h"
 #include "ceres/context_impl.h"
 
 namespace ceres::internal {
@@ -72,29 +71,6 @@ void InvokeOnSegment(int thread_id, std::tuple<int, int> range, F&& function) {
     InvokeWithThreadId(thread_id, std::forward<F>(function), range);
   }
 }
-
-// This class creates a thread safe barrier which will block until a
-// pre-specified number of threads call Finished.  This allows us to block the
-// main thread until all the parallel threads are finished processing all the
-// work.
-class BlockUntilFinished {
- public:
-  explicit BlockUntilFinished(int num_total_jobs);
-
-  // Increment the number of jobs that have been processed by the number of
-  // jobs processed by caller and signal the blocking thread if all jobs
-  // have finished.
-  void Finished(int num_jobs_finished);
-
-  // Block until receiving confirmation of all jobs being finished.
-  void Block();
-
- private:
-  std::mutex mutex_;
-  std::condition_variable condition_;
-  int num_total_jobs_finished_;
-  const int num_total_jobs_;
-};
 
 // Shared state between the parallel tasks. Each thread will use this
 // information to get the next block of work to be performed.
@@ -143,7 +119,7 @@ struct ParallelInvokeState {
   std::atomic<int> thread_id;
 
   // Used to signal when all the work has been completed.  Thread safe.
-  BlockUntilFinished block_until_finished;
+  absl::BlockingCounter block_until_finished;
 };
 
 // This implementation uses a fixed size max worker pool with a shared task
@@ -196,7 +172,6 @@ void ParallelInvoke(ContextImpl* context,
   // perform several chunks of work. Function expects itself as the argument in
   // order to schedule next task in the thread pool.
   auto task = [context, shared_state, num_threads, &function](auto& task_copy) {
-    int num_jobs_finished = 0;
     const int thread_id = shared_state->thread_id.fetch_add(1);
     // In order to avoid dead-locks in nested parallel for loops, task() will be
     // invoked num_threads + 1 times:
@@ -229,7 +204,6 @@ void ParallelInvoke(ContextImpl* context,
       if (block_id >= num_work_blocks) {
         break;
       }
-      ++num_jobs_finished;
 
       // For-loop interval [start, end) was split into num_work_blocks,
       // with num_base_p1_sized_blocks of size base_block_size + 1 and remaining
@@ -257,8 +231,8 @@ void ParallelInvoke(ContextImpl* context,
       // Perform each task in current block
       const auto range = std::make_tuple(curr_start, curr_end);
       InvokeOnSegment(thread_id, range, function);
+      shared_state->block_until_finished.DecrementCount();
     }
-    shared_state->block_until_finished.Finished(num_jobs_finished);
   };
 
   // Start scheduling threads and doing work. We might end up with less threads
@@ -267,7 +241,7 @@ void ParallelInvoke(ContextImpl* context,
   task(task);
 
   // Wait until all tasks have finished.
-  shared_state->block_until_finished.Block();
+  shared_state->block_until_finished.Wait();
 }
 
 }  // namespace ceres::internal
