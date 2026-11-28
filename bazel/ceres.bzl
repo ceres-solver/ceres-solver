@@ -231,6 +231,7 @@ def ceres_library(
             "@abseil-cpp//absl/container:flat_hash_map",
             "@abseil-cpp//absl/container:flat_hash_set",
             "@abseil-cpp//absl/container:inlined_vector",
+            "@abseil-cpp//absl/functional:any_invocable",
             "@abseil-cpp//absl/log",
             "@abseil-cpp//absl/log:absl_check",
             "@abseil-cpp//absl/log:check",

@@ -31,13 +31,13 @@
 #include "ceres/thread_pool.h"
 
 #include <atomic>
-#include <functional>
 #include <limits>
 #include <optional>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "absl/functional/any_invocable.h"
 #include "absl/log/check.h"
 #include "absl/synchronization/mutex.h"
 
@@ -93,9 +93,9 @@ void ThreadPool::ResizeLocked(int target) {
                      std::memory_order_relaxed);
 }
 
-void ThreadPool::AddTask(const std::function<void()>& func) {
+void ThreadPool::AddTask(absl::AnyInvocable<void() &&> func) {
   DCHECK(func != nullptr);
-  task_queue_.Push(func);
+  task_queue_.Push(std::move(func));
 }
 
 void ThreadPool::WorkerLoop() {

@@ -182,6 +182,25 @@ TEST(ThreadPool, Resize) {
   EXPECT_EQ(2, thread_pool.Size());
 }
 
+TEST(ThreadPool, MoveOnlyTask) {
+  int result = 0;
+  {
+    ThreadPool thread_pool(2);
+    absl::Mutex mutex;
+    bool done = false;
+    auto payload = std::make_unique<int>(1234);
+
+    thread_pool.AddTask([&, ptr = std::move(payload)]() {
+      absl::MutexLock lock(mutex);
+      result = *ptr;
+      done = true;
+    });
+
+    absl::MutexLock lock(mutex, absl::Condition(&done));
+  }
+  EXPECT_EQ(result, 1234);
+}
+
 TEST(ThreadPool, ZeroThreadPoolLifecycle) {
   // Pending tasks added to a zero-thread pool run once Resize() spawns workers.
   {
@@ -234,6 +253,25 @@ TEST(ThreadPool, ResizeEdgeCases) {
   }
 }
 
+TEST(ThreadPool, CaptureDestroyedPromptlyAfterTask) {
+  ThreadPool pool(/*num_threads=*/1);
+  auto token = std::make_shared<int>(42);
+  std::weak_ptr<int> weak_token = token;
+  absl::Notification ran;
+
+  pool.AddTask([token = std::move(token), &ran]() { ran.Notify(); });
+  ran.WaitForNotification();
+
+  // Wait for ThreadMainLoop to execute `task = nullptr;` while the worker
+  // stays alive and returns to waiting on the empty queue.
+  const auto deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(5);
+  while (!weak_token.expired() && std::chrono::steady_clock::now() < deadline) {
+    std::this_thread::yield();
+  }
+  EXPECT_TRUE(weak_token.expired());
+}
+
 TEST(ThreadPool, TaskCallsResizeAndSizeDuringDestruction) {
   absl::Notification entering_destructor;
   std::atomic<bool> task_finished{false};
@@ -255,6 +293,33 @@ TEST(ThreadPool, TaskCallsResizeAndSizeDuringDestruction) {
   }
 
   EXPECT_TRUE(task_finished.load(std::memory_order_acquire));
+}
+
+TEST(ThreadPool, TaskAndDestructorEnqueueTasks) {
+  struct EnqueueOnDestroy {
+    ThreadPool* pool;
+    absl::BlockingCounter* done;
+    ~EnqueueOnDestroy() {
+      if (pool != nullptr) {
+        pool->AddTask([done = this->done]() { done->DecrementCount(); });
+      }
+    }
+    EnqueueOnDestroy(ThreadPool* p, absl::BlockingCounter* d)
+        : pool(p), done(d) {}
+    EnqueueOnDestroy(EnqueueOnDestroy&& other) noexcept
+        : pool(std::exchange(other.pool, nullptr)), done(other.done) {}
+    EnqueueOnDestroy(const EnqueueOnDestroy&) = delete;
+    EnqueueOnDestroy& operator=(const EnqueueOnDestroy&) = delete;
+  };
+
+  ThreadPool pool(/*num_threads=*/2);
+  absl::BlockingCounter done(3);
+  EnqueueOnDestroy guard(&pool, &done);
+  pool.AddTask([&pool, &done, g = std::move(guard)]() {
+    pool.AddTask([&done]() { done.DecrementCount(); });
+    done.DecrementCount();
+  });
+  done.Wait();
 }
 
 TEST(ThreadPool, ConcurrentAddTaskAndResize) {

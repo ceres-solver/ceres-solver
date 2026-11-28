@@ -33,11 +33,11 @@
 
 #include <algorithm>
 #include <atomic>
-#include <functional>
 #include <thread>
 #include <vector>
 
 #include "absl/base/thread_annotations.h"
+#include "absl/functional/any_invocable.h"
 #include "absl/synchronization/mutex.h"
 #include "ceres/concurrent_queue.h"
 #include "ceres/internal/export.h"
@@ -83,7 +83,7 @@ class CERES_NO_EXPORT ThreadPool {
   }
 
   // Enqueues a non-null, non-throwing task to run on a worker thread.
-  void AddTask(const std::function<void()>& func);
+  void AddTask(absl::AnyInvocable<void() &&> func);
 
   // Returns the current number of active worker threads (0 during shutdown).
   int Size() const { return num_threads_.load(std::memory_order_relaxed); }
@@ -105,7 +105,7 @@ class CERES_NO_EXPORT ThreadPool {
   // Member order invariant: task_queue_ is declared before thread_pool_ so it
   // is constructed before any worker can start and outlives all worker threads
   // (which are explicitly joined in ~ThreadPool()).
-  ConcurrentQueue<std::function<void()>> task_queue_;
+  ConcurrentQueue<absl::AnyInvocable<void() &&>> task_queue_;
 
   absl::Mutex thread_pool_mutex_;
   std::vector<std::thread> thread_pool_ ABSL_GUARDED_BY(thread_pool_mutex_);
