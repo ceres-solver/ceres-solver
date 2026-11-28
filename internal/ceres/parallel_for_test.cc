@@ -45,6 +45,7 @@
 #include "absl/types/span.h"
 #include "ceres/context_impl.h"
 #include "ceres/eigen.h"
+#include "ceres/eigen_vector_ops.h"
 #include "ceres/parallel_vector_ops.h"
 #include "ceres/partition_range_for_parallel_for.h"
 #include "ceres/test_util.h"
@@ -848,6 +849,56 @@ TEST(GuidedParallelFor, ExplicitPartitionsEdgeCases) {
           cumulative_costs.data(),
           [](int v) { return v; });
       EXPECT_THAT(hits, testing::Each(1));
+    }
+  }
+}
+
+TEST(ParallelVectorOps, ThresholdBoundariesAndEigenOps) {
+  ContextImpl context;
+  context.EnsureMinimumThreads(4);
+
+  // Raw-pointer ParallelSetZero tolerates (nullptr, 0) safely.
+  ParallelSetZero(&context, 1, static_cast<double*>(nullptr), 0);
+  ParallelSetZero(&context, 4, static_cast<double*>(nullptr), 0);
+
+  const int kThreshold = kMinBlockSizeParallelVectorOps * 2;
+  const std::vector<int> sizes = {
+      0, 1, 17, kThreshold - 1, kThreshold, kThreshold + 1};
+
+  for (int size : sizes) {
+    const Vector x = Vector::Random(size);
+    const Vector y = Vector::Random(size);
+    const Vector expected_sum = 2.5 * x - 1.5 * y;
+    const double expected_norm = x.norm();
+    const double expected_dot = x.dot(y);
+
+    for (int num_threads : {1, 2, 4}) {
+      Vector out(size);
+      ParallelAssign(&context, num_threads, out, 2.5 * x - 1.5 * y);
+      EXPECT_NEAR((out - expected_sum).squaredNorm(),
+                  0.0,
+                  1e-24 * (1.0 + expected_sum.squaredNorm()))
+          << "size=" << size << " threads=" << num_threads;
+
+      ParallelSetZero(&context, num_threads, out);
+      EXPECT_EQ(out.squaredNorm(), 0.0)
+          << "size=" << size << " threads=" << num_threads;
+
+      if (size > 0) {
+        out.setConstant(3.0);
+        ParallelSetZero(&context, num_threads, out.data(), size);
+        EXPECT_EQ(out.squaredNorm(), 0.0)
+            << "size=" << size << " threads=" << num_threads;
+      }
+
+      const double actual_norm = Norm(x, &context, num_threads);
+      EXPECT_NEAR(actual_norm, expected_norm, 1e-12 * (1.0 + expected_norm))
+          << "size=" << size << " threads=" << num_threads;
+
+      const double actual_dot = Dot(x, y, &context, num_threads);
+      EXPECT_NEAR(
+          actual_dot, expected_dot, 1e-11 * (1.0 + expected_norm * y.norm()))
+          << "size=" << size << " threads=" << num_threads;
     }
   }
 }

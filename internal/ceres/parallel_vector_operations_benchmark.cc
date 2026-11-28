@@ -65,6 +65,8 @@ static void SetZeroParallel(benchmark::State& state) {
   Vector x = Vector::Random(kVectorSize);
   for (auto _ : state) {
     ParallelSetZero(&context, num_threads, x);
+    benchmark::DoNotOptimize(x.data());
+    benchmark::ClobberMemory();
   }
   CHECK_EQ(x.squaredNorm(), 0.);
 }

@@ -32,26 +32,22 @@
 #ifndef CERES_INTERNAL_PARALLEL_VECTOR_OPS_H_
 #define CERES_INTERNAL_PARALLEL_VECTOR_OPS_H_
 
-#include <vector>
+#include <algorithm>
 
 #include "absl/log/check.h"
 #include "ceres/context_impl.h"
-#include "ceres/eigen.h"
-#include "ceres/internal/export.h"
 #include "ceres/parallel_for.h"
 
 namespace ceres::internal {
 
-// Lower bound on block size for parallel vector operations.
-// Operations with vectors of less than kMinBlockSizeParallelVectorOps elements
-// will be executed in a single thread.
+// Minimum subrange size for parallel vector operations. Operations on vectors
+// shorter than 2 * kMinBlockSizeParallelVectorOps run inline on the calling
+// thread so parallel execution always produces at least two full-size blocks.
 constexpr int kMinBlockSizeParallelVectorOps = 1 << 16;
-// Evaluate vector expression in parallel
-// Assuming LhsExpression and RhsExpression are some sort of column-vector
-// expression, assignment lhs = rhs is eavluated over a set of contiguous blocks
-// in parallel. This is expected to work well in the case of vector-based
-// expressions (since they typically do not result into temporaries). This
-// method expects lhs to be size-compatible with rhs
+
+// Evaluates the column-vector assignment `lhs = rhs` in parallel over
+// contiguous blocks. Best suited for element-wise Eigen vector expressions that
+// do not materialize temporaries. `lhs` and `rhs` must have the same row count.
 template <typename LhsExpression, typename RhsExpression>
 void ParallelAssign(ContextImpl* context,
                     int num_threads,
@@ -72,18 +68,29 @@ void ParallelAssign(ContextImpl* context,
       kMinBlockSizeParallelVectorOps);
 }
 
-// Set vector to zero using num_threads
+// Zeroes `num_values` doubles starting at `values` using up to `num_threads`.
+inline void ParallelSetZero(ContextImpl* context,
+                            int num_threads,
+                            double* values,
+                            int num_values) {
+  ParallelForRange(
+      context,
+      0,
+      num_values,
+      num_threads,
+      [values](int start, int end) {
+        std::fill(values + start, values + end, 0.);
+      },
+      kMinBlockSizeParallelVectorOps);
+}
+
 template <typename VectorType>
 void ParallelSetZero(ContextImpl* context,
                      int num_threads,
                      VectorType& vector) {
   ParallelSetZero(context, num_threads, vector.data(), vector.rows());
 }
-void ParallelSetZero(ContextImpl* context,
-                     int num_threads,
-                     double* values,
-                     int num_values);
 
 }  // namespace ceres::internal
 
-#endif  // CERES_INTERNAL_PARALLEL_FOR_H_
+#endif  // CERES_INTERNAL_PARALLEL_VECTOR_OPS_H_
