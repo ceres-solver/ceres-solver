@@ -21,8 +21,7 @@ New Features
    NVIDIA ``cuDSS``, enabling GPU-accelerated ``SPARSE_NORMAL_CHOLESKY`` and
    ``SPARSE_SCHUR`` solves. (Mark Shachkov, Ben Hamilton & Sameer Agarwal)
 #. Mixed precision solves + iterative refinement when using ``SUITE_SPARSE``
-   as the sparse linear algebra library (requires SuiteSparse 7.4.0 or later
-   for single-precision ``CHOLMOD``). (Sameer Agarwal)
+   as the sparse linear algebra library. (Sameer Agarwal)
 #. Added ``AccurateNorm`` and ``AccurateRNorm`` for overflow and underflow safe
    variadic norms accurate to nearly full working precision. Their Jet
    derivatives are defined wherever the norm is nonzero, unlike those of nested
@@ -62,7 +61,7 @@ Backward Incompatible API Changes
 ---------------------------------
 
 #. ``glog``, ``gflags``, and ``MINIGLOG`` have been removed and replaced by
-   `Abseil <https://abseil.io/>`_ (version ``20240116`` or later).
+   `Abseil <https://abseil.io/>`_ (version ``20260817.0`` or later).
    `GoogleTest <https://github.com/google/googletest>`_ (version ``1.14.0`` or
    later) is now required when ``BUILD_TESTING=ON``. (Sameer Agarwal, Reinhold
    Gschweicher & Sergiu Deitsch)
@@ -73,8 +72,10 @@ Backward Incompatible API Changes
    (formerly ``StringToLoggingtype`` and ``StringToDumpFormatype``) for
    consistency with the rest of the API, and fix a duplicate declaration in
    ``ceres/types.h``. (Sameer Agarwal)
-#. Ceres Solver now requires CMake 3.22 or later and Eigen 3.3.4 or later.
-   (Sergiu Deitsch)
+#. Ceres Solver now requires CMake 3.28 or later, Eigen 3.4.0 or later
+   (including Eigen 5), SuiteSparse 7.6.1 or later (when enabled), and Google
+   Benchmark 1.8.3 or later (when enabled). Legacy TBB probing for
+   SuiteSparseQR has been removed. (Sergiu Deitsch & Sameer Agarwal)
 #. The ``WITH_SUITESPARSE`` CMake option (formerly ``SUITESPARSE``) now
    defaults to ``OFF``. Passing ``-DWITH_SUITESPARSE=ON`` restores the
    previous behavior, but makes the resulting Ceres build GPL licensed unless

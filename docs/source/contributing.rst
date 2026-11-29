@@ -41,11 +41,12 @@ Setting up Your Environment
    grants Google a royalty-free, unlimited license to use your
    contributions while you retain copyright.
 
-3. Clone the Ceres Solver ``git`` repository from Gerrit:
+3. Clone the Ceres Solver ``git`` repository from Gerrit (including the
+   bundled ``Abseil`` and ``GoogleTest`` submodules):
 
    .. code-block:: bash
 
-      git clone https://ceres-solver.googlesource.com/ceres-solver
+      git clone --recurse-submodules https://ceres-solver.googlesource.com/ceres-solver
 
 
 4. Build Ceres following the instructions in

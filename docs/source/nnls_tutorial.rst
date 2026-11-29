@@ -393,7 +393,7 @@ gives us:
       13  1.791438e-14    2.69e-13    2.91e-10   3.01e-04   9.37e-01  1.59e+10        1    1.91e-06    4.45e-04
       14  1.120029e-15    1.68e-14    3.64e-11   1.51e-04   9.37e-01  4.78e+10        1    2.15e-06    4.48e-04
 
-    Solver Summary (v 2.3.0-eigen-(3.4.0)-lapack-suitesparse-(7.1.0)-metis-(5.1.0)-acceleratesparse-eigensparse)
+    Solver Summary (v 2.3.0-eigen-(3.4.0)-lapack-suitesparse-(7.6.1)-metis-(5.1.0)-acceleratesparse-eigensparse)
 
                                          Original                  Reduced
     Parameter blocks                            4                        4
