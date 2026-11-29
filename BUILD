@@ -60,7 +60,7 @@ cc_library(
     ],
     deps = [
         "//:ceres",
-        "@googletest//:gtest_main",
+        "@googletest//:gtest",
     ],
 )
 
@@ -175,6 +175,8 @@ TEST_DEPS = [
     "//:ceres",
     "//:test_util",
     "@eigen//:eigen",
+    "@googletest//:gtest",
+    "@googletest//:gtest_main",
 ]
 
 # Instantiate all the tests with a template.
@@ -211,11 +213,18 @@ BENCHMARK_COPTS = select({
     "//conditions:default": [],
 })
 
+BENCHMARK_DEPS = [
+    "//:ceres",
+    "//:test_util",
+    "@eigen//:eigen",
+    "@google_benchmark//:benchmark",
+]
+
 [cc_binary(
     name = benchmark_name,
     srcs = ["internal/ceres/" + benchmark_name + ".cc"],
     copts = BENCHMARK_COPTS,
-    deps = TEST_DEPS + ["@google_benchmark//:benchmark"],
+    deps = BENCHMARK_DEPS,
 ) for benchmark_name in [
     "autodiff_manifold_benchmark",
     "block_jacobi_preconditioner_benchmark",
@@ -239,5 +248,5 @@ cc_binary(
         "internal/ceres/cost_function_differentiation_benchmark.cc",
     ],
     copts = BENCHMARK_COPTS,
-    deps = TEST_DEPS + ["@google_benchmark//:benchmark"],
+    deps = BENCHMARK_DEPS,
 )
