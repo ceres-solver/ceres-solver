@@ -38,33 +38,6 @@ namespace ceres::internal {
 // polymorphic functions that define benchmark and which could be defined in the
 // ceres namespace.
 namespace {
-// Older versions of benchmark library (for example, one shipped with
-// ubuntu 20.04) do not support range generation and range products
-#define VECTOR_SIZES(num_threads)    \
-  Args({1 << 7, num_threads})        \
-      ->Args({1 << 8, num_threads})  \
-      ->Args({1 << 9, num_threads})  \
-      ->Args({1 << 10, num_threads}) \
-      ->Args({1 << 11, num_threads}) \
-      ->Args({1 << 12, num_threads}) \
-      ->Args({1 << 13, num_threads}) \
-      ->Args({1 << 14, num_threads}) \
-      ->Args({1 << 15, num_threads}) \
-      ->Args({1 << 16, num_threads}) \
-      ->Args({1 << 17, num_threads}) \
-      ->Args({1 << 18, num_threads}) \
-      ->Args({1 << 19, num_threads}) \
-      ->Args({1 << 20, num_threads}) \
-      ->Args({1 << 21, num_threads}) \
-      ->Args({1 << 22, num_threads}) \
-      ->Args({1 << 23, num_threads})
-
-#define VECTOR_SIZE_THREADS \
-  VECTOR_SIZES(1)           \
-      ->VECTOR_SIZES(2)     \
-      ->VECTOR_SIZES(4)     \
-      ->VECTOR_SIZES(8)     \
-      ->VECTOR_SIZES(16)
 
 static void SetZero(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -74,7 +47,7 @@ static void SetZero(benchmark::State& state) {
   }
   CHECK_EQ(x.squaredNorm(), 0.);
 }
-BENCHMARK(SetZero)->VECTOR_SIZES(1);
+BENCHMARK(SetZero)->RangeMultiplier(2)->Range(1 << 7, 1 << 23);
 
 static void SetZeroParallel(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -88,7 +61,9 @@ static void SetZeroParallel(benchmark::State& state) {
   }
   CHECK_EQ(x.squaredNorm(), 0.);
 }
-BENCHMARK(SetZeroParallel)->VECTOR_SIZE_THREADS;
+BENCHMARK(SetZeroParallel)
+    ->RangeMultiplier(2)
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
 
 static void Negate(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -100,7 +75,7 @@ static void Negate(benchmark::State& state) {
   }
   CHECK((x - x_init).squaredNorm() == 0. || (x + x_init).squaredNorm() == 0);
 }
-BENCHMARK(Negate)->VECTOR_SIZES(1);
+BENCHMARK(Negate)->RangeMultiplier(2)->Range(1 << 7, 1 << 23);
 
 static void NegateParallel(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -116,7 +91,9 @@ static void NegateParallel(benchmark::State& state) {
   }
   CHECK((x - x_init).squaredNorm() == 0. || (x + x_init).squaredNorm() == 0);
 }
-BENCHMARK(NegateParallel)->VECTOR_SIZE_THREADS;
+BENCHMARK(NegateParallel)
+    ->RangeMultiplier(2)
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
 
 static void Assign(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -127,7 +104,7 @@ static void Assign(benchmark::State& state) {
   }
   CHECK_EQ((y - x).squaredNorm(), 0.);
 }
-BENCHMARK(Assign)->VECTOR_SIZES(1);
+BENCHMARK(Assign)->RangeMultiplier(2)->Range(1 << 7, 1 << 23);
 
 static void AssignParallel(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -143,7 +120,9 @@ static void AssignParallel(benchmark::State& state) {
   }
   CHECK_EQ((y - x).squaredNorm(), 0.);
 }
-BENCHMARK(AssignParallel)->VECTOR_SIZE_THREADS;
+BENCHMARK(AssignParallel)
+    ->RangeMultiplier(2)
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
 
 static void D2X(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -155,7 +134,7 @@ static void D2X(benchmark::State& state) {
   }
   CHECK_GT(y.squaredNorm(), 0.);
 }
-BENCHMARK(D2X)->VECTOR_SIZES(1);
+BENCHMARK(D2X)->RangeMultiplier(2)->Range(1 << 7, 1 << 23);
 
 static void D2XParallel(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -172,7 +151,9 @@ static void D2XParallel(benchmark::State& state) {
   }
   CHECK_GT(y.squaredNorm(), 0.);
 }
-BENCHMARK(D2XParallel)->VECTOR_SIZE_THREADS;
+BENCHMARK(D2XParallel)
+    ->RangeMultiplier(2)
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
 
 static void DivideSqrt(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -183,7 +164,7 @@ static void DivideSqrt(benchmark::State& state) {
   }
   CHECK_GT(diagonal.squaredNorm(), 0.);
 }
-BENCHMARK(DivideSqrt)->VECTOR_SIZES(1);
+BENCHMARK(DivideSqrt)->RangeMultiplier(2)->Range(1 << 7, 1 << 23);
 
 static void DivideSqrtParallel(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -199,7 +180,9 @@ static void DivideSqrtParallel(benchmark::State& state) {
   }
   CHECK_GT(diagonal.squaredNorm(), 0.);
 }
-BENCHMARK(DivideSqrtParallel)->VECTOR_SIZE_THREADS;
+BENCHMARK(DivideSqrtParallel)
+    ->RangeMultiplier(2)
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
 
 static void Clamp(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -214,7 +197,7 @@ static void Clamp(benchmark::State& state) {
   CHECK_LE(diagonal.maxCoeff(), 0.5);
   CHECK_GE(diagonal.minCoeff(), -0.5);
 }
-BENCHMARK(Clamp)->VECTOR_SIZES(1);
+BENCHMARK(Clamp)->RangeMultiplier(2)->Range(1 << 7, 1 << 23);
 
 static void ClampParallel(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -232,7 +215,9 @@ static void ClampParallel(benchmark::State& state) {
   CHECK_LE(diagonal.maxCoeff(), 0.5);
   CHECK_GE(diagonal.minCoeff(), -0.5);
 }
-BENCHMARK(ClampParallel)->VECTOR_SIZE_THREADS;
+BENCHMARK(ClampParallel)
+    ->RangeMultiplier(2)
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
 
 static void Norm(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -244,7 +229,7 @@ static void Norm(benchmark::State& state) {
   }
   CHECK_GT(total, 0.);
 }
-BENCHMARK(Norm)->VECTOR_SIZES(1);
+BENCHMARK(Norm)->RangeMultiplier(2)->Range(1 << 7, 1 << 23);
 
 static void NormParallel(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -260,7 +245,9 @@ static void NormParallel(benchmark::State& state) {
   }
   CHECK_GT(total, 0.);
 }
-BENCHMARK(NormParallel)->VECTOR_SIZE_THREADS;
+BENCHMARK(NormParallel)
+    ->RangeMultiplier(2)
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
 
 static void Dot(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -273,7 +260,7 @@ static void Dot(benchmark::State& state) {
   }
   CHECK_NE(total, 0.);
 }
-BENCHMARK(Dot)->VECTOR_SIZES(1);
+BENCHMARK(Dot)->RangeMultiplier(2)->Range(1 << 7, 1 << 23);
 
 static void DotParallel(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -290,7 +277,9 @@ static void DotParallel(benchmark::State& state) {
   }
   CHECK_NE(total, 0.);
 }
-BENCHMARK(DotParallel)->VECTOR_SIZE_THREADS;
+BENCHMARK(DotParallel)
+    ->RangeMultiplier(2)
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
 
 static void Axpby(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -305,7 +294,7 @@ static void Axpby(benchmark::State& state) {
   }
   CHECK_GT(z.squaredNorm(), 0.);
 }
-BENCHMARK(Axpby)->VECTOR_SIZES(1);
+BENCHMARK(Axpby)->RangeMultiplier(2)->Range(1 << 7, 1 << 23);
 
 static void AxpbyParallel(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -324,7 +313,9 @@ static void AxpbyParallel(benchmark::State& state) {
   }
   CHECK_GT(z.squaredNorm(), 0.);
 }
-BENCHMARK(AxpbyParallel)->VECTOR_SIZE_THREADS;
+BENCHMARK(AxpbyParallel)
+    ->RangeMultiplier(2)
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
 }  // namespace
 }  // namespace ceres::internal
 

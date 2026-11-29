@@ -111,8 +111,6 @@ TEST(AccurateRNorm, PromotesIntegralArgumentsOfTheSameType) {
   EXPECT_EQ(ceres::AccurateRNorm(3, 4, 0), 0.2);
 }
 
-#if GTEST_HAS_TYPED_TEST
-
 template <typename T>
 class AccurateNormTest : public testing::Test {
  public:
@@ -679,5 +677,3 @@ TEST(AccurateNorm, PreservesNaNPayloadOfAnyArgument) {
   EXPECT_EQ(std::memcmp(&first, &expected, sizeof(double)), 0);
   EXPECT_EQ(std::memcmp(&last, &expected, sizeof(double)), 0);
 }
-
-#endif

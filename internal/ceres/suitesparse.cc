@@ -186,7 +186,7 @@ cholmod_factor* SuiteSparse::AnalyzeCholesky(cholmod_sparse* A,
 
   CHECK(factor != nullptr);
   if (VLOG_IS_ON(2)) {
-    cholmod_print_common(const_cast<char*>("Symbolic Analysis"), &cc_);
+    cholmod_print_common("Symbolic Analysis", &cc_);
   }
 
   return factor;
@@ -209,7 +209,7 @@ cholmod_factor* SuiteSparse::AnalyzeCholeskyWithGivenOrdering(
 
   CHECK(factor != nullptr);
   if (VLOG_IS_ON(2)) {
-    cholmod_print_common(const_cast<char*>("Symbolic Analysis"), &cc_);
+    cholmod_print_common("Symbolic Analysis", &cc_);
   }
 
   return factor;

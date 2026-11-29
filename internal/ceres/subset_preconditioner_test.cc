@@ -32,6 +32,7 @@
 
 #include <memory>
 #include <random>
+#include <tuple>
 
 #include "Eigen/Dense"
 #include "Eigen/SparseCore"
@@ -76,13 +77,13 @@ bool ComputeExpectedSolution(const CompressedRowSparseMatrix& lhs,
       dense_triangular_lhs, rhs, solution);
 }
 
-using Param = ::testing::tuple<SparseLinearAlgebraLibraryType, bool>;
+using Param = std::tuple<SparseLinearAlgebraLibraryType, bool>;
 
 std::string ParamInfoToString(testing::TestParamInfo<Param> info) {
   Param param = info.param;
   std::stringstream ss;
-  ss << SparseLinearAlgebraLibraryTypeToString(::testing::get<0>(param)) << "_"
-     << (::testing::get<1>(param) ? "Diagonal" : "NoDiagonal");
+  ss << SparseLinearAlgebraLibraryTypeToString(std::get<0>(param)) << "_"
+     << (std::get<1>(param) ? "Diagonal" : "NoDiagonal");
   return ss.str();
 }
 
@@ -139,10 +140,10 @@ TEST_P(SubsetPreconditionerTest, foo) {
   Param param = GetParam();
   Preconditioner::Options options;
   options.subset_preconditioner_start_row_block = start_row_block_;
-  options.sparse_linear_algebra_library_type = ::testing::get<0>(param);
+  options.sparse_linear_algebra_library_type = std::get<0>(param);
   preconditioner_ = std::make_unique<SubsetPreconditioner>(options, *m_);
 
-  const bool with_diagonal = ::testing::get<1>(param);
+  const bool with_diagonal = std::get<1>(param);
   if (!with_diagonal) {
     m_->AppendRows(*block_diagonal_);
   }

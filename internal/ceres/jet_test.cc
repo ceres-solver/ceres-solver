@@ -1307,7 +1307,6 @@ TEST(Jet, FullRankEigenLUSolve) {
   }
 }
 
-// ScalarBinaryOpTraits is only supported on Eigen versions >= 3.3
 TEST(JetTraitsTest, MatrixScalarUnaryOps) {
   const J x = MakeJet(2.3, -2.7, 1e-3);
   const J y = MakeJet(1.7, 0.5, 1e+2);
@@ -1409,8 +1408,6 @@ TEST(Jet, Nested3X) {
   ExpectClose(e.v[0].v[0].v[0], kE, kTolerance);
 }
 
-#if GTEST_HAS_TYPED_TEST
-
 using Types = testing::Types<std::int16_t,
                              std::uint16_t,
                              std::int32_t,
@@ -1490,8 +1487,6 @@ TYPED_TEST(JetTest, Nested3XComparison) {
   EXPECT_LT(Scalar{2}, J0<J0<J0d>>{J0<J0d>{J0d{3.0}}});
   EXPECT_NE(Scalar{2}, J0<J0<J0d>>{J0<J0d>{J0d{1.0}}});
 }
-
-#endif  // GTEST_HAS_TYPED_TEST
 
 }  // namespace ceres::internal
 

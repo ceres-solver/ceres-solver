@@ -31,6 +31,7 @@
 #include "ceres/covariance_impl.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <numeric>
@@ -555,8 +556,8 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingSuiteSparseQR() {
   const int num_cols = jacobian.num_cols;
   const int num_nonzeros = jacobian.values.size();
 
-  std::vector<SuiteSparse_long> transpose_rows(num_cols + 1, 0);
-  std::vector<SuiteSparse_long> transpose_cols(num_nonzeros, 0);
+  std::vector<int64_t> transpose_rows(num_cols + 1, 0);
+  std::vector<int64_t> transpose_cols(num_nonzeros, 0);
   std::vector<double> transpose_values(num_nonzeros, 0);
 
   for (int idx = 0; idx < num_nonzeros; ++idx) {
@@ -602,7 +603,7 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingSuiteSparseQR() {
   cholmod_l_start(&cc);
 
   cholmod_sparse* R = nullptr;
-  SuiteSparse_long* permutation = nullptr;
+  int64_t* permutation = nullptr;
 
   // Compute a Q-less QR factorization of the Jacobian. Since we are
   // only interested in inverting J'J = R'R, we do not need Q. This
@@ -617,7 +618,7 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingSuiteSparseQR() {
   // more efficient, both in runtime as well as the quality of
   // ordering computed. So, it maybe worth doing that analysis
   // separately.
-  const SuiteSparse_long rank = SuiteSparseQR<double>(
+  const int64_t rank = SuiteSparseQR<double>(
       SPQR_ORDERING_BESTAMD,
       options_.column_pivot_threshold < 0 ? SPQR_DEFAULT_TOL
                                           : options_.column_pivot_threshold,
@@ -646,11 +647,11 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingSuiteSparseQR() {
 
   std::vector<int> inverse_permutation(num_cols);
   if (permutation) {
-    for (SuiteSparse_long i = 0; i < num_cols; ++i) {
+    for (int64_t i = 0; i < num_cols; ++i) {
       inverse_permutation[permutation[i]] = i;
     }
   } else {
-    for (SuiteSparse_long i = 0; i < num_cols; ++i) {
+    for (int64_t i = 0; i < num_cols; ++i) {
       inverse_permutation[i] = i;
     }
   }
@@ -678,13 +679,12 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingSuiteSparseQR() {
         const int row_end = rows[r + 1];
         if (row_end != row_begin) {
           double* solution = workspace.get() + thread_id * num_cols;
-          SolveRTRWithSparseRHS<SuiteSparse_long>(
-              num_cols,
-              static_cast<SuiteSparse_long*>(R->i),
-              static_cast<SuiteSparse_long*>(R->p),
-              static_cast<double*>(R->x),
-              inverse_permutation[r],
-              solution);
+          SolveRTRWithSparseRHS<int64_t>(num_cols,
+                                         static_cast<int64_t*>(R->i),
+                                         static_cast<int64_t*>(R->p),
+                                         static_cast<double*>(R->x),
+                                         inverse_permutation[r],
+                                         solution);
           for (int idx = row_begin; idx < row_end; ++idx) {
             const int c = cols[idx];
             values[idx] = solution[inverse_permutation[c]];

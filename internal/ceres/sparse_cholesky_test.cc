@@ -35,6 +35,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -176,15 +177,15 @@ void SparseCholeskySolverUnitTest(
 // OrderingType
 // BlockStructure
 using Param =
-    ::testing::tuple<SparseLinearAlgebraLibraryType, bool, OrderingType, bool>;
+    std::tuple<SparseLinearAlgebraLibraryType, bool, OrderingType, bool>;
 
 std::string ParamInfoToString(testing::TestParamInfo<Param> info) {
   Param param = info.param;
   std::stringstream ss;
-  ss << SparseLinearAlgebraLibraryTypeToString(::testing::get<0>(param)) << "_"
-     << (::testing::get<1>(param) ? "FLOAT" : "DOUBLE") << "_"
-     << ::testing::get<2>(param) << "_"
-     << (::testing::get<3>(param) ? "UseBlockStructure" : "NoBlockStructure");
+  ss << SparseLinearAlgebraLibraryTypeToString(std::get<0>(param)) << "_"
+     << (std::get<1>(param) ? "FLOAT" : "DOUBLE") << "_" << std::get<2>(param)
+     << "_"
+     << (std::get<3>(param) ? "UseBlockStructure" : "NoBlockStructure");
   return ss.str();
 }
 
@@ -208,10 +209,10 @@ TEST_P(SparseCholeskyTest, FactorAndSolve) {
        ++num_blocks) {
     for (int trial = 0; trial < kNumTrials; ++trial) {
       const double block_density = distribution(prng);
-      SparseCholeskySolverUnitTest(::testing::get<0>(param),
-                                   ::testing::get<1>(param),
-                                   ::testing::get<2>(param),
-                                   ::testing::get<3>(param),
+      SparseCholeskySolverUnitTest(std::get<0>(param),
+                                   std::get<1>(param),
+                                   std::get<2>(param),
+                                   std::get<3>(param),
                                    num_blocks,
                                    kMinBlockSize,
                                    kMaxBlockSize,

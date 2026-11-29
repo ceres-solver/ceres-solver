@@ -35,6 +35,7 @@
 #include <numeric>
 #include <random>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "Eigen/SparseCore"
@@ -376,15 +377,15 @@ TEST(CompressedRowSparseMatrix, FromTripletSparseMatrixTransposed) {
   }
 }
 
-using Param = ::testing::tuple<CompressedRowSparseMatrix::StorageType>;
+using Param = std::tuple<CompressedRowSparseMatrix::StorageType>;
 
 static std::string ParamInfoToString(testing::TestParamInfo<Param> info) {
-  if (::testing::get<0>(info.param) ==
+  if (std::get<0>(info.param) ==
       CompressedRowSparseMatrix::StorageType::UPPER_TRIANGULAR) {
     return "UPPER";
   }
 
-  if (::testing::get<0>(info.param) ==
+  if (std::get<0>(info.param) ==
       CompressedRowSparseMatrix::StorageType::LOWER_TRIANGULAR) {
     return "LOWER";
   }
@@ -415,7 +416,7 @@ TEST_P(RightMultiplyAndAccumulateTest, _) {
       options.min_row_block_size = kMinBlockSize;
       options.max_row_block_size = kMaxBlockSize;
       options.block_density = uniform(prng);
-      options.storage_type = ::testing::get<0>(param);
+      options.storage_type = std::get<0>(param);
       auto matrix =
           CompressedRowSparseMatrix::CreateRandomMatrix(options, prng);
       const int num_rows = matrix->num_rows();
@@ -431,10 +432,10 @@ TEST_P(RightMultiplyAndAccumulateTest, _) {
       Matrix dense;
       matrix->ToDenseMatrix(&dense);
       Vector expected_y;
-      if (::testing::get<0>(param) ==
+      if (std::get<0>(param) ==
           CompressedRowSparseMatrix::StorageType::UPPER_TRIANGULAR) {
         expected_y = dense.selfadjointView<Eigen::Upper>() * x;
-      } else if (::testing::get<0>(param) ==
+      } else if (std::get<0>(param) ==
                  CompressedRowSparseMatrix::StorageType::LOWER_TRIANGULAR) {
         expected_y = dense.selfadjointView<Eigen::Lower>() * x;
       } else {
@@ -485,7 +486,7 @@ TEST_P(LeftMultiplyAndAccumulateTest, _) {
       options.min_row_block_size = kMinBlockSize;
       options.max_row_block_size = kMaxBlockSize;
       options.block_density = uniform(prng);
-      options.storage_type = ::testing::get<0>(param);
+      options.storage_type = std::get<0>(param);
       auto matrix =
           CompressedRowSparseMatrix::CreateRandomMatrix(options, prng);
       const int num_rows = matrix->num_rows();
@@ -501,10 +502,10 @@ TEST_P(LeftMultiplyAndAccumulateTest, _) {
       Matrix dense;
       matrix->ToDenseMatrix(&dense);
       Vector expected_y;
-      if (::testing::get<0>(param) ==
+      if (std::get<0>(param) ==
           CompressedRowSparseMatrix::StorageType::UPPER_TRIANGULAR) {
         expected_y = dense.selfadjointView<Eigen::Upper>() * x;
-      } else if (::testing::get<0>(param) ==
+      } else if (std::get<0>(param) ==
                  CompressedRowSparseMatrix::StorageType::LOWER_TRIANGULAR) {
         expected_y = dense.selfadjointView<Eigen::Lower>() * x;
       } else {
@@ -555,7 +556,7 @@ TEST_P(SquaredColumnNormTest, _) {
       options.min_row_block_size = kMinBlockSize;
       options.max_row_block_size = kMaxBlockSize;
       options.block_density = uniform(prng);
-      options.storage_type = ::testing::get<0>(param);
+      options.storage_type = std::get<0>(param);
       auto matrix =
           CompressedRowSparseMatrix::CreateRandomMatrix(options, prng);
       const int num_cols = matrix->num_cols();
@@ -567,11 +568,11 @@ TEST_P(SquaredColumnNormTest, _) {
       Matrix dense;
       matrix->ToDenseMatrix(&dense);
       Vector expected;
-      if (::testing::get<0>(param) ==
+      if (std::get<0>(param) ==
           CompressedRowSparseMatrix::StorageType::UPPER_TRIANGULAR) {
         const Matrix full = dense.selfadjointView<Eigen::Upper>();
         expected = full.colwise().squaredNorm();
-      } else if (::testing::get<0>(param) ==
+      } else if (std::get<0>(param) ==
                  CompressedRowSparseMatrix::StorageType::LOWER_TRIANGULAR) {
         const Matrix full = dense.selfadjointView<Eigen::Lower>();
         expected = full.colwise().squaredNorm();

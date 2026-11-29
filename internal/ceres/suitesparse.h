@@ -229,15 +229,15 @@ class CERES_NO_EXPORT SuiteSparse {
   void Free(cholmod_factor* m) { cholmod_free_factor(&m, &cc_); }
 
   void Print(cholmod_sparse* m, const std::string& name) {
-    cholmod_print_sparse(m, const_cast<char*>(name.c_str()), &cc_);
+    cholmod_print_sparse(m, name.c_str(), &cc_);
   }
 
   void Print(cholmod_dense* m, const std::string& name) {
-    cholmod_print_dense(m, const_cast<char*>(name.c_str()), &cc_);
+    cholmod_print_dense(m, name.c_str(), &cc_);
   }
 
   void Print(cholmod_triplet* m, const std::string& name) {
-    cholmod_print_triplet(m, const_cast<char*>(name.c_str()), &cc_);
+    cholmod_print_triplet(m, name.c_str(), &cc_);
   }
 
   cholmod_common* mutable_cc() { return &cc_; }
