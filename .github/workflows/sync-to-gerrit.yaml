@@ -16,7 +16,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout GitHub Mirror
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ssh-key: ${{ secrets.DEPLOY_KEY }}

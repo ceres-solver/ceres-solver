@@ -52,7 +52,7 @@ jobs:
             ninja-build \
             wget
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -92,7 +92,7 @@ jobs:
       - name: Cache cuDSS
         if: matrix.gpu == 'cuda'
         id: cache-cudss
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: libcudss-linux-x86_64-${{matrix.cudss}}-archive/
           key: ${{matrix.os}}-cudss-${{matrix.cudss}}
@@ -110,7 +110,7 @@ jobs:
 
       - name: Cache Mold
         id: cache-mold
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: mold-2.36.0-x86_64-linux/
           key: mold-2.36.0
@@ -123,7 +123,7 @@ jobs:
 
       - name: Cache Build
         id: cache-build
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{env.CCACHE_DIR}}
           key: ${{matrix.os}}-ccache-${{matrix.build_type}}-${{matrix.lib}}-${{matrix.gpu}}-${{github.run_id}}
