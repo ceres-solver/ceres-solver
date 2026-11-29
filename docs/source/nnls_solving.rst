@@ -1481,7 +1481,10 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    Default: ``1``
 
-   Number of threads used by Ceres to evaluate the Jacobian.
+   Number of threads used by Ceres for evaluating residuals and Jacobians,
+   solving linear systems, updating preconditioners, and running inner
+   iterations. Must be at least ``1``; values greater than the available
+   hardware concurrency are clamped to the hardware limit.
 
 .. member::  double Solver::Options::initial_trust_region_radius
 
@@ -2622,13 +2625,13 @@ The three arrays will be:
 
 .. member:: int Solver::Summary::num_threads_given
 
-   Number of threads specified by the user for Jacobian and residual
-   evaluation.
+   Number of threads specified by the user in
+   :member:`Solver::Options::num_threads`.
 
 .. member:: int Solver::Summary::num_threads_used
 
-   Number of threads actually used by the solver for Jacobian and
-   residual evaluation.
+   Number of threads actually used by the solver (after clamping to the
+   available hardware concurrency).
 
 .. member:: LinearSolverType Solver::Summary::linear_solver_type_given
 

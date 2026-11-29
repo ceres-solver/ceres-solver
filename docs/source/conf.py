@@ -65,7 +65,6 @@ nitpicky = True
 # Enum and typedef identifiers used in member/function declarations whose
 # values are documented inline rather than in standalone directives.
 nitpick_ignore = [
-    ('cpp:identifier', 'Context'),
     ('cpp:identifier', 'CovarianceAlgorithmType'),
     ('cpp:identifier', 'DenseLinearAlgebraLibraryType'),
     ('cpp:identifier', 'DoglegType'),

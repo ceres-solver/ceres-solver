@@ -2025,10 +2025,14 @@ be constructed as
 
     Default: ``nullptr``
 
-    A Ceres global context to use for solving this problem. This may
-    help to reduce computation time as Ceres can reuse expensive
-    objects to create.  The context object can be ``nullptr``, in which
-    case Ceres may create one.
+    A Ceres global :class:`Context` to use for solving this problem. This
+    may help to reduce computation time as Ceres can reuse expensive
+    objects to create (such as thread pools and CUDA handles). The context
+    object can be ``nullptr``, in which case Ceres creates one internally.
+
+    See :class:`Context` for thread-safety guarantees when sharing a
+    context across multiple problems (safe in parallel for CPU solves;
+    serial reuse only for CUDA solves).
 
     Ceres does NOT take ownership of the pointer.
 
@@ -2350,6 +2354,13 @@ be constructed as
       parameter values have not changed between calls, see
       :func:`Problem::EvaluateResidualBlockAssumingParametersUnchanged`.
 
+   .. NOTE:: Although this method is ``const``, it is **not** thread-safe
+      for concurrent calls on the same :class:`Problem` instance because it
+      updates internal parameter-block state and manifold caches and invokes
+      :class:`EvaluationCallback`. Use :func:`Problem::Evaluate` with
+      :member:`Problem::EvaluateOptions::num_threads` greater than ``1``
+      to evaluate multiple residual blocks in parallel.
+
 
 .. function:: bool Problem::EvaluateResidualBlockAssumingParametersUnchanged(ResidualBlockId residual_block_id, bool apply_loss_function, double* cost, double* residuals, double** jacobians) const
 
@@ -2369,6 +2380,12 @@ be constructed as
     :func:`EvaluationCallback::PrepareForEvaluation` was called (via
     :func:`Solve`, :func:`Problem::Evaluate` or
     :func:`Problem::EvaluateResidualBlock`).
+
+    .. NOTE:: Like :func:`Problem::EvaluateResidualBlock`, this method is
+       **not** thread-safe for concurrent calls on the same :class:`Problem`
+       instance. Use :func:`Problem::Evaluate` with
+       :member:`Problem::EvaluateOptions::num_threads` greater than ``1``
+       for parallel evaluation.
 
 
 .. function:: bool Problem::Evaluate(const Problem::EvaluateOptions& options, double* cost, std::vector<double>* residuals, std::vector<double>* gradient, CRSMatrix* jacobian)
@@ -2462,7 +2479,11 @@ be constructed as
 
 .. member:: int Problem::EvaluateOptions::num_threads
 
-   Number of threads to use.
+   Default: ``1``
+
+   Number of threads to use for evaluation. Must be at least ``1``; values
+   greater than the available hardware concurrency are clamped to the
+   hardware limit.
 
 
 :class:`EvaluationCallback`
@@ -2531,6 +2552,58 @@ be constructed as
    verifies the preconditions between
    :func:`EvaluationCallback::PrepareForEvaluation` and
    :func:`CostFunction::Evaluate`.
+
+   .. NOTE::
+
+      :func:`EvaluationCallback::PrepareForEvaluation` is always invoked on
+      the calling thread before any parallel :func:`CostFunction::Evaluate`
+      tasks begin for that evaluation point, so it does not run concurrently
+      with :func:`CostFunction::Evaluate` within a single ``Solve()`` or
+      :func:`Problem::Evaluate` call. Any shared precomputed data populated
+      here must be safe for concurrent read-only access by
+      :func:`CostFunction::Evaluate` when ``num_threads > 1``.
+
+
+:class:`Context`
+================
+
+.. class:: Context
+
+   A global context for reusing expensive resources across multiple
+   :class:`Problem` instances, such as the internal C++ thread pool and
+   CUDA handles. Always obtain a :class:`Context` via
+   :func:`Context::Create` (rather than instantiating :class:`Context`
+   directly) and pass it via :member:`Problem::Options::context`.
+
+   .. code-block:: c++
+
+      class Context {
+       public:
+        Context();
+        Context(const Context&) = delete;
+        void operator=(const Context&) = delete;
+        virtual ~Context();
+
+        static Context* Create();
+      };
+
+   **Thread safety**
+
+   - **CPU execution**: The same :class:`Context` can be shared across
+     multiple :class:`Problem` instances either serially or in parallel.
+     Concurrent problems share (and may contend for) the worker threads
+     managed by the context's thread pool.
+   - **CUDA execution**: The same :class:`Context` can be reused serially
+     across multiple CUDA solves, but concurrent CUDA solves must not share
+     a :class:`Context` because the underlying cuBLAS, cuSOLVER, cuSPARSE,
+     and cuDSS handles and CUDA streams are not safe for concurrent host
+     use. Use one :class:`Context` per concurrent CUDA thread or serialize
+     GPU solves externally.
+
+.. function:: static Context* Context::Create()
+
+   Creates a new :class:`Context` object and returns a pointer owned by the
+   caller.
 
 
 ``rotation.h``

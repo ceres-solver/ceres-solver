@@ -137,8 +137,9 @@ b. More general numerical rank deficiency in the Jacobian requires
 
    Default: ``1``
 
-   Number of threads to be used for evaluating the Jacobian and
-   estimation of covariance.
+   Number of threads used for evaluating the Jacobian and estimating
+   covariance. Must be at least ``1``; values greater than the available
+   hardware concurrency are clamped to the hardware limit.
 
 .. member:: SparseLinearAlgebraLibraryType Covariance::Options::sparse_linear_algebra_library_type
 
@@ -369,6 +370,17 @@ b. More general numerical rank deficiency in the Jacobian requires
    ``covariance_block`` must point to a memory location that can store
    a ``parameter_block1_size x parameter_block2_size`` matrix. The
    returned covariance will be a row-major matrix.
+
+   .. NOTE::
+
+      Once :func:`Covariance::Compute` returns ``true``, concurrent calls
+      to :func:`Covariance::GetCovarianceBlock`,
+      :func:`Covariance::GetCovarianceBlockInTangentSpace`,
+      ``Covariance::GetCovarianceMatrix``, and
+      ``Covariance::GetCovarianceMatrixInTangentSpace`` on the same
+      :class:`Covariance` instance are thread-safe as long as the
+      associated :class:`Problem` and its parameter blocks remain
+      unmodified and each caller writes to a distinct output buffer.
 
 .. function:: bool Covariance::GetCovarianceBlockInTangentSpace(const double* parameter_block1, const double* parameter_block2, double* covariance_block) const
 
