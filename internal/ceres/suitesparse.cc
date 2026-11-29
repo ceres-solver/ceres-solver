@@ -466,8 +466,6 @@ LinearSolverTerminationType SuiteSparseCholesky::Solve(const double* rhs,
   return LinearSolverTerminationType::SUCCESS;
 }
 
-#ifndef CERES_NO_CHOLMOD_FLOAT
-
 std::unique_ptr<SparseCholesky> FloatSuiteSparseCholesky::Create(
     const OrderingType ordering_type) {
   return std::unique_ptr<SparseCholesky>(
@@ -567,52 +565,6 @@ LinearSolverTerminationType FloatSuiteSparseCholesky::Solve(
   ss_.Free(cholmod_dense_solution);
   return LinearSolverTerminationType::SUCCESS;
 }
-
-#else
-
-std::unique_ptr<SparseCholesky> FloatSuiteSparseCholesky::Create(
-    const OrderingType ordering_type) {
-  return nullptr;
-}
-
-FloatSuiteSparseCholesky::FloatSuiteSparseCholesky(
-    const OrderingType ordering_type)
-    : ordering_type_(ordering_type), factor_(nullptr) {}
-
-FloatSuiteSparseCholesky::~FloatSuiteSparseCholesky() {
-  if (factor_ != nullptr) {
-    ss_.Free(factor_);
-  }
-}
-
-LinearSolverTerminationType FloatSuiteSparseCholesky::Factorize(
-    CompressedRowSparseMatrix* lhs, std::string* message) {
-  *message =
-      "Single precision Cholesky factorization is not supported. If "
-      "you are seeing this failure, then you have discovered a Ceres "
-      "Solver bug. Please get in touch with the Ceres Solver team at "
-      "ceres-solver@googlegroups.com";
-  return LinearSolverTerminationType::FATAL_ERROR;
-}
-
-CompressedRowSparseMatrix::StorageType FloatSuiteSparseCholesky::StorageType()
-    const {
-  return ((ordering_type_ == OrderingType::NATURAL)
-              ? CompressedRowSparseMatrix::StorageType::UPPER_TRIANGULAR
-              : CompressedRowSparseMatrix::StorageType::LOWER_TRIANGULAR);
-}
-
-LinearSolverTerminationType FloatSuiteSparseCholesky::Solve(
-    const double* rhs, double* solution, std::string* message) {
-  *message =
-      "Single precision Cholesky factorization is not supported. If "
-      "you are seeing this failure, then you have discovered a Ceres "
-      "Solver bug. Please get in touch with the Ceres Solver team at "
-      "ceres-solver@googlegroups.com";
-  return LinearSolverTerminationType::FATAL_ERROR;
-}
-
-#endif  // CERES_NO_CHOLMOD_FLOAT
 
 }  // namespace ceres::internal
 

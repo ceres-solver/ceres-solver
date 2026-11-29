@@ -32,26 +32,18 @@
 
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES Threads::Threads)
 
-# Generator expressions were introduced in CMake version 3.24. Without
-# them including absl::log_flags as an internal dependency causes
-# linking problems on some platforms. So for platforms with an older
-# CMake version we make absl::log_flags a public dependency.
-if(CMAKE_VERSION VERSION_LESS "3.24.0")
-  list(APPEND CERES_LIBRARY_PUBLIC_DEPENDENCIES  absl::log_flags)
+# Apply $<LINK_LIBRARY:...> generator expression only if the corresponding
+# target is a static library. Otherwise link only to the target. The library
+# type is determined at configure time because SBOM generation does not
+# support generator expressions in link libraries.
+get_target_property(_Ceres_ABSL_LOG_FLAGS_TYPE absl::log_flags TYPE)
+if (_Ceres_ABSL_LOG_FLAGS_TYPE STREQUAL STATIC_LIBRARY)
+  list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES
+    $<LINK_LIBRARY:WHOLE_ARCHIVE,absl::log_flags>)
 else()
-  # Apply $<LINK_LIBRARY:...> generator expression only if the corresponding
-  # target is a static library. Otherwise link only to the target. The library
-  # type is determined at configure time because SBOM generation does not
-  # support generator expressions in link libraries.
-  get_target_property(_Ceres_ABSL_LOG_FLAGS_TYPE absl::log_flags TYPE)
-  if (_Ceres_ABSL_LOG_FLAGS_TYPE STREQUAL STATIC_LIBRARY)
-    list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES
-      $<LINK_LIBRARY:WHOLE_ARCHIVE,absl::log_flags>)
-  else()
-    list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::log_flags)
-  endif()
-  unset(_Ceres_ABSL_LOG_FLAGS_TYPE)
+  list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::log_flags)
 endif()
+unset(_Ceres_ABSL_LOG_FLAGS_TYPE)
 
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::strings)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::time)
@@ -125,11 +117,13 @@ if (_Ceres_FEATURE_SUITESPARSE)
   # environment. CHOLMOD and METIS are linked explicitly instead.
 endif (_Ceres_FEATURE_SUITESPARSE)
 
-if (_Ceres_FEATURE_CHOLMOD_PARTITION OR _Ceres_FEATURE_EIGEN_METIS)
+if (_Ceres_FEATURE_EIGEN_METIS OR
+    (_Ceres_FEATURE_CHOLMOD_PARTITION AND
+      SuiteSparse_CHOLMOD_NEEDS_EXTERNAL_METIS))
   # Define version information for use in Solver::FullReport.
   add_definitions(-DCERES_METIS_VERSION="${METIS_VERSION}")
   list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES METIS::METIS)
-endif (_Ceres_FEATURE_CHOLMOD_PARTITION OR _Ceres_FEATURE_EIGEN_METIS)
+endif ()
 
 if (_Ceres_FEATURE_ACCELERATE)
   list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES AccelerateSparse::Accelerate)

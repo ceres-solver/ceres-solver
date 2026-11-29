@@ -35,9 +35,9 @@ FindSuiteSparse
 
 Module for locating SuiteSparse libraries and its dependencies.
 
-SuiteSparse 7 and later provide a unified CMake package configuration. This
-module retains a component-based fallback for older supported releases such as
-SuiteSparse 5.10.1 in Ubuntu 22.04.
+If a native ``SuiteSparse`` CMake package configuration is installed, this
+module delegates to it unless ``SuiteSparse_NO_CMAKE`` is set. Otherwise, it
+locates the SuiteSparse components directly.
 
 This module defines the following variables:
 
@@ -45,16 +45,16 @@ This module defines the following variables:
    ``TRUE`` iff SuiteSparse and all dependencies have been found.
 
 ``SuiteSparse_VERSION``
-   Extracted from ``SuiteSparse_config.h`` (>= v4).
+   Extracted from ``SuiteSparse_config.h``.
 
 ``SuiteSparse_VERSION_MAJOR``
-    Equal to 4 if ``SuiteSparse_VERSION`` = 4.2.1
+    Equal to 7 if ``SuiteSparse_VERSION`` = 7.6.1
 
 ``SuiteSparse_VERSION_MINOR``
-    Equal to 2 if ``SuiteSparse_VERSION`` = 4.2.1
+    Equal to 6 if ``SuiteSparse_VERSION`` = 7.6.1
 
 ``SuiteSparse_VERSION_PATCH``
-    Equal to 1 if ``SuiteSparse_VERSION`` = 4.2.1
+    Equal to 1 if ``SuiteSparse_VERSION`` = 7.6.1
 
 The following variables control the behaviour of this module:
 
@@ -89,7 +89,7 @@ The following targets define the SuiteSparse components searched for.
     Multifrontal Sparse QR (SuiteSparseQR)
 
 ``SuiteSparse::Config``
-    Common configuration for all but CSparse (SuiteSparse version >= 4).
+    Common configuration for all SuiteSparse components.
 
 Optional SuiteSparse dependencies:
 
@@ -120,11 +120,6 @@ if (NOT SuiteSparse_NO_CMAKE)
     return ()
   endif (SuiteSparse_FOUND)
 endif (NOT SuiteSparse_NO_CMAKE)
-
-# Push CMP0057 to enable support for IN_LIST, when cmake_minimum_required is
-# set to <3.3.
-cmake_policy (PUSH)
-cmake_policy (SET CMP0057 NEW)
 
 if (NOT SuiteSparse_FIND_COMPONENTS)
   set (SuiteSparse_FIND_COMPONENTS
@@ -160,12 +155,8 @@ macro (suitesparse_find_dependency DEPENDENCY)
   endif ()
 endmacro (suitesparse_find_dependency)
 
-# SuiteSparseQR optionally depends on TBB. Find it here so that it is treated
-# as a SuiteSparse dependency rather than as a Ceres dependency.
-suitesparse_find_dependency(TBB NO_MODULE)
-
+include (CheckCXXSourceCompiles)
 include (CheckLibraryExists)
-include (CheckSymbolExists)
 include (CMakePushCheckState)
 
 # Config is a base component and thus always required
@@ -236,7 +227,6 @@ list(APPEND SuiteSparse_CHECK_PATH_SUFFIXES
 # suitesparse_find_component(<component> [FILES name1 [name2 ...]]
 #                                        [LIBRARIES name1 [name2 ...]])
 macro(suitesparse_find_component COMPONENT)
-  include(CMakeParseArguments)
   set(MULTI_VALUE_ARGS FILES LIBRARIES)
   cmake_parse_arguments(SuiteSparse_FIND_COMPONENT_${COMPONENT}
     "" "" "${MULTI_VALUE_ARGS}" ${ARGN})
@@ -332,23 +322,28 @@ foreach (component IN LISTS SuiteSparse_FIND_COMPONENTS)
     set (component_header ${component_library}.h)
   endif (component STREQUAL "Config")
 
+  set (component_libraries ${component_library})
+  if (MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+    # Upstream SuiteSparse 7 names static MSVC libraries <name>_static.lib.
+    list (APPEND component_libraries ${component_library}_static)
+  endif ()
+
   suitesparse_find_component(${component}
     FILES ${component_header}
-    LIBRARIES ${component_library})
+    LIBRARIES ${component_libraries})
+  unset (component_libraries)
 endforeach (component IN LISTS SuiteSparse_FIND_COMPONENTS)
 
 check_library_exists(rt shm_open "" HAVE_LIBRT)
 
 if (TARGET SuiteSparse::Config)
-  # SuiteSparse version >= 4.
   set(SuiteSparse_VERSION_FILE
     ${SuiteSparse_Config_INCLUDE_DIR}/SuiteSparse_config.h)
   if (NOT EXISTS ${SuiteSparse_VERSION_FILE})
     list(APPEND SuiteSparse_REQUIRED_VARS SuiteSparse_VERSION)
     suitesparse_report_not_found(
-      "Could not find file: ${SuiteSparse_VERSION_FILE} containing version "
-      "information for >= v4 SuiteSparse installs, but SuiteSparse_config was "
-      "found (only present in >= v4 installs).")
+      "Could not find file: ${SuiteSparse_VERSION_FILE} containing "
+      "SuiteSparse version information.")
   else (NOT EXISTS ${SuiteSparse_VERSION_FILE})
     file(READ ${SuiteSparse_VERSION_FILE} Config_CONTENTS)
 
@@ -472,13 +467,6 @@ elseif (LAPACK_LIBRARIES)
   set (SuiteSparse_LAPACK_LINK ${LAPACK_LIBRARIES})
 endif ()
 
-set (SuiteSparse_TBB_LINK)
-if (TARGET TBB::tbb)
-  set (SuiteSparse_TBB_LINK TBB::tbb)
-elseif (TBB_LIBRARIES)
-  set (SuiteSparse_TBB_LINK ${TBB_LIBRARIES})
-endif ()
-
 set (SuiteSparse_RT_LINK)
 if (HAVE_LIBRT)
   set (SuiteSparse_RT_LINK rt)
@@ -491,9 +479,6 @@ endif ()
 if (SuiteSparse_LAPACK_LINK)
   list (APPEND SuiteSparse_OPTIONAL_DEPENDENCIES LAPACK)
 endif ()
-if (TARGET SuiteSparse::SPQR AND SuiteSparse_TBB_LINK)
-  list (APPEND SuiteSparse_OPTIONAL_DEPENDENCIES TBB)
-endif ()
 if (SuiteSparse_RT_LINK)
   list (APPEND SuiteSparse_OPTIONAL_DEPENDENCIES RT)
 endif ()
@@ -503,13 +488,6 @@ if (SuiteSparse_FOUND AND SuiteSparse_LINK_TARGET)
     SuiteSparse::Config INTERFACE_LINK_LIBRARIES)
   if (SuiteSparse_ORIGINAL_CONFIG_LINK MATCHES "-NOTFOUND$")
     set (SuiteSparse_ORIGINAL_CONFIG_LINK)
-  endif ()
-  if (TARGET SuiteSparse::SPQR)
-    get_target_property(SuiteSparse_ORIGINAL_SPQR_LINK
-      SuiteSparse::SPQR INTERFACE_LINK_LIBRARIES)
-    if (SuiteSparse_ORIGINAL_SPQR_LINK MATCHES "-NOTFOUND$")
-      set (SuiteSparse_ORIGINAL_SPQR_LINK)
-    endif ()
   endif ()
 
   function (suitesparse_set_link_dependencies)
@@ -525,15 +503,6 @@ if (SuiteSparse_FOUND AND SuiteSparse_LINK_TARGET)
     endif ()
     set_property (TARGET SuiteSparse::Config PROPERTY
       INTERFACE_LINK_LIBRARIES "${SuiteSparse_CONFIG_LINK}")
-
-    if (TARGET SuiteSparse::SPQR)
-      set (SuiteSparse_SPQR_LINK ${SuiteSparse_ORIGINAL_SPQR_LINK})
-      if (TBB IN_LIST ARGN)
-        list (APPEND SuiteSparse_SPQR_LINK ${SuiteSparse_TBB_LINK})
-      endif ()
-      set_property (TARGET SuiteSparse::SPQR PROPERTY
-        INTERFACE_LINK_LIBRARIES "${SuiteSparse_SPQR_LINK}")
-    endif ()
   endfunction (suitesparse_set_link_dependencies)
 
   suitesparse_set_link_dependencies(${SuiteSparse_OPTIONAL_DEPENDENCIES})
@@ -564,9 +533,6 @@ if (SuiteSparse_FOUND AND SuiteSparse_LINK_TARGET)
     if (NOT SuiteSparse_LAPACK_LINK)
       list (APPEND SuiteSparse_MISSING_DEPENDENCIES LAPACK)
     endif ()
-    if (TARGET SuiteSparse::SPQR AND NOT SuiteSparse_TBB_LINK)
-      list (APPEND SuiteSparse_MISSING_DEPENDENCIES TBB)
-    endif ()
     if (NOT SuiteSparse_RT_LINK)
       list (APPEND SuiteSparse_MISSING_DEPENDENCIES RT)
     endif ()
@@ -591,48 +557,70 @@ if (SuiteSparse_FOUND AND SuiteSparse_LINK_TARGET)
   endif ()
 endif ()
 
-# Check whether CHOLMOD was compiled with METIS support. The check can be
-# performed only after the main components have been set up.
-if (TARGET SuiteSparse::CHOLMOD)
-  # NOTE If SuiteSparse was compiled as a static library we'll need to link
-  # against METIS already during the check. Otherwise, the check can fail due to
-  # undefined references even though SuiteSparse was compiled with METIS.
-  #
-  # Other METIS find modules may define METIS_FOUND without providing the
-  # METIS::METIS target required for linking.
-  if (NOT TARGET METIS::METIS)
-    find_package (METIS)
-  endif (NOT TARGET METIS::METIS)
+# Check whether CHOLMOD was compiled with the Partition module (METIS support).
+# The check can be performed only after the main components have been set up.
+#
+# SuiteSparse 7 / CHOLMOD 5 bundles SuiteSparse_metis inside CHOLMOD itself
+# rather than requiring an external METIS library, and defines NPARTITION in
+# cholmod.h when the Partition module is disabled (while still exporting a stub
+# cholmod_metis symbol). Test linking CHOLMOD alone first, and fall back to
+# external METIS only if needed.
+if (SuiteSparse_FOUND AND TARGET SuiteSparse::CHOLMOD)
+  set (_SuiteSparse_PARTITION_CHECK_SOURCE
+    "#include <cholmod.h>\n#ifdef NPARTITION\n#error CHOLMOD built without Partition module\n#endif\ntemplate <typename T>\nstatic int check_symbol(T* fn) {\n  T* volatile p = fn;\n  return p ? 0 : 1;\n}\nint main() { return check_symbol(&cholmod_metis); }\n")
 
-  if (TARGET METIS::METIS)
-    cmake_push_check_state (RESET)
-    set (CMAKE_REQUIRED_LIBRARIES SuiteSparse::CHOLMOD METIS::METIS)
-    check_symbol_exists (cholmod_metis cholmod.h SuiteSparse_CHOLMOD_USES_METIS)
-    cmake_pop_check_state ()
+  cmake_push_check_state (RESET)
+  set (CMAKE_REQUIRED_LIBRARIES SuiteSparse::CHOLMOD)
+  check_cxx_source_compiles ("${_SuiteSparse_PARTITION_CHECK_SOURCE}"
+    SuiteSparse_CHOLMOD_HAS_PARTITION)
+  cmake_pop_check_state ()
 
-    if (NOT SuiteSparse_CHOLMOD_USES_METIS AND SuiteSparse_FIND_REQUIRED_Partition)
-      list (APPEND CMAKE_FIND_PACKAGE_REASON
-        "Partition: CHOLMOD was not compiled with METIS support.")
-    endif (NOT SuiteSparse_CHOLMOD_USES_METIS AND SuiteSparse_FIND_REQUIRED_Partition)
+  set (SuiteSparse_CHOLMOD_USES_METIS ${SuiteSparse_CHOLMOD_HAS_PARTITION})
+  set (SuiteSparse_CHOLMOD_NEEDS_EXTERNAL_METIS FALSE)
 
-    if (SuiteSparse_CHOLMOD_USES_METIS)
+  if (NOT SuiteSparse_CHOLMOD_USES_METIS)
+    # Other METIS find modules may define METIS_FOUND without providing the
+    # METIS::METIS target required for linking.
+    if (NOT TARGET METIS::METIS)
+      suitesparse_find_dependency (METIS)
+    endif (NOT TARGET METIS::METIS)
+
+    if (TARGET METIS::METIS)
+      cmake_push_check_state (RESET)
+      set (CMAKE_REQUIRED_LIBRARIES SuiteSparse::CHOLMOD METIS::METIS)
+      check_cxx_source_compiles ("${_SuiteSparse_PARTITION_CHECK_SOURCE}"
+        SuiteSparse_CHOLMOD_HAS_PARTITION_EXTERNAL_METIS)
+      cmake_pop_check_state ()
+
+      if (SuiteSparse_CHOLMOD_HAS_PARTITION_EXTERNAL_METIS)
+        set (SuiteSparse_CHOLMOD_USES_METIS TRUE)
+        set (SuiteSparse_CHOLMOD_NEEDS_EXTERNAL_METIS TRUE)
+      endif ()
+    endif (TARGET METIS::METIS)
+  endif ()
+  unset (_SuiteSparse_PARTITION_CHECK_SOURCE)
+
+  if (NOT SuiteSparse_CHOLMOD_USES_METIS AND SuiteSparse_FIND_REQUIRED_Partition)
+    list (APPEND CMAKE_FIND_PACKAGE_REASON
+      "Partition: CHOLMOD was not compiled with METIS support.")
+  endif (NOT SuiteSparse_CHOLMOD_USES_METIS AND SuiteSparse_FIND_REQUIRED_Partition)
+
+  if (SuiteSparse_CHOLMOD_USES_METIS)
+    if (SuiteSparse_CHOLMOD_NEEDS_EXTERNAL_METIS)
       set_property (TARGET SuiteSparse::CHOLMOD APPEND PROPERTY
         INTERFACE_LINK_LIBRARIES $<LINK_ONLY:METIS::METIS>)
+    endif ()
 
-      # Provide the SuiteSparse::Partition component whose availability indicates
-      # that CHOLMOD was compiled with the Partition module.
-      if (NOT TARGET SuiteSparse::Partition)
-        add_library (SuiteSparse::Partition IMPORTED INTERFACE)
-      endif (NOT TARGET SuiteSparse::Partition)
+    # Provide the SuiteSparse::Partition component whose availability indicates
+    # that CHOLMOD was compiled with the Partition module.
+    if (NOT TARGET SuiteSparse::Partition)
+      add_library (SuiteSparse::Partition IMPORTED INTERFACE)
+    endif (NOT TARGET SuiteSparse::Partition)
 
-      set_property (TARGET SuiteSparse::Partition APPEND PROPERTY
-        INTERFACE_LINK_LIBRARIES SuiteSparse::CHOLMOD)
-    endif (SuiteSparse_CHOLMOD_USES_METIS)
-  elseif (SuiteSparse_FIND_REQUIRED_Partition)
-    list (APPEND CMAKE_FIND_PACKAGE_REASON
-      "Partition: METIS could not be found.")
-  endif (TARGET METIS::METIS)
-endif (TARGET SuiteSparse::CHOLMOD)
+    set_property (TARGET SuiteSparse::Partition APPEND PROPERTY
+      INTERFACE_LINK_LIBRARIES SuiteSparse::CHOLMOD)
+  endif (SuiteSparse_CHOLMOD_USES_METIS)
+endif (SuiteSparse_FOUND AND TARGET SuiteSparse::CHOLMOD)
 
 # We do not use suitesparse_find_component to find Partition and therefore must
 # handle the availability in an extra step.
@@ -656,6 +644,3 @@ find_package_handle_standard_args(SuiteSparse
   VERSION_VAR SuiteSparse_VERSION
   REASON_FAILURE_MESSAGE "${CMAKE_FIND_PACKAGE_REASON}"
   HANDLE_COMPONENTS)
-
-# Pop CMP0057.
-cmake_policy (POP)

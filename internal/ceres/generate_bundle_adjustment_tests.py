@@ -250,10 +250,6 @@ def generate_bundle_test(linear_solver,
     preprocessor_conditions_begin.append('#ifndef CERES_NO_CUDA')
     preprocessor_conditions_end.insert(0, '#endif  // CERES_NO_CUDA')
 
-  if mixed_precision and sparse_backend == 'SUITE_SPARSE':
-    preprocessor_conditions_begin.append('#ifndef CERES_NO_CHOLMOD_FLOAT')
-    preprocessor_conditions_end.insert(0, '#endif  // CERES_NO_CHOLMOD_FLOAT')
-
   # If there are #ifdefs, put newlines around them.
   if preprocessor_conditions_begin:
     preprocessor_conditions_begin.insert(0, '')

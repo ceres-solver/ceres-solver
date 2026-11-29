@@ -29,7 +29,7 @@
 # Authors: keir@google.com (Keir Mierle)
 #          alexs.mac@gmail.com (Alex Stewart)
 
-cmake_minimum_required(VERSION 3.22...4.4)
+cmake_minimum_required(VERSION 3.28...4.4)
 
 # Opt into the experimental software bill of materials (SBOM) generation of
 # CMake 4.3 and 4.4. CMake enables an experimental feature only if its gate
@@ -154,11 +154,10 @@ set_property(CACHE WITH_CUDA PROPERTY STRINGS OFF default static)
 
 # Discover dependencies.
 if (NOT EXISTS "${Ceres_SOURCE_DIR}/third_party/abseil-cpp/CMakeLists.txt")
-  find_package(absl REQUIRED 20240116)
+  find_package(absl REQUIRED)
 endif()
 find_package(AccelerateSparse)
-# Version 1.3 was first to provide import targets.
-find_package(benchmark 1.3)
+find_package(benchmark 1.8.3)
 find_package(BLAS)
 find_package(LAPACK)
 find_package(CUDAToolkit)
@@ -171,12 +170,12 @@ if (Eigen3_DIR)
   set (_Ceres_Eigen3_DIR "${Eigen3_DIR}")
 endif (Eigen3_DIR)
 
-find_package(Eigen3 3.3.4...5 NO_MODULE)
+find_package(Eigen3 3.4.0...5 NO_MODULE)
 if (NOT Eigen3_FOUND)
   if (_Ceres_Eigen3_DIR)
     set (Eigen3_DIR "${_Ceres_Eigen3_DIR}")
   endif (_Ceres_Eigen3_DIR)
-  find_package(Eigen3 3.3.4 REQUIRED NO_MODULE)
+  find_package(Eigen3 3.4.0 REQUIRED NO_MODULE)
 endif (NOT Eigen3_FOUND)
 unset (_Ceres_Eigen3_DIR)
 
@@ -186,8 +185,8 @@ endif()
 
 find_package(METIS)
 find_package(Sphinx COMPONENTS furo)
-# Ubuntu 22.04 provides SuiteSparse 5.10.1, which remains supported.
-find_package(SuiteSparse 4.5.6 COMPONENTS CHOLMOD SPQR
+# Ubuntu 24.04 provides SuiteSparse 7.6.1.
+find_package(SuiteSparse 7.6.1 COMPONENTS CHOLMOD SPQR
   OPTIONAL_COMPONENTS Partition)
 find_package(Threads REQUIRED)
 
@@ -233,12 +232,6 @@ if (EXISTS "${Ceres_SOURCE_DIR}/third_party/abseil-cpp/CMakeLists.txt")
   # Abseil does not handle symbol visibility correctly. As a workaround, we let it
   # expose all the symbols to avoid linker errors.
   set(CMAKE_CXX_VISIBILITY_PRESET default)
-  # ABSL plans to enable this flag to be on by default in the future. If it is not
-  # set, then it issues a warning. We force enable it, both to silence the warning
-  # but to also be safe going forward.
-
-  option(ABSL_PROPAGATE_CXX_STD "Use CMake C++ standard meta features
-  (e.g. cxx_std_14) that propagate to targets that link to Abseil" ON)
   option(ABSL_ENABLE_INSTALL "Enable install rules" ON)
 
   add_subdirectory(third_party/abseil-cpp)
@@ -258,8 +251,10 @@ else()
     # which case we check for vlog_is_on, which is a feature we need
     # before being able to use abseil.
     if (NOT TARGET absl::absl_vlog_is_on)
-      message(FATAL_ERROR "The version of abseil installed on the system provides no version info and is missing TARGET 'absl::absl_vlog_is_on', need at least 20240116")
+      message(FATAL_ERROR "The version of abseil installed on the system provides no version info and is missing TARGET 'absl::absl_vlog_is_on', need at least 20260817")
     endif()
+  elseif (absl_VERSION VERSION_LESS 20260817)
+    message(FATAL_ERROR "Found Abseil version ${absl_VERSION}, but Ceres requires Abseil 20260817 or newer.")
   endif()
   set(CERES_USE_SYSTEM_ABSL YES)
 endif()
@@ -378,12 +373,6 @@ if (BUILD_BENCHMARKS AND benchmark_FOUND)
   set(_Ceres_FEATURE_BENCHMARKS ON)
 endif()
 
-set(WITH_CHOLMOD_FLOAT OFF)
-if (_Ceres_FEATURE_SUITESPARSE AND
-    SuiteSparse_VERSION VERSION_GREATER_EQUAL 7.4.0)
-  set(WITH_CHOLMOD_FLOAT ON)
-endif()
-
 unset(CERES_COMPILE_OPTIONS)
 
 if (_Ceres_FEATURE_EIGEN_SPARSE)
@@ -462,9 +451,6 @@ if (_Ceres_FEATURE_SUITESPARSE)
   # support.
 
   set(SuiteSparse_DEPENDENCY "find_dependency(SuiteSparse ${SuiteSparse_VERSION})")
-  if (NOT WITH_CHOLMOD_FLOAT)
-    list(APPEND CERES_COMPILE_OPTIONS CERES_NO_CHOLMOD_FLOAT)
-  endif()
   if (SuiteSparse_NO_CMAKE OR NOT SuiteSparse_DIR)
     list(APPEND _Ceres_CONFIG_DEPENDENCY_MODULES
       ${Ceres_SOURCE_DIR}/cmake/FindSuiteSparse.cmake
@@ -478,18 +464,22 @@ if (NOT _Ceres_FEATURE_CHOLMOD_PARTITION)
   list (APPEND CERES_COMPILE_OPTIONS CERES_NO_CHOLMOD_PARTITION)
 endif()
 
-if (_Ceres_FEATURE_EIGEN_METIS)
-    # Since METIS is a private dependency of Ceres, it requires access to the
-    # link-only METIS::METIS target to avoid undefined linker errors in projects
-    # relying on Ceres. We do not actually need to propagate anything besides
-    # the link libraries (such as include directories.)
-    set(METIS_DEPENDENCY "find_dependency(METIS ${METIS_VERSION})")
-    # METIS find module must be installed unless a package config is being used.
-    if (NOT METIS_DIR)
-      list(APPEND _Ceres_CONFIG_DEPENDENCY_MODULES
-        ${Ceres_SOURCE_DIR}/cmake/FindMETIS.cmake)
-    endif (NOT METIS_DIR)
-else()
+if (_Ceres_FEATURE_EIGEN_METIS OR
+    (_Ceres_FEATURE_CHOLMOD_PARTITION AND
+      SuiteSparse_CHOLMOD_NEEDS_EXTERNAL_METIS))
+  # Since METIS is a private dependency of Ceres, it requires access to the
+  # link-only METIS::METIS target to avoid undefined linker errors in projects
+  # relying on Ceres. We do not actually need to propagate anything besides
+  # the link libraries (such as include directories.)
+  set(METIS_DEPENDENCY "find_dependency(METIS ${METIS_VERSION})")
+  # METIS find module must be installed unless a package config is being used.
+  if (NOT METIS_DIR)
+    list(APPEND _Ceres_CONFIG_DEPENDENCY_MODULES
+      ${Ceres_SOURCE_DIR}/cmake/FindMETIS.cmake)
+  endif (NOT METIS_DIR)
+endif ()
+
+if (NOT _Ceres_FEATURE_EIGEN_METIS)
   list (APPEND CERES_COMPILE_OPTIONS CERES_NO_EIGEN_METIS)
 endif()
 
@@ -889,8 +879,6 @@ add_feature_info("Eigen METIS ordering" _Ceres_FEATURE_EIGEN_METIS
   "METIS ordering for Eigen sparse solvers")
 add_feature_info("CHOLMOD partitioning" _Ceres_FEATURE_CHOLMOD_PARTITION
   "CHOLMOD graph partitioning")
-add_feature_info("CHOLMOD single precision" WITH_CHOLMOD_FLOAT
-  "Single-precision CHOLMOD factorization")
 add_feature_info("Use LAPACK" _Ceres_FEATURE_LAPACK
   "Use LAPACK directly for linear algebra operations")
 add_feature_info("Custom BLAS" WITH_CUSTOM_BLAS
@@ -934,8 +922,6 @@ ceres_dependency_description(CERES_SPHINX_DESCRIPTION
   "Documentation generator" "${Sphinx_VERSION}")
 ceres_dependency_description(CERES_SUITESPARSE_DESCRIPTION
   "A suite of sparse matrix algorithms" "${SuiteSparse_VERSION}")
-ceres_dependency_description(CERES_TBB_DESCRIPTION
-  "Threading Building Blocks" "${TBB_VERSION}")
 
 set_package_properties(absl PROPERTIES
   DESCRIPTION "${CERES_ABSL_DESCRIPTION}"
@@ -984,9 +970,6 @@ set_package_properties(SuiteSparse PROPERTIES
   DESCRIPTION "${CERES_SUITESPARSE_DESCRIPTION}"
   TYPE RECOMMENDED
   URL "https://github.com/DrTimothyAldenDavis/SuiteSparse")
-set_package_properties(TBB PROPERTIES
-  DESCRIPTION "${CERES_TBB_DESCRIPTION}"
-  PURPOSE "SuiteSparseQR dependency")
 set_package_properties(Threads PROPERTIES
   DESCRIPTION "Native platform threading support"
   PURPOSE "Multithreading support")

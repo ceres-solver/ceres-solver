@@ -44,7 +44,6 @@
 
 
 #ifndef CERES_NO_SUITESPARSE
-#ifndef CERES_NO_CHOLMOD_FLOAT
 
 namespace ceres::internal {
 
@@ -69,5 +68,4 @@ TEST_F(BundleAdjustmentTest,
 
 }  // namespace ceres::internal
 
-#endif  // CERES_NO_CHOLMOD_FLOAT
 #endif  // CERES_NO_SUITESPARSE

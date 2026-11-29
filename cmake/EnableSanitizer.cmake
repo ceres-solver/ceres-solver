@@ -65,23 +65,19 @@ macro(enable_sanitizer)
       "exclusive: ${PRETTY_INCOMPATIBLE_SANITIZERS}")
   endif()
 
-  # Until CMake 3.14 and CMAKE_REQUIRED_LINK_OPTIONS there was no equivalent to
-  # CMAKE_REQUIRED_FLAGS for try_compile() for linker flags. However, in CMake
-  # 3.2 CMP0056 was introduced that when enabled passes CMAKE_EXE_LINKER_FLAGS
-  # to try_compile() which allows us to achieve the same effect.
-  cmake_policy(SET CMP0056 NEW)
   include(CheckCXXCompilerFlag)
+  include(CMakePushCheckState)
 
   unset(ADDED_SANITIZER)
   foreach(REQUESTED_SANITIZER ${ARGN})
     set(SANITIZER_FLAG -fsanitize=${REQUESTED_SANITIZER})
-    # Save the current CMAKE_EXE_LINKER_FLAGS before modifying it to test for
-    # the existence of the sanitizer flag so that we can revert after the test.
-    set(INITIAL_CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS}")
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${SANITIZER_FLAG}")
-    check_cxx_compiler_flag(${SANITIZER_FLAG} HAVE_SANITIZER)
-    set(CMAKE_EXE_LINKER_FLAGS "${INITIAL_CMAKE_EXE_LINKER_FLAGS}")
-    if (NOT HAVE_SANITIZER)
+    string(MAKE_C_IDENTIFIER "HAVE_SANITIZER_${REQUESTED_SANITIZER}"
+      SANITIZER_CHECK_VAR)
+    cmake_push_check_state()
+    list(APPEND CMAKE_REQUIRED_LINK_OPTIONS ${SANITIZER_FLAG})
+    check_cxx_compiler_flag(${SANITIZER_FLAG} ${SANITIZER_CHECK_VAR})
+    cmake_pop_check_state()
+    if (NOT ${SANITIZER_CHECK_VAR})
       message(FATAL_ERROR "Specified sanitizer: ${REQUESTED_SANITIZER} is not "
         "supported by the compiler.")
     endif()

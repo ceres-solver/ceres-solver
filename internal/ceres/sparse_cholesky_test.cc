@@ -226,11 +226,7 @@ namespace {
 #ifndef CERES_NO_SUITESPARSE
 const auto SuiteSparseCholeskyParameters = ::testing::Combine(
     ::testing::Values(SUITE_SPARSE),
-#if defined(CERES_NO_CHOLMOD_FLOAT)
-    ::testing::Values(false),
-#else
     ::testing::Values(false, true),
-#endif  // defined(CERES_NO_CHOLMOD_FLOAT)
 #if defined(CERES_NO_CHOLMOD_PARTITION)
     ::testing::Values(OrderingType::AMD, OrderingType::NATURAL),
 #else

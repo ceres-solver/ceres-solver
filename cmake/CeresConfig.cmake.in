@@ -114,7 +114,7 @@ find_dependency(Threads)
 # As imported CMake targets are not re-exported when a dependent target is
 # exported, we must invoke find_package(XXX) here to reload the definition
 # of their targets.  Without this, the dependency target names (e.g.
-# 'gflags-shared') which will be present in the ceres target would not be
+# 'absl::log') which will be present in the ceres target would not be
 # defined, and so CMake will assume that they refer to a library name and
 # fail to link correctly.
 
@@ -230,9 +230,7 @@ if (NOT TARGET ceres)
   add_library(ceres INTERFACE IMPORTED)
   set_target_properties(ceres PROPERTIES INTERFACE_LINK_LIBRARIES Ceres::ceres)
 
-  if (CMAKE_VERSION VERSION_GREATER_EQUAL 3.17)
-    set_target_properties(ceres PROPERTIES DEPRECATION
+  set_target_properties(ceres PROPERTIES DEPRECATION
 "The unscoped import target `ceres' is deprecated and will be removed in a \
 future Ceres Solver release. Please use the Ceres::ceres import target instead.")
-  endif (CMAKE_VERSION VERSION_GREATER_EQUAL 3.17)
 endif()

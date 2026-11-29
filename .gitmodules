@@ -5,4 +5,4 @@
 [submodule "third_party/abseil-cpp"]
 	path = third_party/abseil-cpp
 	url = https://github.com/abseil/abseil-cpp
-	branch = lts_2025_01_27
+	branch = lts_2026_08_17
