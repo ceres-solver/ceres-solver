@@ -193,13 +193,13 @@ jobs:
           Remove-Item suitesparse.tar.gz
           cmake -S SuiteSparse-7.14.1 -B build-suitesparse `
                 -DBLA_VENDOR=OpenBLAS `
-                -DBLAS_INCLUDE_DIRS=$WORKSPACE/openblas/include `
-                -DBLAS_LIBRARIES=$WORKSPACE/openblas/lib/libopenblas.lib `
+                "-DBLAS_INCLUDE_DIRS=$WORKSPACE/openblas/include" `
+                "-DBLAS_LIBRARIES=$WORKSPACE/openblas/lib/libopenblas.lib" `
                 -DBUILD_SHARED_LIBS=${{matrix.lib == 'shared'}} `
                 -DBUILD_STATIC_LIBS=${{matrix.lib == 'static'}} `
                 -DCMAKE_CONFIGURATION_TYPES=${{matrix.build_type}} `
-                -DCMAKE_INSTALL_PREFIX=$WORKSPACE/suitesparse `
-                -DLAPACK_LIBRARIES=$WORKSPACE/openblas/lib/libopenblas.lib `
+                "-DCMAKE_INSTALL_PREFIX=$WORKSPACE/suitesparse" `
+                "-DLAPACK_LIBRARIES=$WORKSPACE/openblas/lib/libopenblas.lib" `
                 '-DSUITESPARSE_C_TO_FORTRAN=(name,NAME) name##_' `
                 -DSUITESPARSE_DEMOS=OFF `
                 '-DSUITESPARSE_ENABLE_PROJECTS=cholmod;spqr' `
@@ -235,7 +235,7 @@ jobs:
           cmake -S eigen-3.4.0 -B build-eigen `
                 -DBUILD_TESTING=OFF `
                 -DCMAKE_Fortran_COMPILER= `
-                -DCMAKE_INSTALL_PREFIX=$WORKSPACE/eigen `
+                "-DCMAKE_INSTALL_PREFIX=$WORKSPACE/eigen" `
                 -DEIGEN_BUILD_DOC=OFF
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build-eigen `
@@ -279,13 +279,13 @@ jobs:
         run: |
           $WORKSPACE = "${{github.workspace}}" -replace '\\', '/'
           cmake -S . -B build_${{matrix.build_type}}/ `
-                -DBLAS_blas_LIBRARY=$WORKSPACE/openblas/lib/libopenblas.lib `
+                "-DBLAS_blas_LIBRARY=$WORKSPACE/openblas/lib/libopenblas.lib" `
                 -DBUILD_SHARED_LIBS=${{matrix.lib == 'shared'}} `
                 -DCMAKE_CONFIGURATION_TYPES=${{matrix.build_type}} `
-                -DCMAKE_INSTALL_PREFIX:PATH=$WORKSPACE/install `
+                "-DCMAKE_INSTALL_PREFIX:PATH=$WORKSPACE/install" `
                 "-DCMAKE_VS_GLOBALS=CLToolExe=cl.exe;CLToolPath=${{github.workspace}}\ccache-4.10.2-windows-x86_64;TrackFileAccess=false;UseMultiToolTask=true;DebugInformationFormat=OldStyle" `
                 -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded `
-                -DLAPACK_lapack_LIBRARY=$WORKSPACE/openblas/lib/libopenblas.lib `
+                "-DLAPACK_lapack_LIBRARY=$WORKSPACE/openblas/lib/libopenblas.lib" `
                 -DWITH_SUITESPARSE=ON
 
       - name: Build
