@@ -235,6 +235,16 @@ if (EXISTS "${Ceres_SOURCE_DIR}/third_party/abseil-cpp/CMakeLists.txt")
   option(ABSL_ENABLE_INSTALL "Enable install rules" ON)
 
   add_subdirectory(third_party/abseil-cpp)
+  if (MINGW)
+    # Abseil 20260817.0 omits #ifndef O_NONBLOCK in cctz/src/time_zone_info.cc
+    # (fixed upstream in abseil-cpp commit ddbdebc6c8).
+    set_property(
+      SOURCE "${Ceres_SOURCE_DIR}/third_party/abseil-cpp/absl/time/internal/cctz/src/time_zone_info.cc"
+      DIRECTORY
+        "${Ceres_SOURCE_DIR}/third_party/abseil-cpp/absl"
+        "${Ceres_SOURCE_DIR}/third_party/abseil-cpp/absl/time"
+      APPEND PROPERTY COMPILE_DEFINITIONS "O_NONBLOCK=0")
+  endif()
   export(EXPORT abslTargets
     FILE "${Ceres_BINARY_DIR}/third_party/abseil-cpp/abslTargets.cmake"
     NAMESPACE absl::)
