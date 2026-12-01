@@ -30,12 +30,12 @@
 
 #include "ceres/covariance.h"
 
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include "ceres/covariance_impl.h"
 #include "ceres/problem.h"
-#include "ceres/problem_impl.h"
 
 namespace ceres {
 

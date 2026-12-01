@@ -36,11 +36,11 @@
 
 #include <iostream>
 #include <memory>
-#include <string>
 #include <vector>
 
 // #include "absl/log/initialize.h"
 #include "ceres/cost_function.h"
+#include "ceres/internal/export.h"
 #include "ceres/loss_function.h"
 #include "ceres/problem.h"
 #include "ceres/solver.h"

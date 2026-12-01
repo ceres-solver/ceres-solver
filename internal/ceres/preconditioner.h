@@ -52,7 +52,7 @@ class CERES_NO_EXPORT Preconditioner : public LinearOperator {
  public:
   struct Options {
     Options() = default;
-    Options(const LinearSolver::Options& linear_solver_options)
+    explicit Options(const LinearSolver::Options& linear_solver_options)
         : type(linear_solver_options.preconditioner_type),
           visibility_clustering_type(
               linear_solver_options.visibility_clustering_type),
@@ -159,7 +159,7 @@ class CERES_NO_EXPORT Preconditioner : public LinearOperator {
 
 class CERES_NO_EXPORT IdentityPreconditioner : public Preconditioner {
  public:
-  IdentityPreconditioner(int num_rows) : num_rows_(num_rows) {}
+  explicit IdentityPreconditioner(int num_rows) : num_rows_(num_rows) {}
 
   bool Update(const LinearOperator& /*A*/, const double* /*D*/) final {
     return true;

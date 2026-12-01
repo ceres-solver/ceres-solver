@@ -127,7 +127,7 @@ class AppleAccelerateCholesky final : public SparseCholesky {
                                     std::string* message) final;
 
  private:
-  AppleAccelerateCholesky(const OrderingType ordering_type);
+  explicit AppleAccelerateCholesky(const OrderingType ordering_type);
   void FreeSymbolicFactorization();
   void FreeNumericFactorization();
 

@@ -30,8 +30,6 @@
 
 #include "ceres/block_evaluate_preparer.h"
 
-#include <vector>
-
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/casts.h"
 #include "ceres/parameter_block.h"

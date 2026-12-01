@@ -32,11 +32,10 @@
 
 #include <memory>
 #include <random>
-#include <string>
-#include <utility>
 
 #include "Eigen/Dense"
 #include "ceres/block_sparse_matrix.h"
+#include "ceres/block_structure.h"
 #include "ceres/eigen.h"
 
 namespace ceres::internal {

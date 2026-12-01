@@ -63,7 +63,7 @@ class ConjugateGradientsLinearOperator {
 class CERES_NO_EXPORT LinearOperatorAdapter
     : public ConjugateGradientsLinearOperator<Vector> {
  public:
-  LinearOperatorAdapter(LinearOperator& linear_operator)
+  explicit LinearOperatorAdapter(LinearOperator& linear_operator)
       : linear_operator_(linear_operator) {}
   ~LinearOperatorAdapter() override = default;
   void RightMultiplyAndAccumulate(const Vector& x, Vector& y) final {

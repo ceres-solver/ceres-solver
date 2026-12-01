@@ -30,16 +30,16 @@
 
 #include "ceres/line_search_preprocessor.h"
 
-#include <numeric>
 #include <string>
 
 #include "absl/log/check.h"
-#include "ceres/casts.h"
-#include "ceres/context_impl.h"
 #include "ceres/evaluator.h"
 #include "ceres/minimizer.h"
+#include "ceres/preprocessor.h"
 #include "ceres/problem_impl.h"
 #include "ceres/program.h"
+#include "ceres/solver.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 namespace {

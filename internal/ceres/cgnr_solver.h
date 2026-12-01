@@ -59,12 +59,12 @@ class CERES_NO_EXPORT CgnrSolver final : public BlockSparseMatrixSolver {
   void operator=(const CgnrSolver&) = delete;
   ~CgnrSolver() override;
 
+ private:
   Summary SolveImpl(BlockSparseMatrix* A,
                     const double* b,
                     const LinearSolver::PerSolveOptions& per_solve_options,
                     double* x) final;
 
- private:
   const LinearSolver::Options options_;
   std::unique_ptr<Preconditioner> preconditioner_;
   Vector cg_solution_;
@@ -89,12 +89,12 @@ class CERES_NO_EXPORT CudaCgnrSolver final
                                                 std::string* error);
   ~CudaCgnrSolver() override;
 
+ private:
   Summary SolveImpl(CompressedRowSparseMatrix* A,
                     const double* b,
                     const LinearSolver::PerSolveOptions& per_solve_options,
                     double* x) final;
 
- private:
   void CpuToGpuTransfer(const CompressedRowSparseMatrix& A,
                         const double* b,
                         const double* D);

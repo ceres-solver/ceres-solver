@@ -44,9 +44,13 @@ namespace ceres {
 #define STRENUM(x) if (value == #x) { *type = x; return true; }
 // clang-format on
 
-static void UpperCase(std::string* input) {
+namespace {
+
+void UpperCase(std::string* input) {
   std::transform(input->begin(), input->end(), input->begin(), ::toupper);
 }
+
+}  // namespace
 
 const char* LinearSolverTypeToString(LinearSolverType type) {
   switch (type) {

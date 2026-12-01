@@ -116,12 +116,6 @@ class CERES_NO_EXPORT SchurComplementSolver : public BlockSparseMatrixSolver {
   SchurComplementSolver(const SchurComplementSolver&) = delete;
   void operator=(const SchurComplementSolver&) = delete;
 
-  LinearSolver::Summary SolveImpl(
-      BlockSparseMatrix* A,
-      const double* b,
-      const LinearSolver::PerSolveOptions& per_solve_options,
-      double* x) override;
-
  protected:
   const LinearSolver::Options& options() const { return options_; }
 
@@ -134,6 +128,12 @@ class CERES_NO_EXPORT SchurComplementSolver : public BlockSparseMatrixSolver {
   const Vector& rhs() const { return rhs_; }
 
  private:
+  LinearSolver::Summary SolveImpl(
+      BlockSparseMatrix* A,
+      const double* b,
+      const LinearSolver::PerSolveOptions& per_solve_options,
+      double* x) override;
+
   virtual void InitStorage(const CompressedRowBlockStructure* bs) = 0;
   virtual LinearSolver::Summary SolveReducedLinearSystem(
       const LinearSolver::PerSolveOptions& per_solve_options,

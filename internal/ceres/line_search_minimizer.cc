@@ -53,12 +53,14 @@
 #include "absl/strings/str_format.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
-#include "ceres/array_utils.h"
 #include "ceres/eigen.h"
 #include "ceres/evaluator.h"
-#include "ceres/internal/export.h"
+#include "ceres/function_sample.h"
+#include "ceres/iteration_callback.h"
 #include "ceres/line_search.h"
 #include "ceres/line_search_direction.h"
+#include "ceres/minimizer.h"
+#include "ceres/solver.h"
 #include "ceres/types.h"
 
 namespace ceres::internal {

@@ -33,10 +33,12 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <ios>
 #include <map>
 #include <memory>
 #include <ostream>  // NOLINT
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "absl/log/check.h"
@@ -361,7 +363,7 @@ void ArmijoLineSearch::DoSearch(const double step_size_estimate,
     function->Evaluate(step_size, kEvaluateGradient, &current);
   }
 
-  summary->optimal_point = current;
+  summary->optimal_point = std::move(current);
   summary->success = true;
 }
 
@@ -427,7 +429,7 @@ void WolfeLineSearch::DoSearch(const double step_size_estimate,
     // produce a valid point when ArmijoLineSearch would succeed, we return the
     // point with the lowest cost found thus far which satisfies the Armijo
     // condition (but not the Wolfe conditions).
-    summary->optimal_point = bracket_low;
+    summary->optimal_point = std::move(bracket_low);
     summary->success = true;
     return;
   }
@@ -473,9 +475,9 @@ void WolfeLineSearch::DoSearch(const double step_size_estimate,
   // condition.
 
   if (!solution.value_is_valid || solution.value > bracket_low.value) {
-    summary->optimal_point = bracket_low;
+    summary->optimal_point = std::move(bracket_low);
   } else {
-    summary->optimal_point = solution;
+    summary->optimal_point = std::move(solution);
   }
 
   summary->success = true;
@@ -597,7 +599,7 @@ bool WolfeLineSearch::BracketingPhase(const FunctionSample& initial_position,
                      << "point found satisfying Armijo condition only, to "
                      << "allow continuation.";
       }
-      *bracket_low = current;
+      *bracket_low = std::move(current);
       break;
 
     } else if (summary->num_iterations >= options().max_num_iterations) {

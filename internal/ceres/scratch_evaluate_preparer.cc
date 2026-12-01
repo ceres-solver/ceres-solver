@@ -30,6 +30,7 @@
 
 #include "ceres/scratch_evaluate_preparer.h"
 
+#include <cstddef>
 #include <memory>
 
 #include "ceres/parameter_block.h"

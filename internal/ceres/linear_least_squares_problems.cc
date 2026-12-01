@@ -31,8 +31,10 @@
 #include "ceres/linear_least_squares_problems.h"
 
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "absl/log/check.h"
@@ -40,8 +42,9 @@
 #include "absl/strings/str_format.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/block_structure.h"
-#include "ceres/casts.h"
+#include "ceres/eigen.h"
 #include "ceres/file.h"
+#include "ceres/sparse_matrix.h"
 #include "ceres/triplet_sparse_matrix.h"
 #include "ceres/types.h"
 

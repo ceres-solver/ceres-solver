@@ -31,6 +31,8 @@
 
 #include "ceres/canonical_views_clustering.h"
 
+#include <ctime>
+#include <limits>
 #include <vector>
 
 #include "absl/container/flat_hash_map.h"

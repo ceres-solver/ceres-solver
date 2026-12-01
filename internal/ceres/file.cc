@@ -32,6 +32,7 @@
 
 #include "ceres/file.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <string>
 
