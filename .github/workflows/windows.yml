@@ -1,6 +1,17 @@
 name: Windows
 
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+
+permissions:
+  contents: read
 
 jobs:
   build-mingw:
@@ -10,9 +21,11 @@ jobs:
       run:
         shell: msys2 {0}
     env:
+      CCACHE_COMPRESS: 1
       CCACHE_DIR: ${{github.workspace}}/ccache
+      CCACHE_MAXSIZE: 500M
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         build_type: [Release]
         sys: [ucrt64]
@@ -82,11 +95,13 @@ jobs:
       run:
         shell: powershell
     env:
+      CCACHE_COMPRESS: 1
       CCACHE_DIR: ${{github.workspace}}/ccache
+      CCACHE_MAXSIZE: 500M
       CMAKE_GENERATOR: ${{matrix.generator}}
       CMAKE_GENERATOR_PLATFORM: ${{matrix.arch}}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         arch:
           - x64
@@ -298,6 +313,7 @@ jobs:
         env:
           CTEST_OUTPUT_ON_FAILURE: 1
         run: |
+          $env:CTEST_PARALLEL_LEVEL = $env:NUMBER_OF_PROCESSORS
           cmake --build build_${{matrix.build_type}}/ `
                 --config ${{matrix.build_type}} `
                 --target RUN_TESTS

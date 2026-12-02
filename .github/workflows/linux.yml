@@ -1,6 +1,17 @@
 name: Linux
 
-on: [push, pull_request]
+on:
+  push:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -11,11 +22,14 @@ jobs:
       run:
         shell: bash -e -o pipefail {0}
     env:
+      CCACHE_COMPRESS: 1
       CCACHE_DIR: ${{github.workspace}}/ccache
+      CCACHE_MAXSIZE: 500M
       CMAKE_GENERATOR: Ninja
       DEBIAN_FRONTEND: noninteractive
     strategy:
-      fail-fast: true
+      fail-fast: false
+      max-parallel: 4
       matrix:
         os:
           - ubuntu:24.04
