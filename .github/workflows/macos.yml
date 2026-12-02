@@ -116,3 +116,11 @@ jobs:
           cmake --build build_${{matrix.build_type}}/ \
                 --config ${{matrix.build_type}} \
                 --target install
+
+      - name: Verify Install
+        if: matrix.target == 'host'
+        run: |
+          cmake -S cmake/smoke_test -B build_smoke_test \
+                -DCMAKE_PREFIX_PATH=${{github.workspace}}/install
+          cmake --build build_smoke_test
+          ./build_smoke_test/smoke

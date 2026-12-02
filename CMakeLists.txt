@@ -493,7 +493,11 @@ if (NOT _Ceres_FEATURE_EIGEN_METIS)
   list (APPEND CERES_COMPILE_OPTIONS CERES_NO_EIGEN_METIS)
 endif()
 
-if (NOT _Ceres_FEATURE_ACCELERATE)
+if (_Ceres_FEATURE_ACCELERATE)
+  set(AccelerateSparse_DEPENDENCY "find_dependency(AccelerateSparse)")
+  list(APPEND _Ceres_CONFIG_DEPENDENCY_MODULES
+    ${Ceres_SOURCE_DIR}/cmake/FindAccelerateSparse.cmake)
+else()
   list(APPEND CERES_COMPILE_OPTIONS CERES_NO_ACCELERATE_SPARSE)
   mark_as_advanced(FORCE AccelerateSparse_INCLUDE_DIR
                          AccelerateSparse_LIBRARY)

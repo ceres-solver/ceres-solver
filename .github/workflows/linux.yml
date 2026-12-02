@@ -181,3 +181,100 @@ jobs:
           cmake --build build_${{matrix.build_type}}/ \
                 --config ${{matrix.build_type}} \
                 --target install
+
+      - name: Verify Install
+        if: matrix.gpu == 'no-cuda'
+        run: |
+          cmake -S cmake/smoke_test -B build_smoke_test \
+                -DCMAKE_PREFIX_PATH=${{github.workspace}}/install
+          cmake --build build_smoke_test
+          ./build_smoke_test/smoke
+
+  debug-and-sanitizers:
+    name: ubuntu-26.04-${{matrix.config}}
+    runs-on: ubuntu-26.04
+    defaults:
+      run:
+        shell: bash -e -o pipefail {0}
+    env:
+      CCACHE_COMPRESS: 1
+      CCACHE_DIR: ${{github.workspace}}/ccache
+      CCACHE_MAXSIZE: 500M
+      CMAKE_GENERATOR: Ninja
+      DEBIAN_FRONTEND: noninteractive
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - config: gcc-debug
+            cc: gcc
+            cxx: g++
+            build_type: Debug
+            flags: ""
+          - config: clang-asan-ubsan
+            cc: clang
+            cxx: clang++
+            build_type: RelWithDebInfo
+            flags: "-fsanitize=address,undefined -fno-omit-frame-pointer"
+          - config: clang-tsan
+            cc: clang
+            cxx: clang++
+            build_type: RelWithDebInfo
+            flags: "-fsanitize=thread -fno-omit-frame-pointer"
+
+    steps:
+      - name: Setup Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            ccache \
+            clang \
+            cmake \
+            libblas-dev \
+            libeigen3-dev \
+            liblapack-dev \
+            libmetis-dev \
+            libsuitesparse-dev \
+            ninja-build
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Cache Build
+        uses: actions/cache@v6
+        with:
+          path: ${{env.CCACHE_DIR}}
+          key: ubuntu-26.04-ccache-${{matrix.config}}-${{github.run_id}}
+          restore-keys: ubuntu-26.04-ccache-${{matrix.config}}-
+
+      - name: Configure
+        env:
+          CC: ${{matrix.cc}}
+          CXX: ${{matrix.cxx}}
+        run: |
+          cmake -S . -B build \
+                -DBUILD_BENCHMARKS=OFF \
+                -DBUILD_EXAMPLES=OFF \
+                -DBUILD_SHARED_LIBS=OFF \
+                -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
+                -DCMAKE_C_COMPILER_LAUNCHER=$(which ccache) \
+                -DCMAKE_CXX_COMPILER_LAUNCHER=$(which ccache) \
+                -DCMAKE_C_FLAGS="${{matrix.flags}}" \
+                -DCMAKE_CXX_FLAGS="${{matrix.flags}}" \
+                -DWITH_CUDA=OFF \
+                -DWITH_SUITESPARSE=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+          TSAN_OPTIONS: halt_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          ctest --test-dir build \
+                --output-on-failure \
+                -j$(nproc)
