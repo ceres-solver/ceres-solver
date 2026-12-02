@@ -314,25 +314,26 @@ const double TestProblem10::constrained_optimal_cost =
     std::numeric_limits<double>::quiet_NaN();
 const double TestProblem10::unconstrained_optimal_cost = 87.9458;
 
-// Gulf research and development function
-BEGIN_MGH_PROBLEM(TestProblem11, 3, 100)
+// Gulf research and development function (m = 99 residuals).
+BEGIN_MGH_PROBLEM(TestProblem11, 3, 99)
   const T x1 = x[0];
   const T x2 = x[1];
   const T x3 = x[2];
-  for (int i = 1; i <= 100; ++i) {
+  for (int i = 1; i <= 99; ++i) {
     const double ti = i / 100.0;
     const double yi = 25.0 + pow(-50.0 * log(ti), 2.0 / 3.0);
-    residual[i - 1] = exp(-pow(abs((yi * 100.0 * i) * x2), x3) / x1) - ti;
+    residual[i - 1] = exp(-pow(abs(yi - x2), x3) / x1) - ti;
   }
 END_MGH_PROBLEM
 
 const double TestProblem11::initial_x[] = {5.0, 2.5, 0.15};
 const double TestProblem11::lower_bounds[] = {1e-16, 0.0, 0.0};
 const double TestProblem11::upper_bounds[] = {10.0, 10.0, 10.0};
-const double TestProblem11::constrained_optimal_cost = 0.58281431e-4;
+// Constrained optimum for m = 99 (Gay's Table A.II); m = 3 gives 0.58281431e-4.
+const double TestProblem11::constrained_optimal_cost = 5.12169;
 const double TestProblem11::unconstrained_optimal_cost = 0.0;
 
-// Box three-dimensional function.
+// Box three-dimensional function (m = 3 residuals).
 BEGIN_MGH_PROBLEM(TestProblem12, 3, 3)
   const T x1 = x[0];
   const T x2 = x[1];
@@ -350,6 +351,7 @@ END_MGH_PROBLEM
 const double TestProblem12::initial_x[] = {0.0, 10.0, 20.0};
 const double TestProblem12::lower_bounds[] = {0.0, 5.0, 0.0};
 const double TestProblem12::upper_bounds[] = {2.0, 9.5, 20.0};
+// Constrained optimum for m = 3; Gay's Table A.II lists 1.14348e-4 for m = 10.
 const double TestProblem12::constrained_optimal_cost = 0.30998153e-5;
 const double TestProblem12::unconstrained_optimal_cost = 0.0;
 
