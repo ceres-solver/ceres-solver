@@ -35,7 +35,7 @@ Targets
 -------
 
 ``METIS::METIS``
-  Specifies targets that should be passed to target_link_libararies.
+  Specifies targets that should be passed to target_link_libraries.
 ]=======================================================================]
 
 include (FindPackageHandleStandardArgs)
@@ -61,51 +61,53 @@ elseif (METIS_LIBRARY_DEBUG)
   set (METIS_LIBRARY ${METIS_LIBRARY_DEBUG} CACHE FILEPATH "METIS library")
 endif (METIS_LIBRARY_RELEASE)
 
-set (_METIS_VERSION_HEADER ${METIS_INCLUDE_DIR}/metis.h)
+set (_METIS_VERSION_HEADER "${METIS_INCLUDE_DIR}/metis.h")
 
-if (EXISTS ${_METIS_VERSION_HEADER})
-  file (READ ${_METIS_VERSION_HEADER} _METIS_VERSION_CONTENTS)
+if (EXISTS "${_METIS_VERSION_HEADER}")
+  file (READ "${_METIS_VERSION_HEADER}" _METIS_VERSION_CONTENTS)
 
-  string (REGEX REPLACE ".*#define METIS_VER_MAJOR[ \t]+([0-9]+).*" "\\1"
-    METIS_VERSION_MAJOR "${_METIS_VERSION_CONTENTS}")
-  string (REGEX REPLACE ".*#define METIS_VER_MINOR[ \t]+([0-9]+).*" "\\1"
-    METIS_VERSION_MINOR "${_METIS_VERSION_CONTENTS}")
-  string (REGEX REPLACE ".*#define METIS_VER_SUBMINOR[ \t]+([0-9]+).*" "\\1"
-    METIS_VERSION_PATCH "${_METIS_VERSION_CONTENTS}")
+  if (_METIS_VERSION_CONTENTS MATCHES "#define METIS_VER_MAJOR[ \t]+([0-9]+)")
+    set (METIS_VERSION_MAJOR "${CMAKE_MATCH_1}")
+  endif ()
+  if (_METIS_VERSION_CONTENTS MATCHES "#define METIS_VER_MINOR[ \t]+([0-9]+)")
+    set (METIS_VERSION_MINOR "${CMAKE_MATCH_1}")
+  endif ()
+  if (_METIS_VERSION_CONTENTS MATCHES "#define METIS_VER_SUBMINOR[ \t]+([0-9]+)")
+    set (METIS_VERSION_PATCH "${CMAKE_MATCH_1}")
+  endif ()
 
-  set (METIS_VERSION
-    ${METIS_VERSION_MAJOR}.${METIS_VERSION_MINOR}.${METIS_VERSION_PATCH})
-  set (METIS_VERSION_COMPONENTS 3)
-endif (EXISTS ${_METIS_VERSION_HEADER})
+  if (DEFINED METIS_VERSION_MAJOR
+      AND DEFINED METIS_VERSION_MINOR
+      AND DEFINED METIS_VERSION_PATCH)
+    set (METIS_VERSION
+      "${METIS_VERSION_MAJOR}.${METIS_VERSION_MINOR}.${METIS_VERSION_PATCH}")
+    set (METIS_VERSION_COMPONENTS 3)
+  endif ()
+endif (EXISTS "${_METIS_VERSION_HEADER}")
 
 mark_as_advanced (METIS_INCLUDE_DIR METIS_LIBRARY_DEBUG METIS_LIBRARY_RELEASE
   METIS_LIBRARY)
 
-if (NOT TARGET METIS::METIS)
-  if (METIS_INCLUDE_DIR OR METIS_LIBRARY)
-    add_library (METIS::METIS IMPORTED UNKNOWN)
-  endif (METIS_INCLUDE_DIR OR METIS_LIBRARY)
-endif (NOT TARGET METIS::METIS)
-
-if (METIS_INCLUDE_DIR)
-  set_property (TARGET METIS::METIS PROPERTY INTERFACE_INCLUDE_DIRECTORIES
-    ${METIS_INCLUDE_DIR})
-endif (METIS_INCLUDE_DIR)
-
-# METIS_LIBRARY takes precedence since it can also be provided by the user.
-# Configuration specific locations are used only if it refers to both the
-# debug and the release library.
-if (METIS_LIBRARY MATCHES "^(debug|optimized);")
-  set_property (TARGET METIS::METIS PROPERTY IMPORTED_LOCATION_RELEASE
-    ${METIS_LIBRARY_RELEASE})
-  set_property (TARGET METIS::METIS PROPERTY IMPORTED_LOCATION_DEBUG
-    ${METIS_LIBRARY_DEBUG})
-  set_property (TARGET METIS::METIS APPEND PROPERTY IMPORTED_CONFIGURATIONS
-    RELEASE DEBUG)
-elseif (METIS_LIBRARY)
-  set_property (TARGET METIS::METIS PROPERTY IMPORTED_LOCATION
-    ${METIS_LIBRARY})
-endif (METIS_LIBRARY MATCHES "^(debug|optimized);")
-
 find_package_handle_standard_args (METIS REQUIRED_VARS
   METIS_INCLUDE_DIR METIS_LIBRARY VERSION_VAR METIS_VERSION)
+
+if (METIS_FOUND AND NOT TARGET METIS::METIS)
+  add_library (METIS::METIS IMPORTED UNKNOWN)
+  set_property (TARGET METIS::METIS PROPERTY INTERFACE_INCLUDE_DIRECTORIES
+    "${METIS_INCLUDE_DIR}")
+
+  # METIS_LIBRARY takes precedence since it can also be provided by the user.
+  # Configuration specific locations are used only if it refers to both the
+  # debug and the release library.
+  if (METIS_LIBRARY MATCHES "^(debug|optimized);")
+    set_property (TARGET METIS::METIS PROPERTY IMPORTED_LOCATION_RELEASE
+      "${METIS_LIBRARY_RELEASE}")
+    set_property (TARGET METIS::METIS PROPERTY IMPORTED_LOCATION_DEBUG
+      "${METIS_LIBRARY_DEBUG}")
+    set_property (TARGET METIS::METIS APPEND PROPERTY IMPORTED_CONFIGURATIONS
+      RELEASE DEBUG)
+  else ()
+    set_property (TARGET METIS::METIS PROPERTY IMPORTED_LOCATION
+      "${METIS_LIBRARY}")
+  endif (METIS_LIBRARY MATCHES "^(debug|optimized);")
+endif (METIS_FOUND AND NOT TARGET METIS::METIS)

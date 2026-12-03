@@ -103,14 +103,41 @@ if (SuiteSparse_FIND_COMPONENTS)
 endif ()
 
 if (NOT SuiteSparse_NO_CMAKE)
-  find_package (SuiteSparse NO_MODULE QUIET)
+  set (_SuiteSparse_CONFIG_ARGS)
+  if (SuiteSparse_FIND_VERSION)
+    list (APPEND _SuiteSparse_CONFIG_ARGS ${SuiteSparse_FIND_VERSION})
+  endif ()
+  set (_SuiteSparse_REQUIRED_COMPONENTS)
+  set (_SuiteSparse_OPTIONAL_COMPONENTS)
+  foreach (_component IN LISTS SuiteSparse_FIND_COMPONENTS)
+    if (SuiteSparse_FIND_REQUIRED_${_component})
+      list (APPEND _SuiteSparse_REQUIRED_COMPONENTS ${_component})
+    else ()
+      list (APPEND _SuiteSparse_OPTIONAL_COMPONENTS ${_component})
+    endif ()
+  endforeach ()
+  if (_SuiteSparse_REQUIRED_COMPONENTS)
+    list (APPEND _SuiteSparse_CONFIG_ARGS
+      COMPONENTS ${_SuiteSparse_REQUIRED_COMPONENTS})
+  endif ()
+  if (_SuiteSparse_OPTIONAL_COMPONENTS)
+    list (APPEND _SuiteSparse_CONFIG_ARGS
+      OPTIONAL_COMPONENTS ${_SuiteSparse_OPTIONAL_COMPONENTS})
+  endif ()
+  find_package (SuiteSparse ${_SuiteSparse_CONFIG_ARGS} NO_MODULE QUIET)
+  unset (_SuiteSparse_CONFIG_ARGS)
+  unset (_SuiteSparse_REQUIRED_COMPONENTS)
+  unset (_SuiteSparse_OPTIONAL_COMPONENTS)
+  unset (_component)
   if (SuiteSparse_FOUND)
     # Report the main include directory instead of the package configuration
     # file path in FindPackageHandleStandardArgs' standard success message.
-    get_target_property(SuiteSparse_INCLUDE_DIR SuiteSparse::Config
-      INTERFACE_INCLUDE_DIRECTORIES)
-    if (SuiteSparse_INCLUDE_DIR)
-      list(GET SuiteSparse_INCLUDE_DIR -1 SuiteSparse_INCLUDE_DIR)
+    if (TARGET SuiteSparse::Config)
+      get_target_property(SuiteSparse_INCLUDE_DIR SuiteSparse::Config
+        INTERFACE_INCLUDE_DIRECTORIES)
+      if (SuiteSparse_INCLUDE_DIR)
+        list(GET SuiteSparse_INCLUDE_DIR -1 SuiteSparse_INCLUDE_DIR)
+      endif ()
     endif ()
     include(FindPackageHandleStandardArgs)
     find_package_handle_standard_args(SuiteSparse
@@ -162,15 +189,16 @@ include (CMakePushCheckState)
 # Config is a base component and thus always required
 set (SuiteSparse_IMPLICIT_COMPONENTS Config)
 
-# CHOLMOD depends on AMD, CAMD, CCOLAMD, and COLAMD.
-if (CHOLMOD IN_LIST SuiteSparse_FIND_COMPONENTS)
-  list (APPEND SuiteSparse_IMPLICIT_COMPONENTS AMD CAMD CCOLAMD COLAMD)
-endif (CHOLMOD IN_LIST SuiteSparse_FIND_COMPONENTS)
-
 # SPQR depends on CHOLMOD.
 if (SPQR IN_LIST SuiteSparse_FIND_COMPONENTS)
   list (APPEND SuiteSparse_IMPLICIT_COMPONENTS CHOLMOD)
 endif (SPQR IN_LIST SuiteSparse_FIND_COMPONENTS)
+
+# CHOLMOD depends on AMD, CAMD, CCOLAMD, and COLAMD.
+if (CHOLMOD IN_LIST SuiteSparse_FIND_COMPONENTS
+    OR CHOLMOD IN_LIST SuiteSparse_IMPLICIT_COMPONENTS)
+  list (APPEND SuiteSparse_IMPLICIT_COMPONENTS AMD CAMD CCOLAMD COLAMD)
+endif ()
 
 # Implicit components are always required
 foreach (component IN LISTS SuiteSparse_IMPLICIT_COMPONENTS)
@@ -196,7 +224,9 @@ endmacro(SuiteSparse_RESET_FIND_LIBRARY_PREFIX)
 # been checked.
 macro(SuiteSparse_REPORT_NOT_FOUND REASON_MSG)
   set (SuiteSparse_FOUND FALSE)
-  list (APPEND CMAKE_FIND_PACKAGE_REASON "${REASON_MSG}")
+  string (CONCAT _SuiteSparse_NOT_FOUND_MSG "${REASON_MSG}" ${ARGN})
+  list (APPEND CMAKE_FIND_PACKAGE_REASON "${_SuiteSparse_NOT_FOUND_MSG}")
+  unset (_SuiteSparse_NOT_FOUND_MSG)
 
   # Do NOT unset SuiteSparse_REQUIRED_VARS here, as it is used by
   # FindPackageHandleStandardArgs() to generate the automatic error message on
@@ -543,13 +573,13 @@ if (SuiteSparse_FOUND AND SuiteSparse_LINK_TARGET)
             "${SuiteSparse_${dependency}_REASON}")
         endif ()
       endforeach ()
-      set (SuiteSparse_LINK_FAILURE_REASON
+      string (CONCAT SuiteSparse_LINK_FAILURE_REASON
         "SuiteSparse libraries could not be linked with the detected "
         "dependencies. The following dependencies were not found, so their "
         "necessity could not be determined: ${SuiteSparse_MISSING_DEPENDENCIES}.")
       suitesparse_report_not_found("${SuiteSparse_LINK_FAILURE_REASON}")
     else ()
-      set (SuiteSparse_LINK_FAILURE_REASON
+      string (CONCAT SuiteSparse_LINK_FAILURE_REASON
         "SuiteSparse libraries could not be linked with the detected "
         "dependencies.")
       suitesparse_report_not_found("${SuiteSparse_LINK_FAILURE_REASON}")

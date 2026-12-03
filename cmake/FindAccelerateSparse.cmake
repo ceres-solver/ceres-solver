@@ -79,6 +79,7 @@ macro(accelerate_sparse_report_not_found REASON_MSG)
   include(FindPackageHandleStandardArgs)
   find_package_handle_standard_args(AccelerateSparse
     REQUIRED_VARS AccelerateSparse_INCLUDE_DIR AccelerateSparse_LIBRARY
+      ACCELERATE_FRAMEWORK_HAS_SPARSE_SOLVER
     REASON_FAILURE_MESSAGE "${ACCELERATE_SPARSE_FAILURE_REASON}")
   return()
 endmacro()
@@ -87,24 +88,24 @@ unset(AccelerateSparse_FOUND)
 
 find_path(AccelerateSparse_INCLUDE_DIR NAMES Accelerate.h)
 if (NOT AccelerateSparse_INCLUDE_DIR OR
-    NOT EXISTS ${AccelerateSparse_INCLUDE_DIR})
+    NOT EXISTS "${AccelerateSparse_INCLUDE_DIR}")
   accelerate_sparse_report_not_found(
     "Could not find AccelerateSparse because the Accelerate framework headers were not found")
 endif()
 
 find_library(AccelerateSparse_LIBRARY NAMES Accelerate)
 if (NOT AccelerateSparse_LIBRARY OR
-    NOT EXISTS ${AccelerateSparse_LIBRARY})
+    NOT EXISTS "${AccelerateSparse_LIBRARY}")
   accelerate_sparse_report_not_found(
     "Could not find AccelerateSparse because the Accelerate framework was not found. Set AccelerateSparse_LIBRARY to the Accelerate.framework directory")
 endif()
 
-set(AccelerateSparse_FOUND TRUE)
-
 # Determine if the Accelerate framework detected includes the sparse solvers.
 include(CheckCXXSourceCompiles)
-set(CMAKE_REQUIRED_INCLUDES ${AccelerateSparse_INCLUDE_DIR})
-set(CMAKE_REQUIRED_LIBRARIES ${AccelerateSparse_LIBRARY})
+include(CMakePushCheckState)
+cmake_push_check_state()
+set(CMAKE_REQUIRED_INCLUDES "${AccelerateSparse_INCLUDE_DIR}")
+set(CMAKE_REQUIRED_LIBRARIES "${AccelerateSparse_LIBRARY}")
 check_cxx_source_compiles(
   "#include <Accelerate.h>
    int main() {
@@ -113,8 +114,7 @@ check_cxx_source_compiles(
      return 0;
    }"
    ACCELERATE_FRAMEWORK_HAS_SPARSE_SOLVER)
-unset(CMAKE_REQUIRED_INCLUDES)
-unset(CMAKE_REQUIRED_LIBRARIES)
+cmake_pop_check_state()
 if (NOT ACCELERATE_FRAMEWORK_HAS_SPARSE_SOLVER)
   accelerate_sparse_report_not_found(
     "Could not find AccelerateSparse because the Accelerate framework ${AccelerateSparse_LIBRARY} does not include the sparse solvers")
@@ -123,7 +123,8 @@ endif()
 # Handle REQUIRED / QUIET optional arguments and version.
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(AccelerateSparse
-  REQUIRED_VARS AccelerateSparse_INCLUDE_DIR AccelerateSparse_LIBRARY)
+  REQUIRED_VARS AccelerateSparse_INCLUDE_DIR AccelerateSparse_LIBRARY
+    ACCELERATE_FRAMEWORK_HAS_SPARSE_SOLVER)
 if (AccelerateSparse_FOUND)
   if (NOT TARGET AccelerateSparse::Accelerate)
     add_library(AccelerateSparse::Accelerate UNKNOWN IMPORTED)
