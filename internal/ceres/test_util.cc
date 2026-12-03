@@ -44,6 +44,7 @@
 #include <utility>
 
 #include "Eigen/Cholesky"
+#include "absl/log/check.h"
 #include "absl/strings/str_format.h"
 #include "ceres/file.h"
 #include "ceres/is_close.h"
@@ -261,6 +262,8 @@ Matrix RightMultiplyByIdentity(const SparseMatrix& m) {
 bool SolveUsingDenseCholesky(const CompressedRowSparseMatrix& lhs,
                              const Vector& rhs,
                              Vector* solution) {
+  CHECK_NE(lhs.storage_type(),
+           CompressedRowSparseMatrix::StorageType::UNSYMMETRIC);
   Matrix dense_triangular_lhs;
   lhs.ToDenseMatrix(&dense_triangular_lhs);
   const Matrix dense_lhs =

@@ -396,7 +396,7 @@ TEST(Program, ProblemHasNanParameterBlocks) {
   problem.AddResidualBlock(new MockCostFunctionBase<1, 2>(), nullptr, x);
   std::string error;
   EXPECT_FALSE(problem.program().ParameterBlocksAreFinite(&error));
-  EXPECT_THAT(error, HasSubstr("has at least one invalid value")) << error;
+  EXPECT_THAT(error, HasSubstr("has at least one invalid value"));
 }
 
 TEST(Program, InfeasibleParameterBlock) {
@@ -407,7 +407,7 @@ TEST(Program, InfeasibleParameterBlock) {
   problem.SetParameterUpperBound(x, 0, 1.0);
   std::string error;
   EXPECT_FALSE(problem.program().IsFeasible(&error));
-  EXPECT_THAT(error, HasSubstr("infeasible bound")) << error;
+  EXPECT_THAT(error, HasSubstr("infeasible bound"));
 }
 
 TEST(Program, InfeasibleConstantParameterBlock) {
@@ -419,7 +419,7 @@ TEST(Program, InfeasibleConstantParameterBlock) {
   problem.SetParameterBlockConstant(x);
   std::string error;
   EXPECT_FALSE(problem.program().IsFeasible(&error));
-  EXPECT_THAT(error, HasSubstr("infeasible value")) << error;
+  EXPECT_THAT(error, HasSubstr("infeasible value"));
 }
 
 }  // namespace internal
