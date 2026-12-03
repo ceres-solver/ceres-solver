@@ -31,7 +31,9 @@
 #include "ceres/compressed_row_jacobian_writer.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -95,13 +97,12 @@ std::unique_ptr<SparseMatrix> CompressedRowJacobianWriter::CreateJacobian()
   const int total_num_residuals = program_->NumResiduals();
   const int total_num_effective_parameters = program_->NumEffectiveParameters();
 
-  // Count the number of jacobian nonzeros.
-  //
-  // We used an unsigned int here, so that we can compare it INT_MAX without
-  // triggering overflow behaviour.
-  unsigned int num_jacobian_nonzeros = total_num_effective_parameters;
+  // Count the number of jacobian nonzeros. Use int64_t so that the running
+  // total and per-block products can be checked against INT_MAX without
+  // overflowing.
+  int64_t num_jacobian_nonzeros = total_num_effective_parameters;
   for (auto* residual_block : residual_blocks) {
-    const int num_residuals = residual_block->NumResiduals();
+    const int64_t num_residuals = residual_block->NumResiduals();
     const int num_parameter_blocks = residual_block->NumParameterBlocks();
     for (int j = 0; j < num_parameter_blocks; ++j) {
       auto parameter_block = residual_block->parameter_blocks()[j];

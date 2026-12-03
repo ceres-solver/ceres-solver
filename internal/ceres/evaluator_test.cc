@@ -40,7 +40,9 @@
 #include "absl/log/log.h"
 #include "absl/log/vlog_is_on.h"
 #include "absl/strings/str_format.h"
+#include "ceres/block_jacobian_writer.h"
 #include "ceres/casts.h"
+#include "ceres/compressed_row_jacobian_writer.h"
 #include "ceres/cost_function.h"
 #include "ceres/crs_matrix.h"
 #include "ceres/eigen.h"
@@ -675,6 +677,14 @@ TEST(Evaluator, EvaluatorRespectsParameterChanges) {
   }
 }
 
+class LargeCostFunction : public SizedCostFunction<500, 500> {
+  bool Evaluate(double const* const* parameters,
+                double* residuals,
+                double** jacobians) const override {
+    return true;
+  }
+};
+
 class HugeCostFunction : public SizedCostFunction<46341, 46345> {
   bool Evaluate(double const* const* parameters,
                 double* residuals,
@@ -685,27 +695,39 @@ class HugeCostFunction : public SizedCostFunction<46341, 46345> {
 
 TEST(Evaluator, LargeProblemDoesNotCauseCrashBlockJacobianWriter) {
   ProblemImpl problem;
-  std::vector<double> x(46345);
+  std::vector<double> x(500);
+  std::vector<double> y(500);
 
-  problem.AddResidualBlock(new HugeCostFunction, nullptr, x.data());
-  Evaluator::Options options;
-  options.linear_solver_type = SPARSE_NORMAL_CHOLESKY;
-  options.context = problem.context();
-  options.num_eliminate_blocks = 0;
-  options.dynamic_sparsity = false;
-  std::string error;
+  // 5000 blocks on x (1.25e9 entries) and 5000 on y (1.25e9 entries) give
+  // 2.5e9 > INT_MAX total Jacobian entries while each block has 250,000
+  // derivatives (fits in int). Testing num_eliminate_blocks = 0, 1, 2 covers
+  // all-F, split E+F (where E and F each fit in int), and all-E overflow.
+  for (int i = 0; i < 5000; ++i) {
+    problem.AddResidualBlock(new LargeCostFunction, nullptr, x.data());
+    problem.AddResidualBlock(new LargeCostFunction, nullptr, y.data());
+  }
   auto program = problem.mutable_program();
   program->SetParameterOffsetsAndIndex();
-  auto evaluator = Evaluator::Create(options, program, &error);
-  auto jacobian = evaluator->CreateJacobian();
-  EXPECT_EQ(jacobian, nullptr);
+  for (int num_eliminate_blocks : {0, 1, 2}) {
+    Evaluator::Options options;
+    options.linear_solver_type = SPARSE_NORMAL_CHOLESKY;
+    options.context = problem.context();
+    options.num_eliminate_blocks = num_eliminate_blocks;
+    options.dynamic_sparsity = false;
+    std::string error;
+    auto evaluator = Evaluator::Create(options, program, &error);
+    auto jacobian = evaluator->CreateJacobian();
+    EXPECT_EQ(jacobian, nullptr);
+  }
 }
 
 TEST(Evaluator, LargeProblemDoesNotCauseCrashCompressedRowJacobianWriter) {
   ProblemImpl problem;
-  std::vector<double> x(46345);
+  std::vector<double> x(500);
 
-  problem.AddResidualBlock(new HugeCostFunction, nullptr, x.data());
+  for (int i = 0; i < 10000; ++i) {
+    problem.AddResidualBlock(new LargeCostFunction, nullptr, x.data());
+  }
   Evaluator::Options options;
   // CGNR on CUDA_SPARSE is the only combination that triggers a
   // CompressedRowJacobianWriter.
@@ -719,6 +741,25 @@ TEST(Evaluator, LargeProblemDoesNotCauseCrashCompressedRowJacobianWriter) {
   auto evaluator = Evaluator::Create(options, program, &error);
   auto jacobian = evaluator->CreateJacobian();
   EXPECT_EQ(jacobian, nullptr);
+}
+
+TEST(Evaluator, SingleHugeBlockDoesNotOverflowJacobianWriters) {
+  ProblemImpl problem;
+  std::vector<double> x(46345);
+  problem.AddResidualBlock(new HugeCostFunction, nullptr, x.data());
+  auto program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  for (int num_eliminate_blocks : {0, 1}) {
+    Evaluator::Options options;
+    options.num_eliminate_blocks = num_eliminate_blocks;
+    BlockJacobianWriter writer(options, program);
+    EXPECT_EQ(writer.CreateJacobian(), nullptr);
+  }
+
+  Evaluator::Options options;
+  CompressedRowJacobianWriter writer(options, program);
+  EXPECT_EQ(writer.CreateJacobian(), nullptr);
 }
 
 }  // namespace internal

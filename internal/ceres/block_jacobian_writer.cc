@@ -31,7 +31,11 @@
 #include "ceres/block_jacobian_writer.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "absl/log/check.h"
@@ -72,23 +76,33 @@ bool BuildJacobianLayout(const Program& program,
   const std::vector<ResidualBlock*>& residual_blocks =
       program.residual_blocks();
 
-  // Iterate over all the active residual blocks and determine how many E blocks
-  // are there. This will determine where the F blocks start in the jacobian
-  // matrix. Also compute the number of jacobian blocks.
-  unsigned int f_block_pos = 0;
-  unsigned int num_jacobian_blocks = 0;
+  // Iterate over all the active residual blocks to count the number of
+  // jacobian blocks, the total number of entries, and the number of E-block
+  // entries (which determines where the F blocks start). Count in int64_t so
+  // we reject Jacobians that exceed INT_MAX entries or blocks before
+  // allocating layout storage or computing int offsets.
+  int64_t num_e_block_nonzeros = 0;
+  int64_t total_num_nonzeros = 0;
+  int64_t num_jacobian_blocks = 0;
   for (auto* residual_block : residual_blocks) {
-    const int num_residuals = residual_block->NumResiduals();
+    const int64_t num_residuals = residual_block->NumResiduals();
     const int num_parameter_blocks = residual_block->NumParameterBlocks();
 
-    // Advance f_block_pos over each E block for this residual.
     for (int j = 0; j < num_parameter_blocks; ++j) {
       ParameterBlock* parameter_block = residual_block->parameter_blocks()[j];
       if (!parameter_block->IsConstant()) {
         // Only count blocks for active parameters.
-        num_jacobian_blocks++;
+        ++num_jacobian_blocks;
+        const int64_t block_size =
+            num_residuals * parameter_block->TangentSize();
+        total_num_nonzeros += block_size;
+        if (total_num_nonzeros > std::numeric_limits<int>::max()) {
+          LOG(ERROR)
+              << "Overflow error. Too many entries in the Jacobian matrix.";
+          return false;
+        }
         if (parameter_block->index() < num_eliminate_blocks) {
-          f_block_pos += num_residuals * parameter_block->TangentSize();
+          num_e_block_nonzeros += block_size;
         }
       }
     }
@@ -99,15 +113,16 @@ bool BuildJacobianLayout(const Program& program,
     }
   }
 
-  // We now know that the E blocks are laid out starting at zero, and the F
-  // blocks are laid out starting at f_block_pos. Iterate over the residual
-  // blocks again, and this time fill the jacobian_layout array with the
-  // position information.
-
+  // We now know that the E blocks are laid out starting at zero, the F blocks
+  // are laid out starting at num_e_block_nonzeros, and all block sizes and
+  // offsets fit in int. Iterate over the residual blocks again and fill the
+  // jacobian_layout array with the position information.
   jacobian_layout->resize(program.NumResidualBlocks());
-  jacobian_layout_storage->resize(num_jacobian_blocks);
+  jacobian_layout_storage->resize(
+      static_cast<std::size_t>(num_jacobian_blocks));
 
   int e_block_pos = 0;
+  int f_block_pos = static_cast<int>(num_e_block_nonzeros);
   int* jacobian_pos = jacobian_layout_storage->data();
   std::vector<std::pair<int, int>> active_parameter_blocks;
   for (int i = 0; i < residual_blocks.size(); ++i) {
@@ -152,13 +167,8 @@ bool BuildJacobianLayout(const Program& program,
         jacobian_pos[k] = e_block_pos;
         e_block_pos += jacobian_block_size;
       } else {
-        jacobian_pos[k] = static_cast<int>(f_block_pos);
+        jacobian_pos[k] = f_block_pos;
         f_block_pos += jacobian_block_size;
-        if (f_block_pos > std::numeric_limits<int>::max()) {
-          LOG(ERROR)
-              << "Overflow error. Too many entries in the Jacobian matrix.";
-          return false;
-        }
       }
     }
     jacobian_pos += active_parameter_blocks.size();
