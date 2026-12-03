@@ -304,6 +304,17 @@ set_target_properties(ceres PROPERTIES
   VERSION ${CERES_VERSION}
   SOVERSION 4)
 
+if (BUILD_SHARED_LIBS)
+  # Allow installed shared libceres to locate co-installed shared dependencies
+  # (such as bundled libabsl_*) in the same directory without requiring
+  # LD_LIBRARY_PATH or DYLD_LIBRARY_PATH, matching Abseil's own INSTALL_RPATH.
+  if (APPLE)
+    set_property(TARGET ceres APPEND PROPERTY INSTALL_RPATH "@loader_path")
+  elseif (UNIX)
+    set_property(TARGET ceres APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
+  endif ()
+endif ()
+
 target_link_libraries(ceres
   PUBLIC ${CERES_LIBRARY_PUBLIC_DEPENDENCIES}
   PRIVATE ${CERES_LIBRARY_PRIVATE_DEPENDENCIES})
