@@ -108,8 +108,6 @@ set_source_files_properties(${CERES_INTERNAL_SCHUR_FILES} PROPERTIES
   SKIP_UNITY_BUILD_INCLUSION ON)
 
 if (_Ceres_FEATURE_SUITESPARSE)
-  # Define version information for use in Solver::FullReport.
-  add_definitions(-DCERES_SUITESPARSE_VERSION="${SuiteSparse_VERSION}")
   list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES SuiteSparse::CHOLMOD
     SuiteSparse::SPQR)
   # SuiteSparse::Partition only signals METIS support in CHOLMOD. Linking it
@@ -120,8 +118,6 @@ endif (_Ceres_FEATURE_SUITESPARSE)
 if (_Ceres_FEATURE_EIGEN_METIS OR
     (_Ceres_FEATURE_CHOLMOD_PARTITION AND
       SuiteSparse_CHOLMOD_NEEDS_EXTERNAL_METIS))
-  # Define version information for use in Solver::FullReport.
-  add_definitions(-DCERES_METIS_VERSION="${METIS_VERSION}")
   list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES METIS::METIS)
 endif ()
 
@@ -319,6 +315,22 @@ target_link_libraries(ceres
   PUBLIC ${CERES_LIBRARY_PUBLIC_DEPENDENCIES}
   PRIVATE ${CERES_LIBRARY_PRIVATE_DEPENDENCIES})
 
+if (NOT _Ceres_FEATURE_EIGEN_SPARSE)
+  target_compile_definitions(ceres PRIVATE EIGEN_MPL2_ONLY)
+endif()
+if (_Ceres_FEATURE_SUITESPARSE)
+  # Define version information for use in Solver::FullReport.
+  target_compile_definitions(ceres PRIVATE
+    CERES_SUITESPARSE_VERSION="${SuiteSparse_VERSION}")
+endif()
+if (_Ceres_FEATURE_EIGEN_METIS OR
+    (_Ceres_FEATURE_CHOLMOD_PARTITION AND
+      SuiteSparse_CHOLMOD_NEEDS_EXTERNAL_METIS))
+  # Define version information for use in Solver::FullReport.
+  target_compile_definitions(ceres PRIVATE
+    CERES_METIS_VERSION="${METIS_VERSION}")
+endif()
+
 # Add the Ceres headers to its target.
 #
 # Force the location containing the configured config.h to the front of the
@@ -384,7 +396,7 @@ if (BUILD_TESTING)
   endif (_Ceres_GTEST_TYPE STREQUAL SHARED_LIBRARY)
   unset(_Ceres_GTEST_TYPE)
 
-  macro (CERES_TEST NAME)
+  function (CERES_TEST NAME)
     add_executable(${NAME}_test ${NAME}_test.cc)
 
     # Pull in local headers from the generated test directories when ceres_test()
@@ -407,7 +419,7 @@ if (BUILD_TESTING)
     endif (TARGET SuiteSparse::SPQR)
 
     add_test(NAME ${NAME}_test COMMAND ${NAME}_test)
-  endmacro (CERES_TEST)
+  endfunction (CERES_TEST)
 
   ceres_test(accurate_norm)
   ceres_test(array_utils)
@@ -519,7 +531,7 @@ if (BUILD_TESTING)
 
 endif (BUILD_TESTING)
 
-macro(add_dependencies_to_benchmark BENCHMARK_TARGET)
+function(add_dependencies_to_benchmark BENCHMARK_TARGET)
   target_include_directories(${BENCHMARK_TARGET}
     PRIVATE ${Ceres_SOURCE_DIR}/internal)
   # Benchmarks include direct references/includes of private
@@ -534,7 +546,7 @@ macro(add_dependencies_to_benchmark BENCHMARK_TARGET)
     target_compile_options(${BENCHMARK_TARGET} PRIVATE
       "-mllvm" "-inlinehint-threshold=1000000" "-mno-outline")
   endif()
-endmacro()
+endfunction()
 
 if (_Ceres_FEATURE_BENCHMARKS)
   add_executable(evaluation_benchmark evaluation_benchmark.cc)

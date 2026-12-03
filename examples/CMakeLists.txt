@@ -50,7 +50,7 @@ add_executable(rosenbrock_numeric_diff rosenbrock_numeric_diff.cc)
 target_link_libraries(rosenbrock_numeric_diff PRIVATE absl::log_initialize Ceres::ceres)
 
 add_executable(curve_fitting_c curve_fitting.c)
-target_link_libraries(curve_fitting_c PRIVATE absl::log_initialize Ceres::ceres)
+target_link_libraries(curve_fitting_c PRIVATE Ceres::ceres)
 # Force CMake to link curve_fitting_c using the C++ linker.
 set_target_properties(curve_fitting_c PROPERTIES LINKER_LANGUAGE CXX)
 # As this is a C file #including <math.h> we have to explicitly add the math
@@ -67,7 +67,7 @@ add_executable(robust_curve_fitting robust_curve_fitting.cc)
 target_link_libraries(robust_curve_fitting PRIVATE absl::log_initialize Ceres::ceres)
 
 add_executable(simple_bundle_adjuster simple_bundle_adjuster.cc)
-target_link_libraries(simple_bundle_adjuster PRIVATE absl::log_initialize absl::time Ceres::ceres)
+target_link_libraries(simple_bundle_adjuster PRIVATE absl::log_initialize Ceres::ceres)
 
 add_executable(bicubic_interpolation bicubic_interpolation.cc)
 target_link_libraries(bicubic_interpolation PRIVATE absl::log_initialize Ceres::ceres)
@@ -100,7 +100,7 @@ target_link_libraries(circle_fit PRIVATE absl::log_initialize absl::flags absl::
 add_executable(bundle_adjuster
   bundle_adjuster.cc
   bal_problem.cc)
-target_link_libraries(bundle_adjuster PRIVATE absl::log_initialize absl::flags absl::flags_parse Ceres::ceres)
+target_link_libraries(bundle_adjuster PRIVATE absl::log_initialize absl::flags absl::flags_parse absl::time Ceres::ceres)
 
 if (BUILD_TESTING)
   add_executable(bal_problem_test

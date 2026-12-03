@@ -81,17 +81,19 @@ project(Ceres
   VERSION ${CERES_VERSION}
 )
 
-# Always build position-independent code (PIC), even when building Ceres as a
-# static library so that shared libraries can link against it, not just
-# executables (PIC does not apply on Windows). Global variable can be overridden
-# by the user whereas target properties can be not.
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${Ceres_BINARY_DIR}/bin)
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${Ceres_BINARY_DIR}/lib)
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${Ceres_BINARY_DIR}/lib)
-# Set postfixes for generated libraries based on buildtype.
-set(CMAKE_RELEASE_POSTFIX "")
-set(CMAKE_DEBUG_POSTFIX "-debug")
+if (PROJECT_IS_TOP_LEVEL)
+  # Always build position-independent code (PIC), even when building Ceres as a
+  # static library so that shared libraries can link against it, not just
+  # executables (PIC does not apply on Windows). Global variable can be
+  # overridden by the user whereas target properties cannot.
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${Ceres_BINARY_DIR}/bin)
+  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${Ceres_BINARY_DIR}/lib)
+  set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${Ceres_BINARY_DIR}/lib)
+  # Set postfixes for generated libraries based on buildtype.
+  set(CMAKE_RELEASE_POSTFIX "")
+  set(CMAKE_DEBUG_POSTFIX "-debug")
+endif()
 
 # Configure CMake checks and helper includes.
 include(AddCompileFlagsIfSupported)
@@ -130,11 +132,10 @@ cmake_dependent_option(WITH_CUDSS "Enable cuDSS support." ON
   "WITH_CUDA" OFF)
 option(WITH_CUSTOM_BLAS
   "Use handcoded BLAS routines (usually faster) instead of Eigen." ON)
-cmake_dependent_option(WITH_EIGENMETIS "Enable Eigen METIS support." ON
-  "NOT DEFINED WITH_EIGENSPARSE OR WITH_EIGENSPARSE" OFF)
-# The controlling option is declared later and defaults to ON.
 option(WITH_EIGENSPARSE
   "Enable Eigen as a sparse linear algebra library." ON)
+cmake_dependent_option(WITH_EIGENMETIS "Enable Eigen METIS support." ON
+  "WITH_EIGENSPARSE" OFF)
 # Apple considers the BLAS dsyrk_ symbol a private API and rejects iOS apps
 # that contain it.
 cmake_dependent_option(WITH_LAPACK
@@ -387,38 +388,38 @@ unset(CERES_COMPILE_OPTIONS)
 
 if (_Ceres_FEATURE_EIGEN_SPARSE)
   list(APPEND CERES_COMPILE_OPTIONS CERES_USE_EIGEN_SPARSE)
-else()
-  add_definitions(-DEIGEN_MPL2_ONLY)
 endif()
 
 if (_Ceres_FEATURE_CUDA)
   set(CUDAToolkit_DEPENDENCY
     "find_dependency(CUDAToolkit ${CUDAToolkit_VERSION})")
   enable_language(CUDA)
-  set(CMAKE_CUDA_ARCHITECTURES "")
-  if (CUDAToolkit_VERSION VERSION_LESS "13.0")
-    # Support Maxwell GPUs.
-    list(APPEND CMAKE_CUDA_ARCHITECTURES "50")
-    if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "8.0")
-      # Support Pascal GPUs.
-      list(APPEND CMAKE_CUDA_ARCHITECTURES "60")
+  if (NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    set(CMAKE_CUDA_ARCHITECTURES "")
+    if (CUDAToolkit_VERSION VERSION_LESS "13.0")
+      # Support Maxwell GPUs.
+      list(APPEND CMAKE_CUDA_ARCHITECTURES "50")
+      if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "8.0")
+        # Support Pascal GPUs.
+        list(APPEND CMAKE_CUDA_ARCHITECTURES "60")
+      endif()
+      if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "9.0")
+        # Support Volta GPUs.
+        list(APPEND CMAKE_CUDA_ARCHITECTURES "70")
+      endif()
     endif()
-    if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "9.0")
-      # Support Volta GPUs.
-      list(APPEND CMAKE_CUDA_ARCHITECTURES "70")
+    if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "10.0")
+      # Support Turing GPUs.
+      list(APPEND CMAKE_CUDA_ARCHITECTURES "75")
     endif()
-  endif()
-  if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "10.0")
-    # Support Turing GPUs.
-    list(APPEND CMAKE_CUDA_ARCHITECTURES "75")
-  endif()
-  if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "11.0")
-    # Support Ampere GPUs.
-    list(APPEND CMAKE_CUDA_ARCHITECTURES "80")
-  endif()
-  if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "12.0")
-    # Support Hopper GPUs.
-    list(APPEND CMAKE_CUDA_ARCHITECTURES "90")
+    if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "11.0")
+      # Support Ampere GPUs.
+      list(APPEND CMAKE_CUDA_ARCHITECTURES "80")
+    endif()
+    if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "12.0")
+      # Support Hopper GPUs.
+      list(APPEND CMAKE_CUDA_ARCHITECTURES "90")
+    endif()
   endif()
 
   if (WITH_CUDA STREQUAL "static")
@@ -525,19 +526,17 @@ endif (NOT WITH_CUSTOM_BLAS)
 #
 # The CACHE STRING logic here and elsewhere is needed to force CMake
 # to pay attention to the value of these variables.
-if (NOT CMAKE_BUILD_TYPE)
+if (PROJECT_IS_TOP_LEVEL AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   message(STATUS "No build type specified; defaulting to CMAKE_BUILD_TYPE=Release.")
   set(CMAKE_BUILD_TYPE Release CACHE STRING
     "Choose the type of build, options are: None Debug Release RelWithDebInfo MinSizeRel."
     FORCE)
-else (NOT CMAKE_BUILD_TYPE)
-  if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-    message(STATUS "\n=================================================================================")
-    message(STATUS "\nBuild type: Debug. Performance will be terrible!")
-    message(STATUS "Add -DCMAKE_BUILD_TYPE=Release to the CMake command line to get an optimized build.")
-    message(STATUS "\n=================================================================================")
-  endif (CMAKE_BUILD_TYPE STREQUAL "Debug")
-endif (NOT CMAKE_BUILD_TYPE)
+elseif (CMAKE_BUILD_TYPE STREQUAL "Debug")
+  message(STATUS "\n=================================================================================")
+  message(STATUS "\nBuild type: Debug. Performance will be terrible!")
+  message(STATUS "Add -DCMAKE_BUILD_TYPE=Release to the CMake command line to get an optimized build.")
+  message(STATUS "\n=================================================================================")
+endif()
 
 # After the tweaks for the compile settings, disable some warnings on MSVC.
 if (MSVC)
@@ -875,7 +874,7 @@ endif (TARGET ceres_cuda_kernels)
 export(TARGETS ${Ceres_EXPORT_TARGETS}
        NAMESPACE Ceres::
        FILE ${Ceres_BINARY_DIR}/CeresTargets.cmake)
-export(PACKAGE ${CMAKE_PROJECT_NAME})
+export(PACKAGE ${PROJECT_NAME})
 
 unset (Ceres_EXPORT_TARGETS)
 
