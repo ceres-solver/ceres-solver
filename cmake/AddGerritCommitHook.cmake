@@ -31,55 +31,58 @@
 
 # Set up the git hook to make Gerrit Change-Id: lines in commit messages.
 function(ADD_GERRIT_COMMIT_HOOK SOURCE_DIR BINARY_DIR)
-  if (NOT (EXISTS ${SOURCE_DIR} AND IS_DIRECTORY ${SOURCE_DIR}))
+  if (NOT (EXISTS "${SOURCE_DIR}" AND IS_DIRECTORY "${SOURCE_DIR}"))
     message(FATAL_ERROR "Specified SOURCE_DIR: ${SOURCE_DIR} does not exist, "
       "or is not a directory, cannot add Gerrit commit hook.")
   endif()
-  if (NOT (EXISTS ${BINARY_DIR} AND IS_DIRECTORY ${BINARY_DIR}))
+  if (NOT (EXISTS "${BINARY_DIR}" AND IS_DIRECTORY "${BINARY_DIR}"))
     message(FATAL_ERROR "Specified BINARY_DIR: ${BINARY_DIR} does not exist, "
       "or is not a directory, cannot add Gerrit commit hook.")
   endif()
-  unset (LOCAL_GIT_DIRECTORY)
-  if (EXISTS ${SOURCE_DIR}/.git)
-    if (IS_DIRECTORY ${SOURCE_DIR}/.git)
+  unset(LOCAL_GIT_DIRECTORY)
+  if (EXISTS "${SOURCE_DIR}/.git")
+    if (IS_DIRECTORY "${SOURCE_DIR}/.git")
       # .git directory can be found on Unix based system, or on Windows with
       # Git Bash (shipped with msysgit).
-      set (LOCAL_GIT_DIRECTORY ${SOURCE_DIR}/.git)
-    else(IS_DIRECTORY ${SOURCE_DIR}/.git)
-      # .git is a file, this means Ceres is a git submodule of another project
-      # and our .git file contains the path to the git directory which manages
-      # Ceres, so we should add the gerrit hook there.
-      file(READ ${SOURCE_DIR}/.git GIT_SUBMODULE_FILE_CONTENTS)
-      # Strip any trailing newline characters, s/t we get a valid path.
-      string(REGEX REPLACE "gitdir:[ ]*([^$].*)[\n].*" "${SOURCE_DIR}/\\1"
-        GIT_SUBMODULE_GIT_DIRECTORY_PATH "${GIT_SUBMODULE_FILE_CONTENTS}")
-      get_filename_component(GIT_SUBMODULE_GIT_DIRECTORY_PATH
-        "${GIT_SUBMODULE_GIT_DIRECTORY_PATH}" ABSOLUTE)
-      if (EXISTS ${GIT_SUBMODULE_GIT_DIRECTORY_PATH}
-          AND IS_DIRECTORY ${GIT_SUBMODULE_GIT_DIRECTORY_PATH})
-        set(LOCAL_GIT_DIRECTORY "${GIT_SUBMODULE_GIT_DIRECTORY_PATH}")
+      set(LOCAL_GIT_DIRECTORY "${SOURCE_DIR}/.git")
+    else()
+      # .git is a file (git submodule or git worktree) containing a gitdir:
+      # pointer to the actual git directory.
+      file(READ "${SOURCE_DIR}/.git" GIT_SUBMODULE_FILE_CONTENTS)
+      if (GIT_SUBMODULE_FILE_CONTENTS MATCHES "gitdir:[ \t]*([^\r\n]+)")
+        get_filename_component(GIT_SUBMODULE_GIT_DIRECTORY_PATH
+          "${CMAKE_MATCH_1}" ABSOLUTE BASE_DIR "${SOURCE_DIR}")
+        if (EXISTS "${GIT_SUBMODULE_GIT_DIRECTORY_PATH}"
+            AND IS_DIRECTORY "${GIT_SUBMODULE_GIT_DIRECTORY_PATH}")
+          set(LOCAL_GIT_DIRECTORY "${GIT_SUBMODULE_GIT_DIRECTORY_PATH}")
+        endif()
       endif()
     endif()
-  else (EXISTS ${SOURCE_DIR}/.git)
-    # TODO(keir) Add proper Windows support.
-  endif (EXISTS ${SOURCE_DIR}/.git)
+  endif()
 
-  if (EXISTS ${LOCAL_GIT_DIRECTORY})
-    if (NOT EXISTS ${LOCAL_GIT_DIRECTORY}/hooks/commit-msg)
-      # Hook installation is an internal setup detail.
-      message(DEBUG "Detected Ceres being used as a git submodule, adding "
-        "commit hook for Gerrit to: ${LOCAL_GIT_DIRECTORY}")
+  if (LOCAL_GIT_DIRECTORY AND EXISTS "${LOCAL_GIT_DIRECTORY}")
+    if (NOT EXISTS "${LOCAL_GIT_DIRECTORY}/hooks/commit-msg")
+      message(DEBUG "Adding commit hook for Gerrit to: ${LOCAL_GIT_DIRECTORY}")
       # Download the hook only if it is not already present.
-      file(DOWNLOAD https://ceres-solver-review.googlesource.com/tools/hooks/commit-msg
-        ${BINARY_DIR}/commit-msg)
-
-      # Make the downloaded file executable, since it is not by default.
-      file(COPY ${BINARY_DIR}/commit-msg
-        DESTINATION ${LOCAL_GIT_DIRECTORY}/hooks/
-        FILE_PERMISSIONS
-        OWNER_READ OWNER_WRITE OWNER_EXECUTE
-        GROUP_READ GROUP_WRITE GROUP_EXECUTE
-        WORLD_READ WORLD_EXECUTE)
-    endif (NOT EXISTS ${LOCAL_GIT_DIRECTORY}/hooks/commit-msg)
-  endif (EXISTS ${LOCAL_GIT_DIRECTORY})
+      file(DOWNLOAD
+        https://ceres-solver-review.googlesource.com/tools/hooks/commit-msg
+        "${BINARY_DIR}/commit-msg"
+        TIMEOUT 10
+        STATUS DOWNLOAD_STATUS)
+      list(GET DOWNLOAD_STATUS 0 DOWNLOAD_CODE)
+      if (DOWNLOAD_CODE EQUAL 0)
+        # Make the downloaded file executable, since it is not by default.
+        file(COPY "${BINARY_DIR}/commit-msg"
+          DESTINATION "${LOCAL_GIT_DIRECTORY}/hooks/"
+          FILE_PERMISSIONS
+          OWNER_READ OWNER_WRITE OWNER_EXECUTE
+          GROUP_READ GROUP_WRITE GROUP_EXECUTE
+          WORLD_READ WORLD_EXECUTE)
+      else()
+        file(REMOVE "${BINARY_DIR}/commit-msg")
+        list(GET DOWNLOAD_STATUS 1 DOWNLOAD_ERROR)
+        message(DEBUG "Failed to download Gerrit commit-msg hook: ${DOWNLOAD_ERROR}")
+      endif()
+    endif()
+  endif()
 endfunction()
