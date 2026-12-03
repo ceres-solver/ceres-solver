@@ -56,10 +56,8 @@ macro(enable_sanitizer)
   list(LENGTH MERGED_SANITIZERS COMBINED_LENGTH_NO_DUPLICATES)
   math(EXPR VALID_LENGTH "${COMBINED_LENGTH} - 1")
   if (COMBINED_LENGTH_NO_DUPLICATES LESS VALID_LENGTH)
-    include(PrettyPrintCMakeList)
-    pretty_print_cmake_list(REQUESTED_SANITIZERS ${ARGN})
-    pretty_print_cmake_list(
-      PRETTY_INCOMPATIBLE_SANITIZERS ${INCOMPATIBLE_SANITIZERS})
+    string(JOIN ", " REQUESTED_SANITIZERS ${ARGN})
+    string(JOIN ", " PRETTY_INCOMPATIBLE_SANITIZERS ${INCOMPATIBLE_SANITIZERS})
     message(FATAL_ERROR "Found incompatible sanitizers in requested set: "
       "${REQUESTED_SANITIZERS}. The following sanitizers are mutually "
       "exclusive: ${PRETTY_INCOMPATIBLE_SANITIZERS}")

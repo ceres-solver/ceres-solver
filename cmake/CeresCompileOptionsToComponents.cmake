@@ -29,39 +29,6 @@
 # Authors: alexs.mac@gmail.com (Alex Stewart)
 #
 
-# Conditionally add a value to the output list based on whether the specified
-# value is found in the input list.
-function(update_output_if_found INPUT_LIST_VAR OUTPUT_LIST_VAR ITEM_TO_FIND VAR_TO_COPY_IF_FOUND VAR_TO_COPY_IF_NOT_FOUND)
-  list(FIND ${INPUT_LIST_VAR} "${ITEM_TO_FIND}" HAVE_ITEM)
-  # list(FIND ..) returns -1 if the element was not in the list, but CMake
-  # interprets if (VAR) to be true if VAR is any non-zero number, even
-  # negative ones, hence we have to explicitly check for >= 0.
-  if (HAVE_ITEM GREATER -1)
-    list(APPEND ${OUTPUT_LIST_VAR} "${VAR_TO_COPY_IF_FOUND}")
-  else()
-    list(APPEND ${OUTPUT_LIST_VAR} "${VAR_TO_COPY_IF_NOT_FOUND}")
-  endif()
-  set(${OUTPUT_LIST_VAR} ${${OUTPUT_LIST_VAR}} PARENT_SCOPE)
-endfunction()
-
-# Helpers for update_output_if_found() to improve legibility when dealing with
-# USE_XXX & NO_XXX option types in ceres_compile_options_to_components().
-macro(add_to_output_if_found INPUT_LIST_VAR OUTPUT_LIST_VAR ITEM_TO_FIND VAR_TO_COPY_IF_FOUND)
-  update_output_if_found(${INPUT_LIST_VAR}
-    ${OUTPUT_LIST_VAR}
-    "${ITEM_TO_FIND}"
-    "${VAR_TO_COPY_IF_FOUND}"
-    "") # Copy nothing if not found.
-endmacro()
-
-macro(add_to_output_if_not_found INPUT_LIST_VAR OUTPUT_LIST_VAR ITEM_TO_FIND VAR_TO_COPY_IF_NOT_FOUND)
-  update_output_if_found(${INPUT_LIST_VAR}
-    ${OUTPUT_LIST_VAR}
-    "${ITEM_TO_FIND}"
-    "" # Copy nothing if found
-    "${VAR_TO_COPY_IF_NOT_FOUND}")
-endmacro()
-
 # Convert the Ceres compile options specified by: CURRENT_CERES_COMPILE_OPTIONS
 # into the corresponding list of Ceres components (names), which may be used in:
 # find_package(Ceres COMPONENTS <XXX>).
@@ -70,24 +37,32 @@ function(ceres_compile_options_to_components CURRENT_CERES_COMPILE_OPTIONS CERES
   # without having to specify explicitly which one, for each sparse library we
   # add the 'meta-module': SparseLinearAlgebraLibrary in addition to their own
   # module name.
-  add_to_output_if_found(CURRENT_CERES_COMPILE_OPTIONS ${CERES_COMPONENTS_VAR}
-    CERES_USE_EIGEN_SPARSE "EigenSparse;SparseLinearAlgebraLibrary")
-  add_to_output_if_not_found(CURRENT_CERES_COMPILE_OPTIONS ${CERES_COMPONENTS_VAR}
-    CERES_NO_LAPACK "LAPACK")
-  add_to_output_if_not_found(CURRENT_CERES_COMPILE_OPTIONS ${CERES_COMPONENTS_VAR}
-    CERES_NO_SUITESPARSE "SuiteSparse;SparseLinearAlgebraLibrary")
-  add_to_output_if_not_found(CURRENT_CERES_COMPILE_OPTIONS ${CERES_COMPONENTS_VAR}
-    CERES_NO_ACCELERATE_SPARSE "AccelerateSparse;SparseLinearAlgebraLibrary")
-  add_to_output_if_not_found(CURRENT_CERES_COMPILE_OPTIONS ${CERES_COMPONENTS_VAR}
-    CERES_NO_CUDA "CUDA")
-  add_to_output_if_not_found(CURRENT_CERES_COMPILE_OPTIONS ${CERES_COMPONENTS_VAR}
-    CERES_NO_CUDSS "cuDSS;SparseLinearAlgebraLibrary")
-  add_to_output_if_not_found(CURRENT_CERES_COMPILE_OPTIONS ${CERES_COMPONENTS_VAR}
-    CERES_RESTRICT_SCHUR_SPECIALIZATION "SchurSpecializations")
+  set(COMPONENTS)
+  if (CERES_USE_EIGEN_SPARSE IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
+    list(APPEND COMPONENTS EigenSparse SparseLinearAlgebraLibrary)
+  endif()
+  if (NOT CERES_NO_LAPACK IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
+    list(APPEND COMPONENTS LAPACK)
+  endif()
+  if (NOT CERES_NO_SUITESPARSE IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
+    list(APPEND COMPONENTS SuiteSparse SparseLinearAlgebraLibrary)
+  endif()
+  if (NOT CERES_NO_ACCELERATE_SPARSE IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
+    list(APPEND COMPONENTS AccelerateSparse SparseLinearAlgebraLibrary)
+  endif()
+  if (NOT CERES_NO_CUDA IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
+    list(APPEND COMPONENTS CUDA)
+  endif()
+  if (NOT CERES_NO_CUDSS IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
+    list(APPEND COMPONENTS cuDSS SparseLinearAlgebraLibrary)
+  endif()
+  if (NOT CERES_RESTRICT_SCHUR_SPECIALIZATION IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
+    list(APPEND COMPONENTS SchurSpecializations)
+  endif()
   # Multithreading is always available.
-  list(APPEND ${CERES_COMPONENTS_VAR} Multithreading)
+  list(APPEND COMPONENTS Multithreading)
   # Remove duplicates of SparseLinearAlgebraLibrary if multiple sparse backends
   # are present.
-  list(REMOVE_DUPLICATES ${CERES_COMPONENTS_VAR})
-  set(${CERES_COMPONENTS_VAR} "${${CERES_COMPONENTS_VAR}}" PARENT_SCOPE)
+  list(REMOVE_DUPLICATES COMPONENTS)
+  set(${CERES_COMPONENTS_VAR} "${COMPONENTS}" PARENT_SCOPE)
 endfunction()

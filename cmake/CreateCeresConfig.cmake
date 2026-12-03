@@ -28,10 +28,10 @@
 #
 # Author: alexs.mac@gmail.com (Alex Stewart)
 
-# This must take place outside of CONFIGURE_CERES_CONFIG() in order that
+# This must take place outside of CREATE_CERES_CONFIG() in order that
 # we can determine where *this* file is, and thus the relative path to
-# config.h.in.  Inside of CONFIGURE_CERES_CONFIG(), CMAKE_CURRENT_LIST_DIR
-# refers to the caller of CONFIGURE_CERES_CONFIG(), not this file.
+# config.h.in.  Inside of CREATE_CERES_CONFIG(), CMAKE_CURRENT_LIST_DIR
+# refers to the caller of CREATE_CERES_CONFIG(), not this file.
 set(CERES_CONFIG_IN_FILE "${CMAKE_CURRENT_LIST_DIR}/config.h.in")
 
 # CreateCeresConfig.cmake - Create the config.h for Ceres.
@@ -70,7 +70,7 @@ function(CREATE_CERES_CONFIG CURRENT_CERES_COMPILE_OPTIONS CERES_CONFIG_OUTPUT_D
 
   # Read all possible configurable compile options from config.h.in, this avoids
   # us having to hard-code in this file what the valid options are.
-  file(READ ${CERES_CONFIG_IN_FILE} CERES_CONFIG_IN_CONTENTS)
+  file(READ "${CERES_CONFIG_IN_FILE}" CERES_CONFIG_IN_CONTENTS)
   string(REGEX MATCHALL "@[^@ $]+@"
     ALL_CONFIGURABLE_CERES_OPTIONS "${CERES_CONFIG_IN_CONTENTS}")
   # Removing @ symbols at beginning and end of each option.
@@ -83,12 +83,7 @@ function(CREATE_CERES_CONFIG CURRENT_CERES_COMPILE_OPTIONS CERES_CONFIG_OUTPUT_D
   foreach (CERES_OPTION ${ALL_CONFIGURABLE_CERES_OPTIONS})
     # Try and find the option in the list of current compile options, if it
     # is present, then the option is enabled, otherwise it is disabled.
-    list(FIND CURRENT_CERES_COMPILE_OPTIONS ${CERES_OPTION} OPTION_ENABLED)
-
-    # list(FIND ..) returns -1 if the element was not in the list, but CMake
-    # interprets if (VAR) to be true if VAR is any non-zero number, even
-    # negative ones, hence we have to explicitly check for >= 0.
-    if (OPTION_ENABLED GREATER -1)
+    if (CERES_OPTION IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
       set(${CERES_OPTION} "#define ${CERES_OPTION}")
 
       # Remove the item from the list of current options so that we can identify
@@ -109,6 +104,6 @@ function(CREATE_CERES_CONFIG CURRENT_CERES_COMPILE_OPTIONS CERES_CONFIG_OUTPUT_D
       "${CURRENT_CERES_COMPILE_OPTIONS}")
   endif()
 
-  configure_file(${CERES_CONFIG_IN_FILE}
+  configure_file("${CERES_CONFIG_IN_FILE}"
     "${CERES_CONFIG_OUTPUT_DIRECTORY}/config.h" @ONLY)
 endfunction()

@@ -104,11 +104,9 @@ include(CheckLibraryExists)
 include(CMakeDependentOption)
 include(CMakePackageConfigHelpers)
 include(CreateCeresConfig)
-include(DetectBrokenStackCheckMacOSXcodePairing)
 include(EnableSanitizer)
 include(FeatureSummary)
 include(GNUInstallDirs)
-include(PrettyPrintCMakeList)
 
 function(ceres_register_found_package PACKAGE_NAME)
   set_property(GLOBAL APPEND PROPERTY PACKAGES_FOUND "${PACKAGE_NAME}")
@@ -196,13 +194,8 @@ set_property(GLOBAL PROPERTY FeatureSummary_PKG_TYPES
   REQUIRED RECOMMENDED OPTIONAL)
 
 check_cxx_compiler_flag(/bigobj HAVE_BIGOBJ)
-# Older versions of Clang (<= 2.9) do not support the 'return-type-c-linkage'
-# option, so check for its presence before adding it to the default flags set.
-check_cxx_compiler_flag("-Wno-return-type-c-linkage"
-                        HAVE_RETURN_TYPE_C_LINKAGE)
 check_library_exists(m pow "" HAVE_LIBM)
 
-detect_broken_stack_check_macos_xcode_pairing()
 enable_sanitizer(${WITH_SANITIZERS})
 
 if (BUILD_TESTING)
@@ -596,9 +589,7 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "Clang") # Matches Clang & AppleClang.
     set(CMAKE_CXX_FLAGS
       "${CMAKE_CXX_FLAGS} -Qunused-arguments -mllvm -inline-threshold=600")
   endif ()
-  if (HAVE_RETURN_TYPE_C_LINKAGE)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-return-type-c-linkage")
-  endif(HAVE_RETURN_TYPE_C_LINKAGE)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-return-type-c-linkage")
 endif ()
 
 add_compile_definitions($<$<BOOL:${WIN32}>:NOMINMAX>)
@@ -669,7 +660,6 @@ list(REMOVE_DUPLICATES _Ceres_CONFIG_DEPENDENCY_MODULES)
 set(_Ceres_FIND_MODULES
   "${Ceres_SOURCE_DIR}/cmake/FindAccelerateSparse.cmake"
   "${Ceres_SOURCE_DIR}/cmake/FindMETIS.cmake"
-  "${Ceres_SOURCE_DIR}/cmake/FindSphinx.cmake"
   "${Ceres_SOURCE_DIR}/cmake/FindSuiteSparse.cmake")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   ${_Ceres_FIND_MODULES})
