@@ -320,15 +320,12 @@ if (BUILD_TESTING)
   endif()
 endif(BUILD_TESTING)
 
-# IOS is defined iff using the iOS.cmake CMake toolchain to build a static
-# library for iOS.
 if (IOS)
-  message(VERBOSE "Building Ceres for iOS platform: ${IOS_PLATFORM}")
-
   # Ceres requires at least iOS 7.0+.
-  if (IOS_DEPLOYMENT_TARGET VERSION_LESS 7.0)
-    message(FATAL_ERROR "Unsupported iOS version: ${IOS_DEPLOYMENT_TARGET}, Ceres "
-      "requires at least iOS version 7.0")
+  if (CMAKE_OSX_DEPLOYMENT_TARGET
+      AND CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS 7.0)
+    message(FATAL_ERROR "Unsupported iOS version: ${CMAKE_OSX_DEPLOYMENT_TARGET}, "
+      "Ceres requires at least iOS version 7.0")
   endif()
 endif (IOS)
 

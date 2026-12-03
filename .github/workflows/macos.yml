@@ -82,9 +82,10 @@ jobs:
                 -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
                 -DCMAKE_C_COMPILER_LAUNCHER=$(which ccache) \
                 -DCMAKE_CXX_COMPILER_LAUNCHER=$(which ccache) \
-                -DCMAKE_TOOLCHAIN_FILE=${{github.workspace}}/cmake/iOS.cmake \
+                -DCMAKE_SYSTEM_NAME=iOS \
+                -DCMAKE_OSX_ARCHITECTURES=arm64 \
+                -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
                 -DEigen3_DIR=$(brew --prefix)/share/eigen3/cmake \
-                -DIOS_PLATFORM=OS \
                 -DCMAKE_INSTALL_PREFIX=${{github.workspace}}/install
 
       - name: Configure (Host)

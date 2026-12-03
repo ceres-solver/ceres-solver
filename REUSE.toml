@@ -19,12 +19,6 @@ SPDX-FileCopyrightText = "2025 Sergiu Deitsch"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "cmake/iOS.cmake"
-precedence = "closest"
-SPDX-FileCopyrightText = "2014 Bogdan Cristea and LTE Engineering Software, Kitware, Inc., Insight Software Consortium. All rights reserved."
-SPDX-License-Identifier = "BSD-3-Clause"
-
-[[annotations]]
 path = "examples/libmv_bundle_adjuster.cc"
 precedence = "closest"
 SPDX-FileCopyrightText = "2013 libmv authors"

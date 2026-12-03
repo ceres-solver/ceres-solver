@@ -505,24 +505,24 @@ iOS
    higher is recommended for modern Xcode toolchains).
 
 To build Ceres for iOS, clone Ceres with ``--recurse-submodules`` (or provide
-``Abseil`` for iOS via ``-Dabsl_DIR=...``) and instruct ``CMake`` to use the
-``cmake/iOS.cmake`` toolchain file:
+``Abseil`` for iOS via ``-Dabsl_DIR=...``) and use CMake's built-in iOS
+support:
 
 .. code-block:: bash
 
    cmake -S <PATH_TO_CERES_SOURCE> -B ceres-bin \
-     -DCMAKE_TOOLCHAIN_FILE=<PATH_TO_CERES_SOURCE>/cmake/iOS.cmake \
+     -DCMAKE_SYSTEM_NAME=iOS \
+     -DCMAKE_OSX_ARCHITECTURES=arm64 \
+     -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
      -DEigen3_DIR=/path/to/Eigen3Config.cmake \
-     -DIOS_PLATFORM=<PLATFORM> \
      -DBUILD_TESTING=OFF \
      -DBUILD_EXAMPLES=OFF \
      -DBUILD_BENCHMARKS=OFF
    cmake --build ceres-bin --config Release
 
-``PLATFORM`` can be ``OS`` (``iphoneos``, ``arm64``), ``SIMULATOR64``
-(``iphonesimulator``, ``x86_64``), or ``SIMULATOR`` (``iphonesimulator``,
-``i386``). See ``cmake/iOS.cmake`` for additional options such as
-``IOS_DEPLOYMENT_TARGET``.
+To target the iOS Simulator instead of a device, also pass
+``-DCMAKE_OSX_SYSROOT=iphonesimulator`` (with ``arm64`` on Apple Silicon or
+``x86_64`` on Intel Macs).
 
 After building, you will get ``libceres.a`` (and the required ``Abseil`` static
 libraries when built from the submodule), which you will need to link into your
