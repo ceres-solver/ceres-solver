@@ -67,6 +67,15 @@
 
 #include "Eigen/Core"
 
+// Optimizations that reassociate floating-point operations, such as those of
+// -ffast-math and /fp:fast, simplify the error-free transformations below to
+// zero and lose the compensation. Clang and MSVC evaluate the code between
+// these pragmas with precise semantics regardless of such options. GCC lacks
+// the pragma and relies on OptimizationBarrier instead.
+#if defined(__clang__) || defined(_MSC_VER)
+#pragma float_control(precise, on, push)
+#endif
+
 namespace ceres {
 
 namespace internal {
@@ -214,14 +223,67 @@ inline T MaximumMagnitude(T x, Args... args) noexcept {
   return maximum;
 }
 
+// Returns the value hidden from the optimizer of GCC, which then cannot
+// simplify the operations that produce and consume it by algebraic identities
+// that do not hold in floating-point arithmetic. The empty assembly statement
+// claims to modify the value in place, preferably in a vector register.
+template <typename T>
+inline T OptimizationBarrier(T value) noexcept {
+#if defined(__GNUC__) && !defined(__clang__)
+#if defined(__x86_64__) || defined(__i386__)
+  __asm__("" : "+g,x"(value));
+#elif defined(__aarch64__)
+  __asm__("" : "+g,w"(value));
+#else
+  __asm__("" : "+m"(value));
+#endif
+#endif
+  return value;
+}
+
+// The standard library may define the float and long double overloads of
+// std::fma and std::sqrt as inline functions outside the precise region above.
+// Their operations then keep the semantics of the translation unit, which
+// allow simplifying fma(-h, h, σ) with h = √σ to zero. Clang evaluates a
+// builtin with the semantics of the code that calls it instead.
+template <typename T>
+inline T FusedMultiplyAdd(T x, T y, T z) noexcept {
+#if defined(__clang__)
+  if constexpr (std::is_same_v<T, float>) {
+    return __builtin_fmaf(x, y, z);
+  } else if constexpr (std::is_same_v<T, double>) {
+    return __builtin_fma(x, y, z);
+  } else if constexpr (std::is_same_v<T, long double>) {
+    return __builtin_fmal(x, y, z);
+  }
+#endif
+  using std::fma;
+  return fma(x, y, z);
+}
+
+template <typename T>
+inline T SquareRoot(T x) noexcept {
+#if defined(__clang__)
+  if constexpr (std::is_same_v<T, float>) {
+    return __builtin_sqrtf(x);
+  } else if constexpr (std::is_same_v<T, double>) {
+    return __builtin_sqrt(x);
+  } else if constexpr (std::is_same_v<T, long double>) {
+    return __builtin_sqrtl(x);
+  }
+#endif
+  using std::sqrt;
+  return sqrt(x);
+}
+
 // Similar to Fast2Sum, but without requiring ordering or a specific radix.
 template <typename T>
-constexpr std::pair<T, T> TwoSum(T a, T b) noexcept {
-  const T s = a + b;
-  const T a_prime = s - b;
-  const T b_prime = s - a_prime;
-  const T delta_a = a - a_prime;
-  const T delta_b = b - b_prime;
+inline std::pair<T, T> TwoSum(T a, T b) noexcept {
+  const T s = OptimizationBarrier(a + b);
+  const T a_prime = OptimizationBarrier(s - b);
+  const T b_prime = OptimizationBarrier(s - a_prime);
+  const T delta_a = OptimizationBarrier(a - a_prime);
+  const T delta_b = OptimizationBarrier(b - b_prime);
   const T t = delta_a + delta_b;
   return std::make_pair(s, t);
 }
@@ -236,14 +298,10 @@ class SquaredNormAccumulator {
   // Starts the sums with the square of the first value and its exact rounding
   // error, saving the error-free transform of adding it to zero.
   explicit SquaredNormAccumulator(T value) : sum_of_squares_(value * value) {
-    using std::fma;
-
-    sum_of_squares_error_ = fma(value, value, -sum_of_squares_);
+    sum_of_squares_error_ = FusedMultiplyAdd(value, value, -sum_of_squares_);
   }
 
   void Add(T value) {
-    using std::fma;
-
     // Use 2MultFMA to recover the rounding error from squaring the value, and a
     // radix-independent error-free transform for the rounding error of the
     // sum. The rounding errors are small compared to the sum. Accumulating
@@ -251,17 +309,16 @@ class SquaredNormAccumulator {
     const T value_sq = value * value;
     const auto [sum, sum_error] = TwoSum(sum_of_squares_, value_sq);
     sum_of_squares_ = sum;
-    sum_of_squares_error_ += sum_error + fma(value, value, -value_sq);
+    sum_of_squares_error_ +=
+        sum_error + FusedMultiplyAdd(value, value, -value_sq);
   }
 
   // Computes √(σ + σ_e).
   T Norm() const {
-    using std::fma;
-    using std::sqrt;
-
     const T sum_of_squares = sum_of_squares_;
-    const T h = sqrt(sum_of_squares);
-    const T tau = sum_of_squares_error_ + fma(-h, h, sum_of_squares);
+    const T h = SquareRoot(sum_of_squares);
+    const T tau =
+        sum_of_squares_error_ + FusedMultiplyAdd(-h, h, sum_of_squares);
     // To solve h² = σ, Newton's correction term f/df is
     //
     //           h² − σ
@@ -269,25 +326,22 @@ class SquaredNormAccumulator {
     //            2⋅h
     //
     // The update h − δ_h adds its negation, (σ − h²) / (2⋅h).
-    return fma(tau / h, T(0.5), h);
+    return FusedMultiplyAdd(tau / h, T(0.5), h);
   }
 
   // Computes 1 / √(σ + σ_e). In addition to the requirements of the class, the
   // reciprocal norm must be at least Tiny() to keep the rounding error of its
   // square exact.
   T RNorm() const {
-    using std::fma;
-    using std::sqrt;
-
     const T sum_of_squares = sum_of_squares_;
     const T sum_of_squares_error = sum_of_squares_error_;
     const T r = T(1) / sum_of_squares;
     // Rounding error of the reciprocal, 1 − r⋅(σ + σ_e)
-    const T residual =
-        fma(-r, sum_of_squares_error, fma(-r, sum_of_squares, T(1)));
-    const T rho = sqrt(r);
+    const T residual = FusedMultiplyAdd(
+        -r, sum_of_squares_error, FusedMultiplyAdd(-r, sum_of_squares, T(1)));
+    const T rho = SquareRoot(r);
     // Rounding error of the square root, r − ρ²
-    const T tau = fma(-rho, rho, r);
+    const T tau = FusedMultiplyAdd(-rho, rho, r);
     // To solve 1/ρ² = σ, Newton's correction term g/dg is
     //
     //           ρ⋅(ρ²⋅σ − 1)
@@ -301,8 +355,8 @@ class SquaredNormAccumulator {
     //
     // The update combines both terms as in the compensated reciprocal square
     // root of [2], here applied to the sum of squares.
-    const T nu = fma(sum_of_squares, tau, residual) / T(2);
-    return fma(rho, nu, rho);
+    const T nu = FusedMultiplyAdd(sum_of_squares, tau, residual) / T(2);
+    return FusedMultiplyAdd(rho, nu, rho);
   }
 
  private:
@@ -600,5 +654,9 @@ inline auto AccurateRNorm(const Eigen::DenseBase<Derived>& x)
 }
 
 }  // namespace ceres
+
+#if defined(__clang__) || defined(_MSC_VER)
+#pragma float_control(pop)
+#endif
 
 #endif  // CERES_PUBLIC_ACCURATE_NORM_H_

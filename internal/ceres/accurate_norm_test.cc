@@ -824,3 +824,29 @@ TEST(AccurateNorm, DenseNormNonfiniteElements) {
   EXPECT_EQ(absl::bit_cast<std::uint64_t>(ceres::AccurateRNorm(not_a_number)),
             absl::bit_cast<std::uint64_t>(std::fabs(nan)));
 }
+
+// A square that exceeds the sum of the preceding squares requires the error of
+// their sum in full, not only the error of Fast2Sum, which assumes the larger
+// summand first. The expected values are correctly rounded and computed using
+// mpmath by the following shell command:
+//
+// python3 - <<EOF
+// from mpmath import mp, mpf, sqrt
+// mp.prec = 300
+// for u in (('0x1.142f5cd1fa786p-13', '0x1.2bfd1f661a5ap+7',
+//            '0x1.9fedba5935a16p-13'),
+//           ('0x1.34f261dcd558cp-27', '0x1.277156cc9b5b5p-5',
+//            '0x1.be50fa0dc4f6cp-18')):
+//     n = sqrt(sum(mpf(float.fromhex(x)) ** 2 for x in u))
+//     print(float(n).hex(), float(1 / n).hex())
+// EOF
+TEST(AccurateNorm, IsCorrectlyRoundedWhenLaterSquaresDominate) {
+  EXPECT_EQ(
+      ceres::AccurateNorm(
+          0x1.142f5cd1fa786p-13, 0x1.2bfd1f661a5ap+7, 0x1.9fedba5935a16p-13),
+      0x1.2bfd1f661bf98p+7);
+  EXPECT_EQ(
+      ceres::AccurateRNorm(
+          0x1.34f261dcd558cp-27, 0x1.277156cc9b5b5p-5, 0x1.be50fa0dc4f6cp-18),
+      0x1.bba562eec2613p+4);
+}

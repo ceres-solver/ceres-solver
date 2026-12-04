@@ -415,6 +415,52 @@ if (BUILD_TESTING)
   endfunction (CERES_TEST)
 
   ceres_test(accurate_norm)
+
+  # The compensated arithmetic of AccurateNorm must survive optimizations that
+  # reassociate floating-point operations. Compiling its tests a second time
+  # with such optimizations checks that. Finite math is excluded because it
+  # rules out the infinities and NaNs the tests pass. Without optimization, the
+  # compiler applies none of these simplifications and the test passes
+  # regardless of the protection. Hence, the test runs in optimized
+  # configurations only.
+  set(_Ceres_OPTIMIZED_CONFIGURATIONS RELEASE RELWITHDEBINFO MINSIZEREL)
+  string(TOUPPER "${CMAKE_BUILD_TYPE}" _Ceres_BUILD_TYPE)
+  get_property(_Ceres_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+
+  if (_Ceres_MULTI_CONFIG OR _Ceres_BUILD_TYPE IN_LIST
+      _Ceres_OPTIMIZED_CONFIGURATIONS)
+    add_executable(accurate_norm_fast_math_test accurate_norm_test.cc)
+    target_link_libraries(accurate_norm_fast_math_test PRIVATE test_util
+      GTest::gmock_main)
+
+    if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL MSVC)
+      target_compile_options(accurate_norm_fast_math_test PRIVATE /fp:fast)
+
+      if (CMAKE_CXX_COMPILER_ID STREQUAL Clang)
+        target_compile_options(accurate_norm_fast_math_test PRIVATE
+          /clang:-fno-finite-math-only)
+      endif (CMAKE_CXX_COMPILER_ID STREQUAL Clang)
+    else (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL MSVC)
+      target_compile_options(accurate_norm_fast_math_test PRIVATE -ffast-math
+        -fno-finite-math-only)
+    endif (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL MSVC)
+
+    # Multi-config generators select the configuration when running the tests.
+    if (_Ceres_MULTI_CONFIG)
+      add_test(NAME accurate_norm_fast_math_test
+        COMMAND accurate_norm_fast_math_test
+        CONFIGURATIONS Release RelWithDebInfo MinSizeRel)
+    else (_Ceres_MULTI_CONFIG)
+      add_test(NAME accurate_norm_fast_math_test
+        COMMAND accurate_norm_fast_math_test)
+    endif (_Ceres_MULTI_CONFIG)
+  endif (_Ceres_MULTI_CONFIG OR _Ceres_BUILD_TYPE IN_LIST
+    _Ceres_OPTIMIZED_CONFIGURATIONS)
+
+  unset(_Ceres_MULTI_CONFIG)
+  unset(_Ceres_BUILD_TYPE)
+  unset(_Ceres_OPTIMIZED_CONFIGURATIONS)
+
   ceres_test(array_utils)
   ceres_test(array_selector)
   ceres_test(autodiff)

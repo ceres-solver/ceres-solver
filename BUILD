@@ -190,6 +190,38 @@ TEST_DEPS = [
     deps = TEST_DEPS,
 ) for test_name in CERES_TESTS]
 
+config_setting(
+    name = "optimized",
+    values = {"compilation_mode": "opt"},
+)
+
+# The compensated arithmetic of AccurateNorm must survive optimizations that
+# reassociate floating-point operations. Finite math is excluded because it
+# rules out the infinities and NaNs the tests pass. Without optimization, the
+# compiler applies none of these simplifications and the test passes
+# regardless of the protection. Hence, the test runs in optimized builds only.
+cc_test(
+    name = "accurate_norm_fast_math_test",
+    timeout = "short",
+    srcs = ["internal/ceres/accurate_norm_test.cc"],
+    target_compatible_with = select({
+        ":optimized": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    copts = select({
+        "@rules_cc//cc/compiler:msvc-cl": ["/fp:fast"],
+        "@rules_cc//cc/compiler:clang-cl": [
+            "/fp:fast",
+            "/clang:-fno-finite-math-only",
+        ],
+        "//conditions:default": [
+            "-ffast-math",
+            "-fno-finite-math-only",
+        ],
+    }),
+    deps = TEST_DEPS,
+)
+
 # Instantiate all the bundle adjustment tests. These are separate to
 # parallelize the execution of the tests; otherwise the tests take a long time.
 #
