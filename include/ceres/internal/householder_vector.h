@@ -33,10 +33,12 @@
 
 // IWYU pragma: private
 
+#include <cmath>
 #include <limits>
 
 #include "Eigen/Core"
 #include "absl/log/check.h"
+#include "ceres/accurate_norm.h"
 
 namespace ceres::internal {
 
@@ -45,6 +47,13 @@ namespace ceres::internal {
 // vector as pivot instead of first. This computes the vector v with v(n) = 1
 // and beta such that H = I - beta * v * v^T is orthogonal and
 // H * x = ||x||_2 * e_n.
+//
+// With s = ||x(1:n-1)||_2 and mu = ||x||_2, the pivot is v_n = x_n - mu. The
+// computation uses these norms instead of their squares so that it neither
+// overflows nor underflows, and it avoids the cancellation in x_n - mu for a
+// positive x_n by expanding v_n = -s^2 / (x_n + mu). Computing
+// beta = 2 / ||v||_2^2 from the normalized v instead of from s keeps H
+// orthogonal even if s is subnormal and has lost precision.
 //
 // NOTE: Some versions of MSVC have trouble deducing the type of v if
 // you do not specify all the template arguments explicitly.
@@ -57,32 +66,60 @@ void ComputeHouseholderVector(const XVectorType& x,
   CHECK_GT(x.rows(), 1);
   CHECK_EQ(x.rows(), v->rows());
 
-  Scalar sigma = x.head(x.rows() - 1).squaredNorm();
-  *v = x;
-  (*v)(v->rows() - 1) = Scalar(1.0);
+  using std::fpclassify;
 
-  *beta = Scalar(0.0);
-  const Scalar& x_pivot = x(x.rows() - 1);
-
-  if (sigma <= Scalar(std::numeric_limits<double>::epsilon())) {
-    if (x_pivot < Scalar(0.0)) {
-      *beta = Scalar(2.0);
+  // A head of fixed size lets Eigen unroll the loops over its coefficients.
+  const auto head = [](auto& vector) {
+    if constexpr (N == Eigen::Dynamic) {
+      return vector.head(vector.rows() - 1);
+    } else {
+      return vector.template head<N - 1>();
     }
+  };
+
+  const Eigen::Index n = x.rows();
+  const Scalar s = AccurateNorm(head(x));
+  const Scalar x_pivot = x(n - 1);
+  const Scalar mu = AccurateNorm(s, x_pivot);
+
+  *v = x;
+  (*v)(n - 1) = Scalar(1.0);
+
+  // The reflection of the zero vector is arbitrary. The identity keeps it.
+  if (fpclassify(mu) == FP_ZERO) {
+    *beta = Scalar(0.0);
     return;
   }
 
-  const Scalar mu = sqrt(x_pivot * x_pivot + sigma);
-  Scalar v_pivot = Scalar(1.0);
-
   if (x_pivot <= Scalar(0.0)) {
-    v_pivot = x_pivot - mu;
+    // Both terms of x_n - mu are nonpositive, which leaves no cancellation and
+    // gives |v_n| >= mu >= s. Dividing by mu first keeps the factor
+    // x_n / mu - 1 within [-2, -1], whereas x_n - mu overflows once |x_n|
+    // exceeds half the largest finite value.
+    head(*v) /= mu;
+    head(*v) /= x_pivot / mu - Scalar(1.0);
   } else {
-    v_pivot = -sigma / (x_pivot + mu);
+    // A head below the rounding error of x_n leaves x already aligned with e_n
+    // to working precision. The identity then reflects it, and a zero head
+    // keeps v' * y as small as y_n for any y. The check also bounds
+    // (x_n + mu) / s and thus ||v||_2 by about 2 / epsilon.
+    if (s <= std::numeric_limits<Scalar>::epsilon() * x_pivot) {
+      head(*v).setZero();
+      *beta = Scalar(0.0);
+      return;
+    }
+
+    // Dividing x(1:n-1) by v_n = -s^2 / (x_n + mu) in two bounded factors
+    // avoids the underflow of s^2. Dividing x_n and mu by s separately avoids
+    // the overflow of x_n + mu once x_n exceeds half the largest finite value,
+    // since both quotients are bounded by about 1 / epsilon.
+    head(*v) /= s;
+    head(*v) *= -(x_pivot / s + mu / s);
   }
 
-  *beta = Scalar(2.0) * v_pivot * v_pivot / (sigma + v_pivot * v_pivot);
-
-  v->head(v->rows() - 1) /= v_pivot;
+  // The square of ||v(1:n-1)||_2 cannot overflow because of its bound, and
+  // squares that underflow are negligible compared to v_n^2 = 1.
+  *beta = Scalar(2.0) / (Scalar(1.0) + head(*v).squaredNorm());
 }
 
 template <typename XVectorType, typename Derived>
