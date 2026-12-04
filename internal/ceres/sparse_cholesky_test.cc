@@ -30,6 +30,7 @@
 
 #include "ceres/sparse_cholesky.h"
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <random>
@@ -193,6 +194,72 @@ TEST_P(SparseCholeskyTest, FactorAndSolve) {
                                    prng);
     }
   }
+}
+
+TEST_P(SparseCholeskyTest, FactorizeAfterNumericalFailure) {
+  const Param param = GetParam();
+  const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type =
+      std::get<0>(param);
+  const bool use_single_precision = std::get<1>(param);
+  const OrderingType ordering_type = std::get<2>(param);
+  const bool use_block_structure = std::get<3>(param);
+
+  LinearSolver::Options sparse_cholesky_options;
+#ifndef CERES_NO_CUDSS
+  ContextImpl context;
+  sparse_cholesky_options.context = &context;
+  std::string error;
+  ASSERT_TRUE(context.InitCuda(&error)) << error;
+#endif  // CERES_NO_CUDSS
+
+  sparse_cholesky_options.sparse_linear_algebra_library_type =
+      sparse_linear_algebra_library_type;
+  sparse_cholesky_options.ordering_type = ordering_type;
+  sparse_cholesky_options.max_num_refinement_iterations = 0;
+  sparse_cholesky_options.use_mixed_precision_solves = use_single_precision;
+
+  auto sparse_cholesky = SparseCholesky::Create(sparse_cholesky_options);
+  const CompressedRowSparseMatrix::StorageType storage_type =
+      sparse_cholesky->StorageType();
+
+  std::mt19937 prng;
+  auto m = CreateRandomFullRankMatrix(5, 1, 5, 0.5, prng);
+  auto inner_product_computer = InnerProductComputer::Create(*m, storage_type);
+  inner_product_computer->Compute();
+  CompressedRowSparseMatrix* lhs = inner_product_computer->mutable_result();
+  if (!use_block_structure) {
+    lhs->mutable_row_blocks()->clear();
+    lhs->mutable_col_blocks()->clear();
+  }
+
+  const std::vector<double> spd_values(lhs->values(),
+                                       lhs->values() + lhs->num_nonzeros());
+  Vector rhs = Vector::Random(lhs->num_rows());
+  Vector expected(lhs->num_rows());
+  ASSERT_TRUE(SolveUsingDenseCholesky(*lhs, rhs, &expected));
+
+  // Zero out all entries so the matrix has the same sparsity pattern but is
+  // singular, forcing a numerical factorization failure across both LL^T and
+  // LDL^T backends.
+  std::fill_n(lhs->mutable_values(), lhs->num_nonzeros(), 0.0);
+  std::string message;
+  EXPECT_EQ(sparse_cholesky->Factorize(lhs, &message),
+            LinearSolverTerminationType::FAILURE);
+
+  // Restore the SPD values and verify that the same SparseCholesky instance
+  // can factorize and solve without error.
+  std::copy(spd_values.begin(), spd_values.end(), lhs->mutable_values());
+  Vector actual(lhs->num_rows());
+  ASSERT_EQ(
+      sparse_cholesky->FactorAndSolve(lhs, rhs.data(), actual.data(), &message),
+      LinearSolverTerminationType::SUCCESS)
+      << message;
+
+  const double kTolerance =
+      (use_single_precision ? std::numeric_limits<float>::epsilon()
+                            : std::numeric_limits<double>::epsilon()) *
+      20;
+  EXPECT_THAT(actual, RelativeNormNear(expected, kTolerance));
 }
 
 namespace {

@@ -221,15 +221,12 @@ class CERES_NO_EXPORT CudaSparseCholeskyImpl final : public SparseCholesky {
       return factorize_result_ = LinearSolverTerminationType::FATAL_ERROR;
     }
 
-    // If, after previous attempt to factorize, cudssDataGet(CUDSS_DATA_INFO)
-    // returned a numerical error, such error will be preserved by cuDSS 0.3.0
-    // and returned by cudssDataGet(CUDSS_DATA_INFO) even after correctly
-    // factorizeable matrix is provided. Such behaviour forces us to reset a
-    // cudssData_t object (managed by CudssContext) and to loose a result of
-    // anylyze stage, thus we have to perform analyze one more time.
-    // TODO: do not re-perform analyze in case of failed factorization numerics
+    // Re-run symbolic analysis only if it has not succeeded yet or if a
+    // previous factorization hit a fatal error. Numerical failures
+    // (non-positive minors) reset CUDSS_DATA_INFO below so cudssData_t and the
+    // symbolic analysis can be reused on the next attempt.
     if (analyze_result_ != LinearSolverTerminationType::SUCCESS ||
-        factorize_result_ != LinearSolverTerminationType::SUCCESS) {
+        factorize_result_ == LinearSolverTerminationType::FATAL_ERROR) {
       analyze_result_ = Analyze(lhs, message);
       if (analyze_result_ != LinearSolverTerminationType::SUCCESS) {
         return analyze_result_;
@@ -249,7 +246,7 @@ class CERES_NO_EXPORT CudaSparseCholeskyImpl final : public SparseCholesky {
                      cudss_rhs_.Get()),
         "cudssExecute with CUDSS_PHASE_FACTORIZATION failed");
 
-    int cudss_data_info;
+    int cudss_data_info = 0;
     CUDSS_STATUS_OK_OR_RETURN_FATAL_ERROR(
         GetCudssDataInfo(cudss_data_info),
         "cudssDataGet with CUDSS_DATA_INFO failed");
@@ -261,6 +258,12 @@ class CERES_NO_EXPORT CudaSparseCholeskyImpl final : public SparseCholesky {
     }
 
     if (cudss_data_info > 0) {
+      CUDSS_STATUS_OK_OR_RETURN_FATAL_ERROR(
+          ResetCudssDataInfo(), "cudssDataSet with CUDSS_DATA_INFO failed");
+      *message =
+          "cuDSS factorization failed: matrix is not positive definite "
+          "(non-positive minor at reordered index " +
+          std::to_string(cudss_data_info) + ").";
       return factorize_result_ = LinearSolverTerminationType::FAILURE;
     }
 
@@ -291,13 +294,15 @@ class CERES_NO_EXPORT CudaSparseCholeskyImpl final : public SparseCholesky {
 
     ConvertAndCopyToHost(x_d_, x_h_.data(), solution);
 
-    int cudss_data_info;
+    int cudss_data_info = 0;
     CUDSS_STATUS_OK_OR_RETURN_FATAL_ERROR(
         GetCudssDataInfo(cudss_data_info),
         "cudssDataGet with CUDSS_DATA_INFO failed");
     const auto solve_status = static_cast<cudssStatus_t>(cudss_data_info);
 
     if (solve_status != CUDSS_STATUS_SUCCESS) {
+      CUDSS_STATUS_OK_OR_RETURN_FATAL_ERROR(
+          ResetCudssDataInfo(), "cudssDataSet with CUDSS_DATA_INFO failed");
       return LinearSolverTerminationType::FAILURE;
     }
 
@@ -321,6 +326,16 @@ class CERES_NO_EXPORT CudaSparseCholeskyImpl final : public SparseCholesky {
     return CUDSS_STATUS_SUCCESS;
   }
 
+  cudssStatus_t ResetCudssDataInfo() {
+    CHECK_NE(cudss_context_.get(), nullptr);
+    int zero = 0;
+    return cudssDataSet(context_->cudss_handle_,
+                        cudss_context_->solver_data_,
+                        CUDSS_DATA_INFO,
+                        &zero,
+                        sizeof(zero));
+  }
+
   LinearSolverTerminationType Analyze(const CompressedRowSparseMatrix* lhs,
                                       std::string* message) {
     if (auto status = SetupCudssMatrices(lhs, message);
@@ -331,12 +346,6 @@ class CERES_NO_EXPORT CudaSparseCholeskyImpl final : public SparseCholesky {
     lhs_rows_d_.CopyFromCpu(lhs->rows(), lhs->num_rows() + 1);
     lhs_cols_d_.CopyFromCpu(lhs->cols(), lhs->num_nonzeros());
 
-    // Analyze and factorization results are stored in cudssData_t (managed by
-    // CudssContext). Given that cuDSS 0.3.0 does not reset it's error state in
-    // case of failed numerics at factorization stage, we have to reset
-    // cudssData_t and to recompute an analyze stage while trying to factorize a
-    // rescaled matrix with the same structure.
-    // TODO: move creation of CudssContext to ctor of CudaSparseCholeskyImpl
     cudss_context_ = std::make_unique<CudssContext>(context_->cudss_handle_);
 
     CUDSS_STATUS_OK_OR_RETURN_FATAL_ERROR(
