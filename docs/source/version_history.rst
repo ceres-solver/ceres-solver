@@ -23,9 +23,9 @@ New Features
 #. Mixed precision solves + iterative refinement when using ``SUITE_SPARSE``
    as the sparse linear algebra library. (Sameer Agarwal)
 #. Added ``AccurateNorm`` and ``AccurateRNorm`` for overflow and underflow safe
-   variadic norms accurate to nearly full working precision. Their Jet
-   derivatives are defined wherever the norm is nonzero, unlike those of nested
-   two-argument norms. (Sergiu Deitsch)
+   norms of several values or of Eigen vectors and matrices, accurate to nearly
+   full working precision. Their Jet derivatives are defined wherever the norm
+   is nonzero, unlike those of nested two-argument norms. (Sergiu Deitsch)
 #. Simplify instantiation of cost functions and their functors by forwarding
    functor constructor arguments directly, and add ``std::unique_ptr`` and
    ``Ownership`` constructors across cost and first-order functions.

@@ -60,9 +60,12 @@
 #define CERES_PUBLIC_ACCURATE_NORM_H_
 
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <type_traits>
 #include <utility>
+
+#include "Eigen/Core"
 
 namespace ceres {
 
@@ -119,10 +122,10 @@ constexpr T PowerOfTwo(int exponent) noexcept {
 }
 
 // Computes ⌈log₂(n)⌉ for a positive n.
-constexpr int CeilLog2(int n) noexcept {
+constexpr int CeilLog2(std::int64_t n) noexcept {
   int result = 0;
 
-  while ((1 << result) < n) {
+  while ((std::int64_t{1} << result) < n) {
     ++result;
   }
 
@@ -161,7 +164,7 @@ struct AccurateNormTraits {
   // Upper bound of the range for num_arguments arguments. Each square is then
   // at most 𝛽^(e_max − ⌈log₂(num_arguments)⌉) such that the sum of the squares
   // cannot overflow.
-  static constexpr T UnscaledMaximum(int num_arguments) noexcept {
+  static constexpr T UnscaledMaximum(std::int64_t num_arguments) noexcept {
     constexpr int e_max = std::numeric_limits<T>::max_exponent - 1;
     return PowerOfTwo<T>((e_max - CeilLog2(num_arguments)) / 2);
   }
@@ -179,7 +182,8 @@ struct AccurateNormTraits {
   // error of its square exact. Larger arguments make the rounding error inexact
   // even though the sum of their squares does not overflow. The norm is at most
   // the largest magnitude times 𝛽^⌈⌈log₂(num_arguments)⌉/2⌉ ≥ √num_arguments.
-  static constexpr T ReciprocalUnscaledMaximum(int num_arguments) noexcept {
+  static constexpr T ReciprocalUnscaledMaximum(
+      std::int64_t num_arguments) noexcept {
     return T{1} / (Tiny() * PowerOfTwo<T>((CeilLog2(num_arguments) + 1) / 2));
   }
 };
@@ -222,92 +226,256 @@ constexpr std::pair<T, T> TwoSum(T a, T b) noexcept {
   return std::make_pair(s, t);
 }
 
-// Computes the sum of squares x^2 + y^2 + ... as the rounded sum and its
-// rounding error.
-template <typename T, typename... Args>
-inline std::pair<T, T> UnscaledAccurateSquaredNormWithError(T x,
-                                                            T y,
-                                                            Args... args) {
-  using std::fma;
+// Accumulates the squares of values as their rounded sum σ and the rounding
+// error σ_e of that sum. The values must be finite and scaled such that the
+// sum of their squares does not overflow and the rounding errors of all squares
+// that affect the result are exact.
+template <typename T>
+class SquaredNormAccumulator {
+ public:
+  // Starts the sums with the square of the first value and its exact rounding
+  // error, saving the error-free transform of adding it to zero.
+  explicit SquaredNormAccumulator(T value) : sum_of_squares_(value * value) {
+    using std::fma;
 
-  // Use 2MultFMA to recover the rounding error from squaring x.
-  T sum_of_squares = x * x;
-  T sum_of_squares_error = fma(x, x, -sum_of_squares);
+    sum_of_squares_error_ = fma(value, value, -sum_of_squares_);
+  }
 
-  // Add the remaining squares using a radix-independent error-free transform.
-  // The rounding errors are small compared to the sum. Accumulating them using
-  // plain additions is therefore sufficient.
-  const auto accumulate = [&sum_of_squares, &sum_of_squares_error](T value) {
+  void Add(T value) {
+    using std::fma;
+
+    // Use 2MultFMA to recover the rounding error from squaring the value, and a
+    // radix-independent error-free transform for the rounding error of the
+    // sum. The rounding errors are small compared to the sum. Accumulating
+    // them using plain additions is therefore sufficient.
     const T value_sq = value * value;
-    const auto [sum, sum_error] = TwoSum(sum_of_squares, value_sq);
-    sum_of_squares = sum;
-    sum_of_squares_error += sum_error + fma(value, value, -value_sq);
-  };
+    const auto [sum, sum_error] = TwoSum(sum_of_squares_, value_sq);
+    sum_of_squares_ = sum;
+    sum_of_squares_error_ += sum_error + fma(value, value, -value_sq);
+  }
 
-  accumulate(y);
-  (accumulate(args), ...);
+  // Computes √(σ + σ_e).
+  T Norm() const {
+    using std::fma;
+    using std::sqrt;
 
-  return std::make_pair(sum_of_squares, sum_of_squares_error);
+    const T sum_of_squares = sum_of_squares_;
+    const T h = sqrt(sum_of_squares);
+    const T tau = sum_of_squares_error_ + fma(-h, h, sum_of_squares);
+    // To solve h² = σ, Newton's correction term f/df is
+    //
+    //           h² − σ
+    //     δ_h = ────── .
+    //            2⋅h
+    //
+    // The update h − δ_h adds its negation, (σ − h²) / (2⋅h).
+    return fma(tau / h, T(0.5), h);
+  }
+
+  // Computes 1 / √(σ + σ_e). In addition to the requirements of the class, the
+  // reciprocal norm must be at least Tiny() to keep the rounding error of its
+  // square exact.
+  T RNorm() const {
+    using std::fma;
+    using std::sqrt;
+
+    const T sum_of_squares = sum_of_squares_;
+    const T sum_of_squares_error = sum_of_squares_error_;
+    const T r = T(1) / sum_of_squares;
+    // Rounding error of the reciprocal, 1 − r⋅(σ + σ_e)
+    const T residual =
+        fma(-r, sum_of_squares_error, fma(-r, sum_of_squares, T(1)));
+    const T rho = sqrt(r);
+    // Rounding error of the square root, r − ρ²
+    const T tau = fma(-rho, rho, r);
+    // To solve 1/ρ² = σ, Newton's correction term g/dg is
+    //
+    //           ρ⋅(ρ²⋅σ − 1)
+    //     δ_ρ = ──────────── .
+    //                 2
+    //
+    // The update ρ − δ_ρ adds its negation, ρ⋅(1 − ρ²⋅σ) / 2, through the final
+    // fused multiply-add. Both rounding errors contribute to
+    //
+    //     1 − ρ²⋅σ = (1 − r⋅σ) + σ⋅(r − ρ²).
+    //
+    // The update combines both terms as in the compensated reciprocal square
+    // root of [2], here applied to the sum of squares.
+    const T nu = fma(sum_of_squares, tau, residual) / T(2);
+    return fma(rho, nu, rho);
+  }
+
+ private:
+  T sum_of_squares_;
+  T sum_of_squares_error_;
+};
+
+// Computes the norm of values whose largest magnitude is maximum. The bound
+// unscaled_maximum is AccurateNormTraits<T>::UnscaledMaximum() for the number
+// of values, passed in so that it can be a constant expression. The function
+// unscaled_norm(scale) computes the norm of the values multiplied by scale with
+// a SquaredNormAccumulator.
+template <typename T, typename UnscaledNorm>
+inline T ScaledAccurateNorm(T maximum,
+                            T unscaled_maximum,
+                            UnscaledNorm unscaled_norm) {
+  using std::fpclassify;
+  using std::isfinite;
+
+  if (!isfinite(maximum)) {
+    return maximum;
+  }
+
+  if (fpclassify(maximum) == FP_ZERO) {
+    return 0;
+  }
+
+  // Multiplying by a radix power rounds exactly as std::scalbn does.
+  constexpr int exponent = AccurateNormTraits<T>::ScaleExponent();
+  constexpr T down = PowerOfTwo<T>(exponent);
+  constexpr T up = PowerOfTwo<T>(-exponent);
+
+  // Rescale only if the largest magnitude is outside the range where rescaling
+  // cannot change the result. Rescaling moves the largest magnitude into that
+  // range. Arguments that underflow or whose squares have inexact rounding
+  // errors after scaling down are negligible compared to the largest one.
+  // Scaling up makes the rounding errors of all squares exact, including those
+  // of subnormal arguments. Selecting the scale before a single call of
+  // unscaled_norm keeps one inlined copy of the accumulation.
+  T scale{1};
+  T unscale{1};
+
+  if (maximum > unscaled_maximum) {
+    scale = down;
+    unscale = up;
+  } else if (maximum < AccurateNormTraits<T>::UnscaledMinimum()) {
+    scale = up;
+    unscale = down;
+  }
+
+  return unscaled_norm(scale) * unscale;
 }
 
-// Computes sqrt(x^2 + y^2 + ...) without checking the arguments. The arguments
-// must be finite and scaled such that the sum of their squares does not
-// overflow and the rounding errors of all squares that affect the result are
-// exact. Not intended to be invoked by users.
-template <typename T, typename... Args>
-inline T UnscaledAccurateNorm(T x, T y, Args... args) {
-  using std::fma;
-  using std::sqrt;
+// Computes the reciprocal norm of values whose largest magnitude is maximum.
+// The bound reciprocal_unscaled_maximum is
+// AccurateNormTraits<T>::ReciprocalUnscaledMaximum() for the number of values.
+// The function unscaled_rnorm(scale) computes the reciprocal norm of the values
+// multiplied by scale with a SquaredNormAccumulator.
+template <typename T, typename UnscaledRNorm>
+inline T ScaledAccurateRNorm(T maximum,
+                             T reciprocal_unscaled_maximum,
+                             UnscaledRNorm unscaled_rnorm) {
+  using std::fpclassify;
+  using std::isinf;
+  using std::isnan;
 
-  // In the following, σ denotes the sum of squares and σ_e its rounding error.
-  const auto [sum_of_squares, sum_of_squares_error] =
-      UnscaledAccurateSquaredNormWithError(x, y, args...);
-  const T h = sqrt(sum_of_squares);
-  const T tau = sum_of_squares_error + fma(-h, h, sum_of_squares);
-  // To solve h² = σ, Newton's correction term f/df is
-  //
-  //           h² − σ
-  //     δ_h = ────── .
-  //            2⋅h
-  //
-  // The update h − δ_h adds its negation, (σ − h²) / (2⋅h).
-  return fma(tau / h, T(0.5), h);
+  if (isinf(maximum)) {
+    return 0;
+  }
+
+  if (isnan(maximum)) {
+    return maximum;
+  }
+
+  if (fpclassify(maximum) == FP_ZERO) {
+    return std::numeric_limits<T>::quiet_NaN();
+  }
+
+  // Multiplying by a radix power rounds exactly as std::scalbn does.
+  constexpr int exponent = AccurateNormTraits<T>::ScaleExponent();
+  constexpr T down = PowerOfTwo<T>(exponent);
+  constexpr T up = PowerOfTwo<T>(-exponent);
+
+  // Rescale as in ScaledAccurateNorm, but apply the scale to the reciprocal
+  // instead of its inverse. The reciprocal of the rescaled arguments cannot
+  // overflow or underflow because the rescaled largest magnitude is bounded.
+  T scale{1};
+
+  if (maximum > reciprocal_unscaled_maximum) {
+    scale = down;
+  } else if (maximum < AccurateNormTraits<T>::UnscaledMinimum()) {
+    // Only a largest magnitude below Tiny() requires the larger power to make
+    // the rounding errors of the squares of subnormal arguments exact. Scaling
+    // a larger magnitude by that power could exceed
+    // ReciprocalUnscaledMaximum(). Scaling by 𝛽^p instead suffices to reach
+    // UnscaledMinimum().
+    scale = maximum < AccurateNormTraits<T>::Tiny()
+                ? up
+                : PowerOfTwo<T>(std::numeric_limits<T>::digits);
+  }
+
+  return unscaled_rnorm(scale) * scale;
 }
 
-// Computes 1 / sqrt(x^2 + y^2 + ...) without checking the arguments. In
-// addition to the requirements of UnscaledAccurateNorm, the reciprocal norm
-// must be at least Tiny() to keep the rounding error of its square exact. Not
-// intended to be invoked by users.
-template <typename T, typename... Args>
-inline T UnscaledAccurateRNorm(T x, T y, Args... args) {
-  using std::fma;
-  using std::sqrt;
+// Computes a bound of AccurateNormTraits<T> for the number of coefficients of
+// values, as a constant expression if the number is fixed at compile time.
+template <typename Values, typename Bound>
+inline typename Values::Scalar DenseBound(const Values& values, Bound bound) {
+  if constexpr (Values::SizeAtCompileTime != Eigen::Dynamic) {
+    constexpr typename Values::Scalar kBound = bound(Values::SizeAtCompileTime);
+    return kBound;
+  } else {
+    return bound(values.size());
+  }
+}
 
-  // In the following, σ denotes the sum of squares and σ_e its rounding error.
-  const auto [sum_of_squares, sum_of_squares_error] =
-      UnscaledAccurateSquaredNormWithError(x, y, args...);
-  const T r = T(1) / sum_of_squares;
-  // Rounding error of the reciprocal, 1 − r⋅(σ + σ_e)
-  const T residual =
-      fma(-r, sum_of_squares_error, fma(-r, sum_of_squares, T(1)));
-  const T rho = sqrt(r);
-  // Rounding error of the square root, r − ρ²
-  const T tau = fma(-rho, rho, r);
-  // To solve 1/ρ² = σ, Newton's correction term g/dg is
-  //
-  //           ρ⋅(ρ²⋅σ − 1)
-  //     δ_ρ = ──────────── .
-  //                 2
-  //
-  // The update ρ − δ_ρ adds its negation, ρ⋅(1 − ρ²⋅σ) / 2, through the final
-  // fused multiply-add. Both rounding errors contribute to
-  //
-  //     1 − ρ²⋅σ = (1 − r⋅σ) + σ⋅(r − ρ²).
-  //
-  // The update combines both terms as in the compensated reciprocal square
-  // root of [2], here applied to the sum of squares.
-  const T nu = fma(sum_of_squares, tau, residual) / T(2);
-  return fma(rho, nu, rho);
+// Evaluates an expression whose coefficients are not stored in memory, such as
+// a product, once. Objects with direct access to their coefficients, such as
+// matrices, maps and blocks of them, are used without a copy.
+template <typename Derived>
+inline decltype(auto) EvaluateCoefficients(const Eigen::DenseBase<Derived>& x) {
+  if constexpr ((Derived::Flags & Eigen::DirectAccessBit) != 0) {
+    return x.derived();
+  } else {
+    return x.derived().eval();
+  }
+}
+
+// Invokes f for each coefficient of values in column-major order, starting at
+// the coefficient with the linear index first, which is either 0 or 1.
+template <typename Values, typename Function>
+inline void ForEachCoefficient(const Values& values,
+                               Eigen::Index first,
+                               Function f) {
+  for (Eigen::Index j = 0; j < values.cols(); ++j) {
+    for (Eigen::Index i = j == 0 ? first : 0; i < values.rows(); ++i) {
+      f(values.coeff(i, j));
+    }
+  }
+}
+
+// Determines the largest magnitude of the coefficients with the conventions of
+// MaximumMagnitude.
+template <typename Values>
+inline typename Values::Scalar DenseMaximumMagnitude(const Values& values) {
+  using T = typename Values::Scalar;
+  using std::fabs;
+  using std::fmax;
+  using std::isinf;
+  using std::isnan;
+
+  bool infinite = false;
+  bool not_a_number = false;
+  T maximum{0};
+  ForEachCoefficient(values, 0, [&infinite, &not_a_number, &maximum](T value) {
+    infinite = infinite || isinf(value);
+    not_a_number = not_a_number || isnan(value);
+    maximum = fmax(maximum, T(fabs(value)));
+  });
+
+  if (infinite) {
+    return std::numeric_limits<T>::infinity();
+  }
+
+  if (not_a_number) {
+    // Arithmetic operations propagate the payload of a NaN operand.
+    T sum{0};
+    ForEachCoefficient(
+        values, 0, [&sum](T value) { sum = sum + T(fabs(value)); });
+    return sum;
+  }
+
+  return maximum;
 }
 
 }  // namespace internal
@@ -322,44 +490,16 @@ inline auto AccurateNorm(T a, T b, Args... args)
     -> std::enable_if_t<std::is_floating_point_v<T> &&
                             (std::is_same_v<T, Args> && ...),
                         T> {
-  using std::fpclassify;
-  using std::isfinite;
-
   const T maximum = internal::MaximumMagnitude(a, b, args...);
-
-  if (!isfinite(maximum)) {
-    return maximum;
-  }
-
-  if (fpclassify(maximum) == FP_ZERO) {
-    return 0;
-  }
-
-  using internal::AccurateNormTraits;
-  using internal::PowerOfTwo;
-  using internal::UnscaledAccurateNorm;
-
-  constexpr int num_arguments = 2 + sizeof...(Args);
-  // Multiplying by a radix power rounds exactly as std::scalbn does.
-  constexpr int exponent = AccurateNormTraits<T>::ScaleExponent();
-  constexpr T down = PowerOfTwo<T>(exponent);
-  constexpr T up = PowerOfTwo<T>(-exponent);
-
-  // Rescale only if the largest magnitude is outside the range where rescaling
-  // cannot change the result. Rescaling moves the largest magnitude into that
-  // range. Arguments that underflow or whose squares have inexact rounding
-  // errors after scaling down are negligible compared to the largest one.
-  // Scaling up makes the rounding errors of all squares exact, including those
-  // of subnormal arguments.
-  if (maximum > AccurateNormTraits<T>::UnscaledMaximum(num_arguments)) {
-    return UnscaledAccurateNorm(a * down, b * down, args * down...) * up;
-  }
-
-  if (maximum < AccurateNormTraits<T>::UnscaledMinimum()) {
-    return UnscaledAccurateNorm(a * up, b * up, args * up...) * down;
-  }
-
-  return UnscaledAccurateNorm(a, b, args...);
+  constexpr T kBound =
+      internal::AccurateNormTraits<T>::UnscaledMaximum(2 + sizeof...(Args));
+  return internal::ScaledAccurateNorm(
+      maximum, kBound, [a, b, args...](T scale) {
+        internal::SquaredNormAccumulator<T> accumulator(a * scale);
+        accumulator.Add(b * scale);
+        (accumulator.Add(args * scale), ...);
+        return accumulator.Norm();
+      });
 }
 
 // Computes the Euclidean norm of two or more arithmetic values after promoting
@@ -380,55 +520,17 @@ inline auto AccurateRNorm(T a, T b, Args... args)
     -> std::enable_if_t<std::is_floating_point_v<T> &&
                             (std::is_same_v<T, Args> && ...),
                         T> {
-  using std::fpclassify;
-  using std::isinf;
-  using std::isnan;
-
   const T maximum = internal::MaximumMagnitude(a, b, args...);
-
-  if (isinf(maximum)) {
-    return 0;
-  }
-
-  if (isnan(maximum)) {
-    return maximum;
-  }
-
-  if (fpclassify(maximum) == FP_ZERO) {
-    return std::numeric_limits<T>::quiet_NaN();
-  }
-
-  using internal::AccurateNormTraits;
-  using internal::PowerOfTwo;
-  using internal::UnscaledAccurateRNorm;
-
-  constexpr int num_arguments = 2 + sizeof...(Args);
-  // Multiplying by a radix power rounds exactly as std::scalbn does.
-  constexpr int exponent = AccurateNormTraits<T>::ScaleExponent();
-  constexpr T down = PowerOfTwo<T>(exponent);
-  constexpr T up = PowerOfTwo<T>(-exponent);
-
-  // Rescale as in AccurateNorm, but apply the scale to the reciprocal instead
-  // of its inverse. The reciprocal of the rescaled arguments cannot overflow or
-  // underflow because the rescaled largest magnitude is bounded.
-  if (maximum >
-      AccurateNormTraits<T>::ReciprocalUnscaledMaximum(num_arguments)) {
-    return UnscaledAccurateRNorm(a * down, b * down, args * down...) * down;
-  }
-
-  if (maximum < AccurateNormTraits<T>::UnscaledMinimum()) {
-    // Only a largest magnitude below Tiny() requires the larger power to make
-    // the rounding errors of the squares of subnormal arguments exact. Scaling
-    // a larger magnitude by that power could exceed
-    // ReciprocalUnscaledMaximum(). Scaling by 𝛽^p instead suffices to reach
-    // UnscaledMinimum().
-    const T scale = maximum < AccurateNormTraits<T>::Tiny()
-                        ? up
-                        : PowerOfTwo<T>(std::numeric_limits<T>::digits);
-    return UnscaledAccurateRNorm(a * scale, b * scale, args * scale...) * scale;
-  }
-
-  return UnscaledAccurateRNorm(a, b, args...);
+  constexpr T kBound =
+      internal::AccurateNormTraits<T>::ReciprocalUnscaledMaximum(
+          2 + sizeof...(Args));
+  return internal::ScaledAccurateRNorm(
+      maximum, kBound, [a, b, args...](T scale) {
+        internal::SquaredNormAccumulator<T> accumulator(a * scale);
+        accumulator.Add(b * scale);
+        (accumulator.Add(args * scale), ...);
+        return accumulator.RNorm();
+      });
 }
 
 // Computes the reciprocal of the Euclidean norm of two or more arithmetic
@@ -439,6 +541,62 @@ inline internal::Promote_t<T, U, Args...> AccurateRNorm(T a,
                                                         Args... args) {
   using PromotedType = internal::Promote_t<T, U, Args...>;
   return AccurateRNorm(PromotedType(a), PromotedType(b), PromotedType(args)...);
+}
+
+// Computes the Euclidean norm of the coefficients of a vector, or the Frobenius
+// norm of a matrix, with the accuracy and conventions of the variadic
+// AccurateNorm. The norm of an empty object is zero. Expressions without direct
+// access to their coefficients are evaluated once.
+template <typename Derived>
+inline auto AccurateNorm(const Eigen::DenseBase<Derived>& x)
+    -> std::enable_if_t<std::is_floating_point_v<typename Derived::Scalar>,
+                        typename Derived::Scalar> {
+  using T = typename Derived::Scalar;
+  const auto& values = internal::EvaluateCoefficients(x);
+  return internal::ScaledAccurateNorm(
+      internal::DenseMaximumMagnitude(values),
+      internal::DenseBound(
+          values,
+          [](std::int64_t size) constexpr {
+            return internal::AccurateNormTraits<T>::UnscaledMaximum(size);
+          }),
+      [&values](T scale) {
+        // A nonzero largest magnitude implies at least one coefficient.
+        internal::SquaredNormAccumulator<T> accumulator(values.coeff(0, 0) *
+                                                        scale);
+        internal::ForEachCoefficient(values, 1, [&accumulator, scale](T value) {
+          accumulator.Add(value * scale);
+        });
+        return accumulator.Norm();
+      });
+}
+
+// Computes the reciprocal of the norm that the dense AccurateNorm computes,
+// with the accuracy and conventions of the variadic AccurateRNorm. The
+// reciprocal norm of an empty object is NaN.
+template <typename Derived>
+inline auto AccurateRNorm(const Eigen::DenseBase<Derived>& x)
+    -> std::enable_if_t<std::is_floating_point_v<typename Derived::Scalar>,
+                        typename Derived::Scalar> {
+  using T = typename Derived::Scalar;
+  const auto& values = internal::EvaluateCoefficients(x);
+  return internal::ScaledAccurateRNorm(
+      internal::DenseMaximumMagnitude(values),
+      internal::DenseBound(
+          values,
+          [](std::int64_t size) constexpr {
+            return internal::AccurateNormTraits<T>::ReciprocalUnscaledMaximum(
+                size);
+          }),
+      [&values](T scale) {
+        // A nonzero largest magnitude implies at least one coefficient.
+        internal::SquaredNormAccumulator<T> accumulator(values.coeff(0, 0) *
+                                                        scale);
+        internal::ForEachCoefficient(values, 1, [&accumulator, scale](T value) {
+          accumulator.Add(value * scale);
+        });
+        return accumulator.RNorm();
+      });
 }
 
 }  // namespace ceres

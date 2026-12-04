@@ -35,7 +35,9 @@
 #include <cstdint>
 #include <limits>
 #include <type_traits>
+#include <utility>
 
+#include "Eigen/Core"
 #include "absl/base/casts.h"
 #include "absl/strings/str_format.h"
 #include "gmock/gmock.h"
@@ -349,8 +351,7 @@ TEST(AccurateNorm, VariadicReciprocalNormOfMixedSigns) {
 }
 
 TEST(AccurateNorm, VariadicNormAccuracy) {
-  EXPECT_THAT(ceres::AccurateNorm(1.0, 1.0, 1.0),
-              MaxNumUlp(kSqrt3<double>, 0));
+  EXPECT_THAT(ceres::AccurateNorm(1.0, 1.0, 1.0), MaxNumUlp(kSqrt3<double>, 0));
 
   // Combination exposing a difference of at least two ULPs in inaccurate
   // implementations found by random search.
@@ -688,4 +689,138 @@ TEST(AccurateNorm, PreservesNaNPayloadOfAnyArgument) {
             absl::bit_cast<std::uint64_t>(expected));
   EXPECT_EQ(absl::bit_cast<std::uint64_t>(last),
             absl::bit_cast<std::uint64_t>(expected));
+}
+
+// Magnitudes that take the dense overloads through every scaling branch.
+constexpr double kDenseMagnitudes[] = {1e-310, 1e-160, 1.0, 1e150, 1e300};
+
+TEST(AccurateNorm, DenseNormMatchesVariadicNorm) {
+  for (const double magnitude : kDenseMagnitudes) {
+    SCOPED_TRACE(absl::StrFormat("magnitude %g", magnitude));
+    const Eigen::Vector4d x(
+        0.1 * magnitude, -0.7 * magnitude, 1.3 * magnitude, -2.9 * magnitude);
+    const Eigen::VectorXd dynamic = x;
+
+    const double expected = ceres::AccurateNorm(x[0], x[1], x[2], x[3]);
+    EXPECT_EQ(ceres::AccurateNorm(x), expected);
+    EXPECT_EQ(ceres::AccurateNorm(dynamic), expected);
+  }
+}
+
+TEST(AccurateNorm, DenseRNormMatchesVariadicRNorm) {
+  for (const double magnitude : kDenseMagnitudes) {
+    SCOPED_TRACE(absl::StrFormat("magnitude %g", magnitude));
+    const Eigen::Vector4d x(
+        0.1 * magnitude, -0.7 * magnitude, 1.3 * magnitude, -2.9 * magnitude);
+    const Eigen::VectorXd dynamic = x;
+
+    const double expected = ceres::AccurateRNorm(x[0], x[1], x[2], x[3]);
+    EXPECT_EQ(ceres::AccurateRNorm(x), expected);
+    EXPECT_EQ(ceres::AccurateRNorm(dynamic), expected);
+  }
+}
+
+TYPED_TEST(AccurateNormTest, DenseNormMatchesVariadicNorm) {
+  using Vector = Eigen::Matrix<TypeParam, 3, 1>;
+  const Vector x(TypeParam(0.3), TypeParam(-1.7), TypeParam(2.1));
+
+  EXPECT_EQ(ceres::AccurateNorm(x), ceres::AccurateNorm(x[0], x[1], x[2]));
+  EXPECT_EQ(ceres::AccurateRNorm(x), ceres::AccurateRNorm(x[0], x[1], x[2]));
+}
+
+TEST(AccurateNorm, DenseNormOfMatrixIsFrobeniusNorm) {
+  Eigen::Matrix2d m;
+  m << 0.3, -1.7, 2.1, 4.9;
+
+  EXPECT_EQ(ceres::AccurateNorm(m),
+            ceres::AccurateNorm(m(0, 0), m(1, 0), m(0, 1), m(1, 1)));
+  EXPECT_EQ(ceres::AccurateRNorm(m),
+            ceres::AccurateRNorm(m(0, 0), m(1, 0), m(0, 1), m(1, 1)));
+}
+
+TEST(AccurateNorm, DenseNormOfExpressions) {
+  const Eigen::Vector3d x(0.3, -1.7, 2.1);
+
+  EXPECT_EQ(ceres::AccurateNorm(2.0 * x),
+            ceres::AccurateNorm(2.0 * x[0], 2.0 * x[1], 2.0 * x[2]));
+  EXPECT_EQ(ceres::AccurateNorm(x.head<2>()), ceres::AccurateNorm(x[0], x[1]));
+  EXPECT_EQ(ceres::AccurateRNorm(x.tail(2)), ceres::AccurateRNorm(x[1], x[2]));
+}
+
+TEST(AccurateNorm, DenseNormOfStridedMap) {
+  const double values[] = {0.3, 99.0, -1.7, 99.0, 2.1};
+  const Eigen::Map<const Eigen::Vector3d, 0, Eigen::InnerStride<2>> x(values);
+
+  EXPECT_EQ(ceres::AccurateNorm(x), ceres::AccurateNorm(0.3, -1.7, 2.1));
+  EXPECT_EQ(ceres::AccurateRNorm(x), ceres::AccurateRNorm(0.3, -1.7, 2.1));
+}
+
+TEST(AccurateNorm, DenseNormOfEmptyAndSingleElementVectors) {
+  constexpr double kValue = -3.0;
+  const Eigen::VectorXd empty;
+  const Eigen::Matrix<double, 1, 1> single(kValue);
+
+  EXPECT_EQ(ceres::AccurateNorm(empty), 0.0);
+  EXPECT_THAT(ceres::AccurateRNorm(empty), IsNan());
+  EXPECT_EQ(ceres::AccurateNorm(single), -kValue);
+  EXPECT_EQ(ceres::AccurateRNorm(single), 1.0 / -kValue);
+}
+
+template <typename Vector, std::size_t... Indices>
+double VariadicNorm(const Vector& x, std::index_sequence<Indices...>) {
+  return ceres::AccurateNorm(x[Indices]...);
+}
+
+template <typename Vector, std::size_t... Indices>
+double VariadicRNorm(const Vector& x, std::index_sequence<Indices...>) {
+  return ceres::AccurateRNorm(x[Indices]...);
+}
+
+// The elements reach the unscaled range of two arguments, which exceeds the
+// unscaled range of 16 elements. Without rescaling, the sum of their squares
+// overflows and the rounding errors of the reciprocal norm become inexact.
+TEST(AccurateNorm, DenseNormRescalesByNumberOfElements) {
+  using Traits = ceres::internal::AccurateNormTraits<double>;
+  constexpr int kSize = 16;
+  constexpr int kNumSamples = 32;
+  constexpr int kFewerElements = 2;
+  constexpr double kSmallestFraction = 0.5;
+  const auto indices = std::make_index_sequence<kSize>{};
+
+  for (int sample = 0; sample < kNumSamples; ++sample) {
+    SCOPED_TRACE(absl::StrFormat("sample %d", sample));
+    // Varying the smallest element varies the rounding of the norm.
+    const double fraction =
+        kSmallestFraction + sample * (1 - kSmallestFraction) / kNumSamples;
+    const Eigen::Matrix<double, kSize, 1> unit =
+        Eigen::Matrix<double, kSize, 1>::LinSpaced(fraction, 1);
+
+    const Eigen::Matrix<double, kSize, 1> fixed =
+        Traits::UnscaledMaximum(kFewerElements) * unit;
+    const Eigen::VectorXd dynamic = fixed;
+    const double expected = VariadicNorm(fixed, indices);
+    EXPECT_EQ(ceres::AccurateNorm(fixed), expected);
+    EXPECT_EQ(ceres::AccurateNorm(dynamic), expected);
+
+    const Eigen::Matrix<double, kSize, 1> fixed_reciprocal =
+        Traits::ReciprocalUnscaledMaximum(kFewerElements) * unit;
+    const Eigen::VectorXd dynamic_reciprocal = fixed_reciprocal;
+    const double expected_reciprocal = VariadicRNorm(fixed_reciprocal, indices);
+    EXPECT_EQ(ceres::AccurateRNorm(fixed_reciprocal), expected_reciprocal);
+    EXPECT_EQ(ceres::AccurateRNorm(dynamic_reciprocal), expected_reciprocal);
+  }
+}
+
+TEST(AccurateNorm, DenseNormNonfiniteElements) {
+  constexpr double kInfinity = std::numeric_limits<double>::infinity();
+  const double nan = std::copysign(std::nan("12345"), -1.0);
+  const Eigen::Vector3d infinite(nan, kInfinity, 1.0);
+  const Eigen::Vector3d not_a_number(1.0, nan, 2.0);
+
+  EXPECT_EQ(ceres::AccurateNorm(infinite), kInfinity);
+  EXPECT_EQ(ceres::AccurateRNorm(infinite), 0.0);
+  EXPECT_EQ(absl::bit_cast<std::uint64_t>(ceres::AccurateNorm(not_a_number)),
+            absl::bit_cast<std::uint64_t>(std::fabs(nan)));
+  EXPECT_EQ(absl::bit_cast<std::uint64_t>(ceres::AccurateRNorm(not_a_number)),
+            absl::bit_cast<std::uint64_t>(std::fabs(nan)));
 }
