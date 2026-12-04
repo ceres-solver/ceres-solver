@@ -91,6 +91,11 @@ Backward Incompatible API Changes
    a deprecation warning; link against ``Ceres::ceres`` instead. (Sergiu
    Deitsch)
 #. Support for 32-bit MinGW has been removed. (Sergiu Deitsch)
+#. Dividing a ``Jet`` divides its scalar part and derivatives directly instead
+   of multiplying them by the reciprocal of the divisor, so that the quotient
+   rounds like scalar division. Division is slower as a result. For a scalar
+   divisor ``s``, multiplying by its reciprocal, as in ``x * (1.0 / s)``,
+   trades this accuracy for the previous speed. (Sergiu Deitsch)
 
 
 Bug Fixes & Minor Changes

@@ -260,9 +260,10 @@ struct Jet {
   }
 
   EIGEN_STRONG_INLINE Jet<T, N>& operator/=(const Jet<T, N>& y) {
-    const T y_a_inverse = T(1.0) / y.a;
-    a *= y_a_inverse;
-    v = (v - a * y.v) * y_a_inverse;
+    // Copy the divisor since y may alias *this.
+    const T y_a = y.a;
+    a /= y_a;
+    v = (v - a * y.v) / y_a;
     return *this;
   }
 
@@ -284,9 +285,10 @@ struct Jet {
   }
 
   EIGEN_STRONG_INLINE Jet<T, N>& operator/=(const T& s) {
-    const T s_inverse = T(1.0) / s;
-    a *= s_inverse;
-    v *= s_inverse;
+    // Copy the divisor since s may alias a.
+    const T divisor = s;
+    a /= divisor;
+    v /= divisor;
     return *this;
   }
 
@@ -374,16 +376,11 @@ EIGEN_STRONG_INLINE Jet<T, N> operator*(T s, const Jet<T, N>& f) {
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> operator/(const Jet<T, N>& f,
                                         const Jet<T, N>& g) {
-  // This uses:
-  //
-  //   a + u   (a + u)(b - v)   (a + u)(b - v)
-  //   ----- = -------------- = --------------
-  //   b + v   (b + v)(b - v)        b^2
-  //
-  // which holds because v*v = 0.
-  const T g_a_inverse = T(1.0) / g.a;
-  const T f_a_by_g_a = f.a * g_a_inverse;
-  return Jet<T, N>(f_a_by_g_a, (f.v - f_a_by_g_a * g.v) * g_a_inverse);
+  // Dividing directly instead of multiplying by the reciprocal of y keeps the
+  // scalar part identical to the scalar quotient. The derivatives use
+  // (1 / y) dx − (x / y²) dy = (dx − (x / y) dy) / y.
+  const T quotient = f.a / g.a;
+  return Jet<T, N>(quotient, (f.v - quotient * g.v) / g.a);
 }
 
 // Binary / with a scalar: s / x
@@ -398,8 +395,7 @@ EIGEN_STRONG_INLINE Jet<T, N> operator/(T s, const Jet<T, N>& g) {
 // Binary / with a scalar: x / s
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> operator/(const Jet<T, N>& f, T s) {
-  const T s_inverse = T(1.0) / s;
-  return Jet<T, N>(f.a * s_inverse, f.v * s_inverse);
+  return Jet<T, N>(f.a / s, f.v / s);
 }
 
 // Binary comparison operators for both scalars and jets. At least one of the

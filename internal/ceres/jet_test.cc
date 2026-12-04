@@ -1020,6 +1020,33 @@ TEST(Jet, CopySign) {
   }
 }
 
+TEST(Jet, DivisionRoundsLikeScalarDivision) {
+  // 49 * (1 / 49) rounds to 0.99999999999999989, while 49 / 49 is exactly 1.
+  constexpr double kOperand = 49.0;
+  const J numerator = MakeJet(kOperand, 1.0, 0.0);
+  const J quotient = MakeJet(kOperand / kOperand, 1.0 / kOperand, 0.0);
+
+  EXPECT_THAT(numerator / J(kOperand), JetEq(quotient));
+  EXPECT_THAT(numerator / kOperand, JetEq(quotient));
+  {
+    J c = numerator;
+    c /= J(kOperand);
+    EXPECT_THAT(c, JetEq(quotient));
+  }
+  {
+    J c = numerator;
+    c /= kOperand;
+    EXPECT_THAT(c, JetEq(quotient));
+  }
+}
+
+TEST(Jet, CompoundDivisionByOwnScalarPart) {
+  // The divisor aliases the scalar part that the division overwrites.
+  J x = MakeJet(4.0, 2.0, -6.0);
+  x /= x.a;
+  EXPECT_THAT(x, JetEq(MakeJet(1.0, 0.5, -1.5)));
+}
+
 TEST(Jet, CbrtExtremeMagnitudes) {
   // Verify cbrt avoids f.a * f.a overflow and underflow.
   {
