@@ -532,6 +532,92 @@ INSTANTIATE_TYPED_TEST_SUITE_P(QuaternionManifold,
                                QuaternionManifoldPlusTest,
                                ::testing::Types<QuaternionManifold>);
 
+// A vector whose norm std::hypot of glibc misrounds by one unit in the last
+// place. The norm is correctly rounded and computed using mpmath by the
+// following shell command:
+//
+// python3 - <<EOF
+// from mpmath import mp, mpf, sqrt
+// mp.prec = 200
+// u = [float.fromhex(x) for x in
+//      ('-0x1.c17351fbe9884p-3', '-0x1.f351ee4bd10bp-1',
+//      '0x1.84647258242ep-5')]
+// print(float(sqrt(sum(mpf(x) ** 2 for x in u))).hex())
+// EOF
+constexpr double kMisroundedVector[3] = {
+    -0x1.c17351fbe9884p-3, -0x1.f351ee4bd10bp-1, 0x1.84647258242ep-5};
+constexpr double kMisroundedVectorNorm = 0x1.0030df03a6f2dp+0;
+
+// The tangent of a pure quaternion relative to the identity has the angle π/2
+// and the direction of the vector part. Its components therefore depend only
+// on the norm of the vector part.
+template <typename TestManifold>
+void ExpectMinusOfPureQuaternionUsesCorrectlyRoundedNorm(int w,
+                                                         int x,
+                                                         int y,
+                                                         int z) {
+  constexpr double kHalfPi = constants::pi / 2;
+  double identity[4];
+  identity[w] = 1.0;
+  identity[x] = 0.0;
+  identity[y] = 0.0;
+  identity[z] = 0.0;
+  double pure[4];
+  pure[w] = 0.0;
+  pure[x] = kMisroundedVector[0];
+  pure[y] = kMisroundedVector[1];
+  pure[z] = kMisroundedVector[2];
+
+  double y_minus_x[3];
+  ASSERT_TRUE(TestManifold{}.Minus(pure, identity, y_minus_x));
+
+  for (int i = 0; i < 3; ++i) {
+    EXPECT_EQ(y_minus_x[i],
+              kHalfPi * kMisroundedVector[i] / kMisroundedVectorNorm)
+        << "component " << i;
+  }
+}
+
+// Plus of the identity is the quaternion of the tangent, whose components
+// depend only on the norm of the tangent.
+template <typename TestManifold>
+void ExpectPlusOfIdentityUsesCorrectlyRoundedNorm(int w, int x, int y, int z) {
+  double identity[4];
+  identity[w] = 1.0;
+  identity[x] = 0.0;
+  identity[y] = 0.0;
+  identity[z] = 0.0;
+
+  double x_plus_delta[4];
+  ASSERT_TRUE(TestManifold{}.Plus(identity, kMisroundedVector, x_plus_delta));
+
+  const double sin_delta_by_delta =
+      std::sin(kMisroundedVectorNorm) / kMisroundedVectorNorm;
+  EXPECT_EQ(x_plus_delta[w], std::cos(kMisroundedVectorNorm));
+  EXPECT_EQ(x_plus_delta[x], sin_delta_by_delta * kMisroundedVector[0]);
+  EXPECT_EQ(x_plus_delta[y], sin_delta_by_delta * kMisroundedVector[1]);
+  EXPECT_EQ(x_plus_delta[z], sin_delta_by_delta * kMisroundedVector[2]);
+}
+
+TEST(QuaternionManifold, MinusUsesCorrectlyRoundedNorm) {
+  ExpectMinusOfPureQuaternionUsesCorrectlyRoundedNorm<QuaternionManifold>(
+      0, 1, 2, 3);
+}
+
+TEST(QuaternionManifold, PlusUsesCorrectlyRoundedNorm) {
+  ExpectPlusOfIdentityUsesCorrectlyRoundedNorm<QuaternionManifold>(0, 1, 2, 3);
+}
+
+TEST(EigenQuaternionManifold, MinusUsesCorrectlyRoundedNorm) {
+  ExpectMinusOfPureQuaternionUsesCorrectlyRoundedNorm<EigenQuaternionManifold>(
+      3, 0, 1, 2);
+}
+
+TEST(EigenQuaternionManifold, PlusUsesCorrectlyRoundedNorm) {
+  ExpectPlusOfIdentityUsesCorrectlyRoundedNorm<EigenQuaternionManifold>(
+      3, 0, 1, 2);
+}
+
 // Compute the expected value of EigenQuaternionManifold::Plus using Eigen and
 // compares it to the one computed by QuaternionManifold::Plus.
 MATCHER_P2(EigenQuaternionManifoldPlusIsCorrectAt, x, delta, "") {
