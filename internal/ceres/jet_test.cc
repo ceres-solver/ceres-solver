@@ -34,7 +34,10 @@
 #include <algorithm>
 #include <cfenv>
 #include <cmath>
+#include <limits>
 #include <string>
+#include <type_traits>
+#include <utility>
 
 #include "absl/strings/str_format.h"
 #include "absl/types/span.h"
@@ -84,6 +87,13 @@ constexpr double kTolerance = 1e-13;
 // Matches a Jet whose parts are each RelativelyNear those of expected.
 auto IsAlmostEqualTo(const J& expected) {
   return RelativelyNear(expected, kTolerance);
+}
+
+// Matches a Jet whose parts are each equal to those of expected.
+::testing::Matcher<J> JetEq(const J& expected) {
+  return ::testing::AllOf(
+      ::testing::Field("a", &J::a, ::testing::Eq(expected.a)),
+      ::testing::Field("v", &J::v, MatrixEq(expected.v)));
 }
 
 // Describes the operands and the result of pow for tracing failures.
@@ -994,6 +1004,31 @@ TEST(Jet, CbrtExtremeMagnitudes) {
     const double d = 3.0 * r * r;
     EXPECT_THAT(z, IsAlmostEqualTo(MakeJet(r, 1.0 / d, -2.0 / d)));
   }
+}
+
+static_assert(std::is_same_v<decltype(+std::declval<const J&>()), J>,
+              "Unary plus must return a Jet by value, since a reference "
+              "dangles when the operand is a temporary.");
+
+static_assert(std::numeric_limits<J>::min_exponent10 ==
+                  std::numeric_limits<double>::min_exponent10,
+              "numeric_limits<Jet<T, N>> must mirror numeric_limits<T>.");
+
+CERES_DISABLE_DEPRECATED_WARNING
+static_assert(std::numeric_limits<J>::has_denorm_loss ==
+                  std::numeric_limits<double>::has_denorm_loss,
+              "numeric_limits<Jet<T, N>> must mirror numeric_limits<T>.");
+CERES_RESTORE_DEPRECATED_WARNING
+
+TEST(Jet, DummyPrecisionFollowsScalar) {
+  using JetFloat = Jet<float, 1>;
+  EXPECT_THAT(Eigen::NumTraits<JetFloat>::dummy_precision(),
+              ::testing::Field(
+                  "a",
+                  &JetFloat::a,
+                  ::testing::Eq(Eigen::NumTraits<float>::dummy_precision())));
+  EXPECT_THAT(Eigen::NumTraits<J>::dummy_precision(),
+              JetEq(J(Eigen::NumTraits<double>::dummy_precision())));
 }
 
 TEST(Jet, JetsInEigenMatrices) {
