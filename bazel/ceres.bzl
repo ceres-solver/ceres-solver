@@ -194,19 +194,28 @@ def ceres_library(
         # TODO(keir): These defines are placeholders for now to facilitate getting
         # started with a Bazel build. However, these should become configurable as
         # part of a Skylark Ceres target macro.
-        # https://github.com/ceres-solver/ceres-solver/issues/396
         defines = [
-            "CERES_NO_ACCELERATE_SPARSE",
             "CERES_NO_CHOLMOD_PARTITION",
             "CERES_NO_CUDA",
             "CERES_NO_CUDSS",
             "CERES_NO_EIGEN_METIS",
             "CERES_NO_EXPORT=",
-            "CERES_NO_LAPACK",
             "CERES_NO_SUITESPARSE",
             "CERES_USE_EIGEN_SPARSE",
             "CERES_EXPORT=",
-        ],
+        ] + select({
+            "@platforms//os:osx": [],
+            "@platforms//os:ios": [],
+            "//conditions:default": [
+                "CERES_NO_ACCELERATE_SPARSE",
+                "CERES_NO_LAPACK",
+            ],
+        }),
+        linkopts = select({
+            "@platforms//os:osx": ["-framework", "Accelerate"],
+            "@platforms//os:ios": ["-framework", "Accelerate"],
+            "//conditions:default": [],
+        }),
         includes = [
             "config",
             "include",
