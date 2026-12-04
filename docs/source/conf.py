@@ -54,6 +54,8 @@ extensions = [
 ]
 if importlib.util.find_spec('sphinx_copybutton') is not None:
     extensions.append('sphinx_copybutton')
+if importlib.util.find_spec('sphinx_sitemap') is not None:
+    extensions.append('sphinx_sitemap')
 
 templates_path = ['_templates']
 master_doc = 'index'
@@ -88,6 +90,12 @@ nitpick_ignore = [
 
 html_theme = 'furo'
 html_title = 'Ceres Solver'
+html_baseurl = 'https://ceres-solver.github.io/ceres-solver/'
+sitemap_url_scheme = '{link}'
+sitemap_excludes = [
+    'search.html',
+    'genindex.html',
+]
 html_theme_options = {
     'source_repository': 'https://github.com/ceres-solver/ceres-solver',
     'source_branch': 'master',

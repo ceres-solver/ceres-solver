@@ -1,0 +1,8 @@
+{% extends "!page.html" %}
+{% block extrahead %}
+  {{ super() }}
+  <meta name="google-site-verification" content="ExvBT4m-8ldcRLESPlkreTqhR-iNElGGbAH9RM_33bQ" />
+  {% if ceres_doc_variant == 'dev' %}
+  <meta name="robots" content="noindex" />
+  {% endif %}
+{% endblock %}
