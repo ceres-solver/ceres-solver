@@ -1082,6 +1082,90 @@ TEST(Jet, InverseSineAndCosineNearOne) {
               RelativelyNear(-kDerivative, kTolerance));
 }
 
+TEST(Jet, Atan2ExtremeMagnitudes) {
+  // d/dy atan2(y, x) = x / (x^2 + y^2) and d/dx atan2(y, x) = -y / (x^2 + y^2)
+  // with the sum of squares underflowing or overflowing. References computed
+  // with mpmath.
+  {
+    const J t = atan2(MakeJet(1e-200, 1.0, 0.0), MakeJet(1e-200, 0.0, 1.0));
+    EXPECT_THAT(t.v[0], RelativelyNear(5e199, kTolerance));
+    EXPECT_THAT(t.v[1], RelativelyNear(-5e199, kTolerance));
+  }
+  {
+    const J t = atan2(MakeJet(1e200, 1.0, 0.0), MakeJet(1e200, 0.0, 1.0));
+    EXPECT_THAT(t.v[0], IsNearNonzero(5e-201));
+    EXPECT_THAT(t.v[1], IsNearNonzero(-5e-201));
+  }
+  {
+    // The sum of squares 2e-320 is subnormal and keeps only a few significant
+    // bits. The reference is computed with SymPy.
+    const J t = atan2(MakeJet(1e-160, 1.0, 0.0), MakeJet(1e-160, 0.0, 1.0));
+    EXPECT_THAT(t.v[0], IsNearNonzero(5.000000000000000056816762e+159));
+    EXPECT_THAT(t.v[1], IsNearNonzero(-5.000000000000000056816762e+159));
+  }
+}
+
+TEST(Jet, TanhDerivativeForSmallArguments) {
+  // sech(x)^2 at |x| <= 1, where 1 - tanh(x)^2 does not cancel. The references
+  // are computed with SymPy.
+  struct Case {
+    double x;
+    double derivative;
+  };
+  constexpr Case kCases[] = {
+      {0.5, 0.7864477329659274101496989},
+      {-0.5, 0.7864477329659274101496989},
+      {1.0, 0.4199743416140260693944967},
+      {-1.0, 0.4199743416140260693944967},
+  };
+
+  for (const Case& c : kCases) {
+    SCOPED_TRACE(absl::StrFormat("x = %g", c.x));
+    EXPECT_THAT(tanh(MakeJet(c.x, 1.0, 0.0)).v[0],
+                RelativelyNear(c.derivative, kTolerance));
+  }
+}
+
+TEST(Jet, TanhDerivativeForLargeArguments) {
+  // tanh(20) rounds to 1, so 1 - tanh(20)^2 cancels to zero. The reference
+  // sech(20)^2 is computed with mpmath.
+  constexpr double kDerivative = 1.699341702116635583692883e-17;
+  EXPECT_THAT(tanh(MakeJet(20.0, 1.0, 0.0)).v[0], IsNearNonzero(kDerivative));
+  EXPECT_THAT(tanh(MakeJet(-20.0, 1.0, 0.0)).v[0], IsNearNonzero(kDerivative));
+
+  // At ±5, 1 - tanh(x)^2 is still nonzero but loses three digits to
+  // cancellation. The reference is computed with SymPy.
+  constexpr double kModerateDerivative = 0.0001815832309438066841297682;
+  EXPECT_THAT(tanh(MakeJet(5.0, 1.0, 0.0)).v[0],
+              IsNearNonzero(kModerateDerivative));
+  EXPECT_THAT(tanh(MakeJet(-5.0, 1.0, 0.0)).v[0],
+              IsNearNonzero(kModerateDerivative));
+}
+
+TEST(Jet, NestedTanhDerivativesForLargeArguments) {
+  // cosh(±711) overflows, whereas sech(±711)² and the second derivative
+  // −2⋅sech(x)²⋅tanh(x) underflow to zero. The references at ±20 are computed
+  // with SymPy.
+  using Inner = Jet<double, 1>;
+  using Outer = Jet<Inner, 1>;
+  struct Case {
+    double x;
+    double second_derivative;
+  };
+  constexpr Case kCases[] = {
+      {20.0, -3.398683404233271138508143e-17},
+      {-20.0, 3.398683404233271138508143e-17},
+  };
+
+  for (const Case& c : kCases) {
+    SCOPED_TRACE(absl::StrFormat("x = %g", c.x));
+    EXPECT_THAT(tanh(Outer(Inner(c.x, 0), 0)).v[0].v[0],
+                IsNearNonzero(c.second_derivative));
+  }
+  EXPECT_EQ(tanh(Outer(Inner(711.0, 0), 0)).v[0].v[0], 0.0);
+  EXPECT_EQ(tanh(Outer(Inner(-711.0, 0), 0)).v[0].v[0], 0.0);
+}
+
 static_assert(std::is_same_v<decltype(+std::declval<const J&>()), J>,
               "Unary plus must return a Jet by value, since a reference "
               "dangles when the operand is a temporary.");

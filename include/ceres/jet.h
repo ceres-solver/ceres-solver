@@ -747,9 +747,21 @@ EIGEN_STRONG_INLINE Jet<T, N> cosh(const Jet<T, N>& f) {
 // tanh(a + h) ~= tanh(a) + (1 - tanh(a)^2) h
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> tanh(const Jet<T, N>& f) {
+  // For |x| ≤ 1, 1 − tanh(x)² loses at most a few ulp and is cheaper. Beyond,
+  // it cancels until it becomes zero once tanh(x) rounds to 1, at |x| > 19 for
+  // doubles. sech(x)² = 4t / (1 + t)² with t = exp(−2|x|) instead underflows
+  // gracefully, whereas 1 / cosh(x) overflows in cosh(x) and yields NaN
+  // derivatives for nested Jets.
+  constexpr double kCancellationFreeBound = 1.0;
   const T tanh_a = tanh(f.a);
-  const T tmp = T(1.0) - tanh_a * tanh_a;
-  return Jet<T, N>(tanh_a, tmp * f.v);
+  if (abs(f.a) <= T(kCancellationFreeBound)) {
+    return Jet<T, N>(tanh_a, (T(1.0) - tanh_a * tanh_a) * f.v);
+  }
+
+  const T t = exp(T(-2.0) * abs(f.a));
+  const T one_plus_t = T(1.0) + t;
+  const T sech_squared = (T(4.0) * t / one_plus_t) / one_plus_t;
+  return Jet<T, N>(tanh_a, sech_squared * f.v);
 }
 
 // The floor function should be used with extreme care as this operation will
@@ -805,6 +817,9 @@ EIGEN_STRONG_INLINE Jet<T, N> log2(const Jet<T, N>& f) {
 // so the derivative is undefined there.
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> hypot(const Jet<T, N>& x, const Jet<T, N>& y) {
+  // The scalar hypot instead of AccurateNorm keeps the value identical to the
+  // one computed for plain scalars and supports any scalar type that provides
+  // hypot.
   // d/da sqrt(a) = 0.5 / sqrt(a)
   // d/dx x^2 + y^2 = 2x
   // So by the chain rule:
@@ -1270,13 +1285,23 @@ EIGEN_STRONG_INLINE Jet<T, N> midpoint(const Jet<T, N>& a, const Jet<T, N>& b) {
 // change of (x, y) in the positive angular direction.
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> atan2(const Jet<T, N>& g, const Jet<T, N>& f) {
-  // Note order of arguments:
+  // Note the order of the arguments: f = x + dx and g = y + dy.
   //
-  //   f = a + da
-  //   g = b + db
+  // A normal x² + y² neither overflowed nor lost more than a few ulp to
+  // underflow, so dividing by it once is accurate and cheaper.
+  const T sum_of_squares = f.a * f.a + g.a * g.a;
+  if (isnormal(sum_of_squares)) {
+    return Jet<T, N>(
+        atan2(g.a, f.a),
+        (-g.a / sum_of_squares) * f.v + (f.a / sum_of_squares) * g.v);
+  }
 
-  const T tmp = T(1.0) / (f.a * f.a + g.a * g.a);
-  return Jet<T, N>(atan2(g.a, f.a), tmp * (-g.a * f.v + f.a * g.v));
+  // Otherwise, dividing twice by r = √(x² + y²) avoids the overflow and
+  // underflow of the squares.
+  const T r = hypot(f.a, g.a);
+  const T d_x = -(g.a / r) / r;
+  const T d_y = (f.a / r) / r;
+  return Jet<T, N>(atan2(g.a, f.a), d_x * f.v + d_y * g.v);
 }
 
 // Computes the square x^2 of a real number x (not the Euclidean L^2 norm as
