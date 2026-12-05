@@ -389,8 +389,10 @@ EIGEN_STRONG_INLINE Jet<T, N> operator/(const Jet<T, N>& f,
 // Binary / with a scalar: s / x
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> operator/(T s, const Jet<T, N>& g) {
-  const T minus_s_g_a_inverse2 = -s / (g.a * g.a);
-  return Jet<T, N>(s / g.a, g.v * minus_s_g_a_inverse2);
+  // Evaluating −s / x² as −(s / x) / x avoids squaring x, which overflows or
+  // underflows although the derivative is representable.
+  const T quotient = s / g.a;
+  return Jet<T, N>(quotient, g.v * (-quotient / g.a));
 }
 
 // Binary / with a scalar: x / s
@@ -698,7 +700,9 @@ EIGEN_STRONG_INLINE Jet<T, N> cos(const Jet<T, N>& f) {
 // acos(a + h) ~= acos(a) - 1 / sqrt(1 - a^2) h
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> acos(const Jet<T, N>& f) {
-  const T tmp = -T(1.0) / sqrt(T(1.0) - f.a * f.a);
+  // (1 − x)⋅(1 + x) avoids the cancellation of 1 − x² near |x| = 1, where
+  // 1 − x is exact.
+  const T tmp = -T(1.0) / sqrt((T(1.0) - f.a) * (T(1.0) + f.a));
   return Jet<T, N>(acos(f.a), tmp * f.v);
 }
 
@@ -711,7 +715,9 @@ EIGEN_STRONG_INLINE Jet<T, N> sin(const Jet<T, N>& f) {
 // asin(a + h) ~= asin(a) + 1 / sqrt(1 - a^2) h
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> asin(const Jet<T, N>& f) {
-  const T tmp = T(1.0) / sqrt(T(1.0) - f.a * f.a);
+  // (1 − x)⋅(1 + x) avoids the cancellation of 1 − x² near |x| = 1, where
+  // 1 − x is exact.
+  const T tmp = T(1.0) / sqrt((T(1.0) - f.a) * (T(1.0) + f.a));
   return Jet<T, N>(asin(f.a), tmp * f.v);
 }
 
@@ -986,6 +992,12 @@ inline double BesselJ1(double x) {
 
 inline double BesselJn(int n, double x) {
 #ifdef CERES_HAS_CPP17_BESSEL_FUNCTIONS
+  // cyl_bessel_j rejects negative orders, unlike jn. Reflect them using
+  // J₋ₙ(x) = (−1)ⁿ⋅Jₙ(x), see formula http://dlmf.nist.gov/10.4#E1.
+  if (n < 0) {
+    const double j = cyl_bessel_j(-static_cast<double>(n), x);
+    return n % 2 == 0 ? j : -j;
+  }
   return cyl_bessel_j(static_cast<double>(n), x);
 #else
   CERES_DISABLE_DEPRECATED_WARNING
@@ -1004,36 +1016,24 @@ inline double BesselJn(int n, double x) {
 // j0(a + h) ~= j0(a) - j1(a) h
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> BesselJ0(const Jet<T, N>& f) {
-#ifdef CERES_HAS_CPP17_BESSEL_FUNCTIONS
-  return cyl_bessel_j(0, f);
-#else
   return Jet<T, N>(BesselJ0(f.a), -BesselJ1(f.a) * f.v);
-#endif  // defined(CERES_HAS_CPP17_BESSEL_FUNCTIONS)
 }
 
 // See formula http://dlmf.nist.gov/10.6#E1
 // j1(a + h) ~= j1(a) + 0.5 ( j0(a) - j2(a) ) h
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> BesselJ1(const Jet<T, N>& f) {
-#ifdef CERES_HAS_CPP17_BESSEL_FUNCTIONS
-  return cyl_bessel_j(1, f);
-#else
   return Jet<T, N>(BesselJ1(f.a),
                    T(0.5) * (BesselJ0(f.a) - BesselJn(2, f.a)) * f.v);
-#endif  // defined(CERES_HAS_CPP17_BESSEL_FUNCTIONS)
 }
 
 // See formula http://dlmf.nist.gov/10.6#E1
 // j_n(a + h) ~= j_n(a) + 0.5 ( j_{n-1}(a) - j_{n+1}(a) ) h
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> BesselJn(int n, const Jet<T, N>& f) {
-#ifdef CERES_HAS_CPP17_BESSEL_FUNCTIONS
-  return cyl_bessel_j(n, f);
-#else
   return Jet<T, N>(
       BesselJn(n, f.a),
       T(0.5) * (BesselJn(n - 1, f.a) - BesselJn(n + 1, f.a)) * f.v);
-#endif  // defined(CERES_HAS_CPP17_BESSEL_FUNCTIONS)
 }
 
 #endif  // defined(CERES_HAS_CPP17_BESSEL_FUNCTIONS) ||
@@ -1045,15 +1045,21 @@ EIGEN_STRONG_INLINE Jet<T, N> BesselJn(int n, const Jet<T, N>& f) {
 // j_n(a + h) ~= j_n(a) + 0.5 ( j_{n-1}(a) - j_{n+1}(a) ) h
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> cyl_bessel_j(double v, const Jet<T, N>& f) {
-  // See formula http://dlmf.nist.gov/10.6#E3
-  // j0(a + h) ~= j0(a) - j1(a) h
+  const T j = cyl_bessel_j(v, f.a);
+  // d/dx J₀(x) = −J₁(x), see formula http://dlmf.nist.gov/10.6#E3.
   if (fpclassify(v) == FP_ZERO) {
-    return Jet<T, N>(cyl_bessel_j(0, f.a), -cyl_bessel_j(1, f.a) * f.v);
+    return Jet<T, N>(j, -cyl_bessel_j(1, f.a) * f.v);
+  }
+  // d/dx Jᵥ(x) = v⋅Jᵥ(x) / x − Jᵥ₊₁(x) avoids the negative order v − 1, see
+  // formula http://dlmf.nist.gov/10.6#E2.
+  if (v < 1) {
+    // Dividing j by x first avoids the overflow of v / x for subnormal x.
+    const T derivative = v * (j / f.a) - cyl_bessel_j(v + 1, f.a);
+    return Jet<T, N>(j, derivative * f.v);
   }
 
   return Jet<T, N>(
-      cyl_bessel_j(v, f.a),
-      T(0.5) * (cyl_bessel_j(v - 1, f.a) - cyl_bessel_j(v + 1, f.a)) * f.v);
+      j, T(0.5) * (cyl_bessel_j(v - 1, f.a) - cyl_bessel_j(v + 1, f.a)) * f.v);
 }
 
 #endif  // CERES_HAS_CPP17_BESSEL_FUNCTIONS

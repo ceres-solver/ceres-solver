@@ -89,6 +89,13 @@ auto IsAlmostEqualTo(const J& expected) {
   return RelativelyNear(expected, kTolerance);
 }
 
+// Matches a double within kTolerance relative to a nonzero expected value.
+// Unlike RelativelyNear, which compares absolutely once either value is zero,
+// this rejects an actual value of zero for a tiny expected value.
+auto IsNearNonzero(double expected) {
+  return ::testing::DoubleNear(expected, std::fabs(expected) * kTolerance);
+}
+
 // Matches a Jet whose parts are each equal to those of expected.
 ::testing::Matcher<J> JetEq(const J& expected) {
   return ::testing::AllOf(
@@ -287,7 +294,30 @@ TEST(Jet, Bessel) {
 #ifndef _MSC_VER
   EXPECT_THROW(cyl_bessel_j(-1, zero), std::domain_error);
 #endif  // defined(_MSC_VER)
+
+  // Fractional orders below 1 have no order v - 1 that cyl_bessel_j accepts.
+  // References computed with mpmath.
+  EXPECT_THAT(cyl_bessel_j(0.5, MakeJet(1.0, 1.0, 0.0)),
+              RelativelyNear(MakeJet(0.671396707141803090416364,
+                                     0.09540051444747453431233896,
+                                     0.0),
+                             kRelaxedTolerance));
+  EXPECT_THAT(cyl_bessel_j(0.25, MakeJet(2.0, 1.0, 0.0)),
+              RelativelyNear(MakeJet(0.3978110643381783487252207,
+                                     -0.4964470409980117469133667,
+                                     0.0),
+                             kRelaxedTolerance));
+
+  // At a subnormal x, v / x overflows although v⋅Jᵥ(x) / x is finite. The
+  // reference is the derivative of J_{1/2}(x) = √(2 / (πx))⋅sin(x) computed
+  // with SymPy at x = 2^-1030.
+  EXPECT_THAT(cyl_bessel_j(0.5, MakeJet(0x1p-1030, 1.0, 0.0)).v[0],
+              IsNearNonzero(4.279153176604569758917400e+154));
 #endif  // defined(CERES_HAS_CPP17_BESSEL_FUNCTIONS)
+
+  // J_{-n}(x) = (-1)^n J_n(x), see formula http://dlmf.nist.gov/10.4.E1
+  EXPECT_THAT(BesselJn(-1, z), IsAlmostEqualTo(-BesselJn(1, z)));
+  EXPECT_THAT(BesselJn(-2, z), IsAlmostEqualTo(BesselJn(2, z)));
 }
 #endif  // defined(CERES_HAS_POSIX_BESSEL_FUNCTIONS) ||
         // defined(CERES_HAS_CPP17_BESSEL_FUNCTIONS)
@@ -1004,6 +1034,25 @@ TEST(Jet, CbrtExtremeMagnitudes) {
     const double d = 3.0 * r * r;
     EXPECT_THAT(z, IsAlmostEqualTo(MakeJet(r, 1.0 / d, -2.0 / d)));
   }
+}
+
+TEST(Jet, ScalarDividedByJetExtremeMagnitudes) {
+  // d/dx s / x = -s / x^2, whose denominator underflows or overflows although
+  // the derivative is representable. References computed with mpmath.
+  EXPECT_THAT((1e-200 / MakeJet(1e-170, 1.0, 0.0)).v[0],
+              RelativelyNear(-1e140, kTolerance));
+  EXPECT_THAT((1e300 / MakeJet(1e200, 1.0, 0.0)).v[0], IsNearNonzero(-1e-100));
+}
+
+TEST(Jet, InverseSineAndCosineNearOne) {
+  // 1 - a^2 cancels in the derivative 1 / sqrt(1 - a^2) once a^2 is rounded.
+  // The reference is computed with mpmath.
+  const double a = 1.0 - std::ldexp(1.0, -27);
+  constexpr double kDerivative = 8192.000015258789105132564;
+  EXPECT_THAT(asin(MakeJet(a, 1.0, 0.0)).v[0],
+              RelativelyNear(kDerivative, kTolerance));
+  EXPECT_THAT(acos(MakeJet(a, 1.0, 0.0)).v[0],
+              RelativelyNear(-kDerivative, kTolerance));
 }
 
 static_assert(std::is_same_v<decltype(+std::declval<const J&>()), J>,
