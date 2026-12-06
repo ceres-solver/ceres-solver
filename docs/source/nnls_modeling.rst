@@ -169,7 +169,7 @@ the corresponding accessors. This information will be verified by the
 .. class:: AutoDiffCostFunction
 
    Defining a :class:`CostFunction` or a :class:`SizedCostFunction`
-   can be a tedious and error prone especially when computing
+   can be tedious and error-prone, especially when computing
    derivatives.  To this end Ceres provides `automatic differentiation
    <https://en.wikipedia.org/wiki/Automatic_differentiation>`_.
 
@@ -264,7 +264,7 @@ the corresponding accessors. This information will be verified by the
    of ``k``.
 
    In the instantiation above, the template parameters following
-   ``MyScalarCostFunction``, ``<1, 2, 2>`` describe the functor as
+   ``MyScalarCostFunctor``, ``<1, 2, 2>``, describe the functor as
    computing a 1-dimensional output from two arguments, both
    2-dimensional.
 
@@ -278,7 +278,7 @@ the corresponding accessors. This information will be verified by the
 
    .. code-block:: c++
 
-    MyScalarCostFunctor functor(1.0)
+    MyScalarCostFunctor functor(1.0);
     auto* cost_function
         = new AutoDiffCostFunction<MyScalarCostFunctor, 1, 2, 2>(
             &functor, DO_NOT_TAKE_OWNERSHIP);
@@ -306,8 +306,8 @@ the corresponding accessors. This information will be verified by the
        is to get the sizing wrong. In particular, there is a tendency to set the
        template parameters to (dimension of residual, number of parameters)
        instead of passing a dimension parameter for *every parameter block*. In
-       the example above, that would be ``<MyScalarCostFunction, 1, 2>``, which
-       is missing the 2 as the last template argument.
+       the example above, that would be ``<MyScalarCostFunctor, 1, 2>``, which
+       is missing the ``2`` as the last template argument.
 
 
 :class:`DynamicAutoDiffCostFunction`
@@ -337,7 +337,7 @@ the corresponding accessors. This information will be verified by the
         template<typename T>
         bool operator()(T const* const* parameters, T* residuals) const {
         }
-      }
+      };
 
    Since the sizing of the parameters is done at runtime, you must
    also specify the sizes after creating the dynamic autodiff cost
@@ -368,18 +368,12 @@ the corresponding accessors. This information will be verified by the
 
 .. class:: NumericDiffCostFunction
 
-  In some cases, its not possible to define a templated cost functor,
+  In some cases, it is not possible to define a templated cost functor,
   for example when the evaluation of the residual involves a call to a
   library function that you do not have control over.  In such a
   situation, `numerical differentiation
   <https://en.wikipedia.org/wiki/Numerical_differentiation>`_ can be
   used.
-
-  .. NOTE ::
-
-    TODO(sameeragarwal): Add documentation for the constructor and for
-    NumericDiffOptions. Update DynamicNumericDiffOptions in a similar
-    manner.
 
   .. code-block:: c++
 
@@ -392,7 +386,7 @@ the corresponding accessors. This information will be verified by the
       };
 
   To get a numerically differentiated :class:`CostFunction`, you must
-  define a class with a ``operator()`` (a functor) that computes the
+  define a class with an ``operator()`` (a functor) that computes the
   residuals. The functor must write the computed value in the last
   argument (the only non-``const`` one) and return ``true`` to
   indicate success.  Please see :class:`CostFunction` for details on
@@ -406,7 +400,7 @@ the corresponding accessors. This information will be verified by the
        bool operator()(const double* const x1,
                        const double* const x2,
                        double* residuals) const;
-     }
+     };
 
   For example, consider a scalar error :math:`e = k - x'y`, where both
   :math:`x` and :math:`y` are two-dimensional column vector
@@ -428,7 +422,7 @@ the corresponding accessors. This information will be verified by the
        bool operator()(const double* const x,
                        const double* const y,
                        double* residuals) const {
-         residuals[0] = k_ - x[0] * y[0] + x[1] * y[1];
+         residuals[0] = k_ - x[0] * y[0] - x[1] * y[1];
          return true;
        }
 
@@ -437,8 +431,8 @@ the corresponding accessors. This information will be verified by the
      };
 
   Note that in the declaration of ``operator()`` the input parameters
-  ``x`` and ``y`` come first, and are passed as const pointers to
-  arrays of ``double`` s. If there were three input parameters, then
+  ``x`` and ``y`` come first, and are passed as ``const`` pointers to
+  arrays of ``double``. If there were three input parameters, then
   the third input parameter would come after ``y``. The output is
   always the last parameter, and is also a pointer to an array. In the
   example above, the residual is a scalar, so only ``residuals[0]`` is
@@ -451,7 +445,7 @@ the corresponding accessors. This information will be verified by the
   .. code-block:: c++
 
     auto* cost_function
-        = new NumericDiffCostFunction<MyScalarCostFunctor, CENTRAL, 1, 2, 2>(1.0)
+        = new NumericDiffCostFunction<MyScalarCostFunctor, CENTRAL, 1, 2, 2>(1.0);
                                                               ^     ^  ^  ^
                                                               |     |  |  |
                                   Finite Differencing Scheme -+     |  |  |
@@ -467,7 +461,7 @@ the corresponding accessors. This information will be verified by the
   computing a 1-dimensional output from two arguments, both
   2-dimensional.
 
-  NumericDiffCostFunction also supports cost functions with a
+  :class:`NumericDiffCostFunction` also supports cost functions with a
   runtime-determined number of residuals. For example:
 
   .. code-block:: c++
@@ -494,7 +488,7 @@ the corresponding accessors. This information will be verified by the
   least accurate method.
 
   The ``CENTRAL`` difference method is more accurate at the cost of
-  twice as many function evaluations than forward difference,
+  twice as many function evaluations as forward difference,
   estimating :math:`f'(x)` by computing
   :math:`\frac{f(x+h)-f(x-h)}{2h}`.
 
@@ -592,8 +586,8 @@ For now this is not considered to be a serious enough problem to
 warrant changing the :class:`NumericDiffCostFunction` API. Further,
 in most cases it is relatively straightforward to project a point
 off the manifold back onto the manifold before using it in the
-functor. For example in case of the Quaternion, normalizing the
-4-vector before using it does the trick.
+functor. For example, in the case of a unit quaternion, normalizing
+the 4-vector before using it does the trick.
 
 **Alternate Interface**
 
@@ -613,8 +607,8 @@ the numeric differentiation wrapper class is templated on the
 concrete cost function, even though it could be implemented only in
 terms of the :class:`CostFunction` interface.
 
-The numerically differentiated version of a cost function for a
-cost function can be constructed as follows:
+The numerically differentiated version of a cost function can be
+constructed as follows:
 
 .. code-block:: c++
 
@@ -630,7 +624,7 @@ example.
 
 .. class:: DynamicNumericDiffCostFunction
 
-   Like :class:`AutoDiffCostFunction` :class:`NumericDiffCostFunction`
+   Like :class:`AutoDiffCostFunction`, :class:`NumericDiffCostFunction`
    requires that the number of parameter blocks and their sizes be
    known at compile time. In a number of applications, this is not enough.
 
@@ -652,7 +646,7 @@ example.
       struct MyCostFunctor {
         bool operator()(double const* const* parameters, double* residuals) const {
         }
-      }
+      };
 
    Since the sizing of the parameters is done at runtime, you must
    also specify the sizes after creating the dynamic numeric diff cost
@@ -745,8 +739,8 @@ example.
    :class:`CostFunction` that was passed in to the constructor.
 
    In the above example, we assumed that ``IntrinsicProjection`` is a
-   ``CostFunction`` capable of evaluating its value and its
-   derivatives. Suppose, if that were not the case and
+   :class:`CostFunction` capable of evaluating its value and its
+   derivatives. Suppose that were not the case and
    ``IntrinsicProjection`` was defined as follows:
 
    .. code-block:: c++
@@ -774,7 +768,7 @@ example.
    function that we have no control over. So this function can compute
    its value and we would like to use numeric differentiation to
    compute its derivatives. In this case we can use a combination of
-   ``NumericDiffCostFunction`` and ``CostFunctionToFunctor`` to get the
+   :class:`NumericDiffCostFunction` and :class:`CostFunctionToFunctor` to get the
    job done.
 
    .. code-block:: c++
@@ -782,7 +776,7 @@ example.
     struct CameraProjection {
       explicit CameraProjection(double* observation)
          : intrinsic_projection_(
-               std::make_unique<NumericDiffCostFunction<IntrinsicProjection, CENTRAL, 2, 5, 3>>()) {}
+               std::make_unique<NumericDiffCostFunction<IntrinsicProjection, CENTRAL, 2, 5, 3>>(observation)) {}
 
       template <typename T>
       bool operator()(const T* rotation,
@@ -897,15 +891,15 @@ example.
        CostFunction* f_N = ...
        conditioners.push_back(f_N);
        ConditionedCostFunction* ccf =
-         new ConditionedCostFunction(my_cost_function, conditioners);
+         new ConditionedCostFunction(my_cost_function, conditioners, TAKE_OWNERSHIP);
 
 
-   Now ``ccf`` 's ``residual[i]`` (i=0..N-1) will be passed though the
+   Now ``ccf``'s ``residual[i]`` (i=0..N-1) will be passed through the
    :math:`i^{\text{th}}` conditioner.
 
    .. code-block:: c++
 
-      ccf_residual[i] = f_i(my_cost_function_residual[i])
+      ccf_residual[i] = f_i(my_cost_function_residual[i]);
 
    and the Jacobian will be affected appropriately.
 
@@ -918,15 +912,16 @@ example.
    This class compares the Jacobians returned by a cost function
    against derivatives estimated using finite differencing. It is
    meant as a tool for unit testing, giving you more fine-grained
-   control than the check_gradients option in the solver options.
+   control than :member:`Solver::Options::check_gradients`.
 
    The condition enforced is that
 
-   .. math:: \forall{i,j}: \frac{J_{ij} - J'_{ij}}{max_{ij}(J_{ij} - J'_{ij})} < r
+   .. math:: \forall i,j: \frac{|J_{ij} - J'_{ij}|}{\max(|J_{ij}|, |J'_{ij}|)} < r
 
-   where :math:`J_{ij}` is the jacobian as computed by the supplied
+   (or :math:`|J_{ij} - J'_{ij}| < r` when either entry is zero), where
+   :math:`J_{ij}` is the Jacobian as computed by the supplied
    cost function multiplied by the :func:`Manifold::PlusJacobian`,
-   :math:`J'_{ij}` is the jacobian as computed by finite differences,
+   :math:`J'_{ij}` is the Jacobian as computed by finite differences,
    multiplied by the :func:`Manifold::PlusJacobian` as well, and :math:`r`
    is the relative precision.
 
@@ -945,8 +940,8 @@ example.
        manifolds.push_back(my_manifold);
        manifolds.push_back(nullptr);
 
-       std::vector parameter1;
-       std::vector parameter2;
+       std::vector<double> parameter1;
+       std::vector<double> parameter2;
        // Fill parameter 1 & 2 with test data...
 
        std::vector<double*> parameter_blocks;
@@ -971,7 +966,7 @@ example.
 
      class NormalPrior: public CostFunction {
       public:
-       // Check that the number of rows in the vector b are the same as the
+       // Check that the number of rows in the vector b is the same as the
        // number of columns in the matrix A, crash otherwise.
        NormalPrior(const Matrix& A, const Vector& b);
 
@@ -982,18 +977,18 @@ example.
 
    Implements a cost function of the form
 
-   .. math::  cost(x) = ||A(x - b)||^2
+   .. math:: \text{cost}(x) = \|A(x - b)\|^2
 
-   where, the matrix :math:`A` and the vector :math:`b` are fixed and :math:`x`
+   where the matrix :math:`A` and the vector :math:`b` are fixed and :math:`x`
    is the variable. In case the user is interested in implementing a cost
    function of the form
 
-   .. math::  cost(x) = (x - \mu)^T S^{-1} (x - \mu)
+   .. math:: \text{cost}(x) = (x - \mu)^\top S^{-1} (x - \mu)
 
-   where, :math:`\mu` is a vector and :math:`S` is a covariance matrix,
-   then, :math:`A = S^{-1/2}`, i.e the matrix :math:`A` is the square
+   where :math:`\mu` is a vector and :math:`S` is a covariance matrix,
+   then :math:`A = S^{-1/2}` (i.e., the matrix :math:`A` is the square
    root of the inverse of the covariance, also known as the stiffness
-   matrix. There are however no restrictions on the shape of
+   matrix) and :math:`b = \mu`. There are however no restrictions on the shape of
    :math:`A`. It is free to be rectangular, which would be the case if
    the covariance matrix :math:`S` is rank deficient.
 
@@ -1021,7 +1016,7 @@ example.
    image processing algorithm, which is responsible for producing the
    measurements that are input to Ceres, has found and matched all
    such tippy-tops in all image frames, except that in one of the
-   frame it mistook a car's headlight for a hydrant. If we didn't do
+   frames it mistook a car's headlight for a hydrant. If we didn't do
    anything special the residual for the erroneous measurement will
    result in the entire solution getting pulled away from the optimum
    to reduce the large error that would otherwise be attributed to the
@@ -1146,7 +1141,7 @@ their shape graphically. More details can be found in
    implements the function :math:`a \rho(s)`.
 
    Since we treat a ``nullptr`` Loss function as the Identity loss
-   function, :math:`rho` = ``nullptr``: is a valid input and will result
+   function, passing ``nullptr`` for :math:`\rho` is valid and will result
    in the input being scaled by :math:`a`. This provides a simple way
    of implementing a scaled ResidualBlock.
 
@@ -1160,9 +1155,9 @@ their shape graphically. More details can be found in
    better convergence behavior than just using a loss function with a
    small scale.
 
-   This templated class allows the user to implement a loss function
+   This class allows the user to implement a loss function
    whose scale can be mutated after an optimization problem has been
-   constructed, e.g,
+   constructed, e.g.,
 
    .. code-block:: c++
 
@@ -1173,14 +1168,15 @@ their shape graphically. More details can be found in
      auto* cost_function =
          new AutoDiffCostFunction<UW_Camera_Mapper, 2, 9, 3>(feature_x, feature_y);
 
-     LossFunctionWrapper* loss_function(new HuberLoss(1.0), TAKE_OWNERSHIP);
+     auto* loss_function =
+         new LossFunctionWrapper(new HuberLoss(1.0), TAKE_OWNERSHIP);
      problem.AddResidualBlock(cost_function, loss_function, parameters);
 
      Solver::Options options;
      Solver::Summary summary;
      Solve(options, &problem, &summary);
 
-     loss_function->Reset(new HuberLoss(1.0), TAKE_OWNERSHIP);
+     loss_function->Reset(new HuberLoss(0.5), TAKE_OWNERSHIP);
      Solve(options, &problem, &summary);
 
 
@@ -1191,7 +1187,7 @@ Let us consider a problem with a single parameter block.
 
 .. math::
 
- \min_x \frac{1}{2}\rho(f^2(x))
+ \min_x \frac{1}{2}\rho(\|f(x)\|^2)
 
 
 Then, the robustified gradient and the Gauss-Newton Hessian are
@@ -1199,12 +1195,12 @@ Then, the robustified gradient and the Gauss-Newton Hessian are
 .. math::
 
         g(x) &= \rho'J^\top(x)f(x)\\
-        H(x) &= J^\top(x)\left(\rho' + 2 \rho''f(x)f^\top(x)\right)J(x)
+        H(x) &= J^\top(x)\left(\rho' I + 2 \rho''f(x)f^\top(x)\right)J(x)
 
 where the terms involving the second derivatives of :math:`f(x)` have
 been ignored. Note that :math:`H(x)` is indefinite if
 :math:`\rho''f(x)^\top f(x) + \frac{1}{2}\rho' < 0`. If this is not
-the case, then its possible to re-weight the residual and the Jacobian
+the case, then it is possible to re-weight the residual and the Jacobian
 matrix such that the robustified Gauss-Newton step corresponds to an
 ordinary linear least squares problem.
 
@@ -1218,7 +1214,7 @@ Then, define the rescaled residual and Jacobian as
 .. math::
 
         \tilde{f}(x) &= \frac{\sqrt{\rho'}}{1 - \alpha} f(x)\\
-        \tilde{J}(x) &= \sqrt{\rho'}\left(1 - \alpha
+        \tilde{J}(x) &= \sqrt{\rho'}\left(I - \alpha
                         \frac{f(x)f^\top(x)}{\left\|f(x)\right\|^2} \right)J(x)
 
 
@@ -1232,9 +1228,10 @@ problems.
 
 
 While the theory described above is elegant, in practice we observe
-that using the Triggs correction when :math:`\rho'' > 0` leads to poor
-performance, so we upper bound it by zero. For more details see
-`corrector.cc <https://github.com/ceres-solver/ceres-solver/blob/master/internal/ceres/corrector.cc#L51>`_
+that using the Triggs correction when :math:`\rho'' < 0` leads to poor
+performance, so we disable the curvature correction (:math:`\alpha = 0`)
+whenever :math:`\rho'' \le 0`. For more details see
+`corrector.cc <https://github.com/ceres-solver/ceres-solver/blob/master/internal/ceres/corrector.cc#L51>`_.
 
 
 :class:`Manifold`
