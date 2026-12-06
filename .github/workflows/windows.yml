@@ -24,6 +24,7 @@ jobs:
       CCACHE_COMPRESS: 1
       CCACHE_DIR: ${{github.workspace}}/ccache
       CCACHE_MAXSIZE: 500M
+      CMAKE_BUILD_TYPE: ${{matrix.build_type}}
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CTEST_OUTPUT_ON_FAILURE: 1
@@ -67,25 +68,21 @@ jobs:
       run: |
         cmake -S . -B build_${{matrix.build_type}}/ \
               -DBUILD_SHARED_LIBS=${{matrix.lib == 'shared'}} \
-              -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
               -DWITH_SUITESPARSE=ON \
               -G Ninja
 
     - name: Build
       run: |
-        cmake --build build_${{matrix.build_type}}/ \
-              --config ${{matrix.build_type}}
+        cmake --build build_${{matrix.build_type}}/
 
     - name: Test
       run: |
         cd build_${{matrix.build_type}}/
-        ctest --build-config ${{matrix.build_type}} \
-              -j$(nproc)
+        ctest -j$(nproc)
 
     - name: Install
       run: |
         cmake --build build_${{matrix.build_type}}/ \
-              --config ${{matrix.build_type}} \
               --target install
 
   build-msvc:

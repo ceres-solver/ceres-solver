@@ -24,6 +24,7 @@ jobs:
       CCACHE_COMPRESS: 1
       CCACHE_DIR: ${{github.workspace}}/ccache
       CCACHE_MAXSIZE: 500M
+      CMAKE_BUILD_TYPE: ${{matrix.build_type}}
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CMAKE_GENERATOR: Ninja
@@ -96,7 +97,6 @@ jobs:
                 -DCMAKE_SYSTEM_NAME=Android \
                 -DEIGEN_BUILD_DOC=OFF
           cmake --build build-eigen \
-                --config ${{matrix.build_type}} \
                 --target install
 
       - name: Cache Build
@@ -114,11 +114,9 @@ jobs:
                 -DCMAKE_ANDROID_API=${{matrix.android_api_level}} \
                 -DCMAKE_ANDROID_ARCH_ABI=${{matrix.abi}} \
                 -DCMAKE_ANDROID_STL_TYPE=c++_shared \
-                -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
                 -DCMAKE_FIND_ROOT_PATH="${{github.workspace}}/eigen" \
                 -DCMAKE_SYSTEM_NAME=Android
 
       - name: Build
         run: |
-          cmake --build build_${{matrix.abi}} \
-                --config ${{matrix.build_type}}
+          cmake --build build_${{matrix.abi}}
