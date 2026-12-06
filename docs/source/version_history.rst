@@ -182,6 +182,9 @@ Bug Fixes & Minor Changes
 #. Numerous GitHub Actions CI improvements (Ubuntu 24.04, macOS 14/15, Visual
    Studio 2022, CUDA 12.5.1, Android NDK LTS, ``mold`` linker, SuiteSparse
    testing, submodule checkout). (Sergiu Deitsch & Mark Shachkov)
+#. Fix a crash of ``SPARSE_SCHUR`` with ``EIGEN_SPARSE`` and ``NESDIS`` if
+   every parameter block is eliminated, such as when no two parameter blocks
+   share a residual block. (Sergiu Deitsch)
 
 2.2.0
 =====

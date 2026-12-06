@@ -317,6 +317,88 @@ TEST_F(ReorderProgramForSparseCholeskyUsingSuiteSparseTest,
 }
 #endif  // CERES_NO_SUITESPARSE
 
+#ifdef CERES_USE_EIGEN_SPARSE
+class ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest
+    : public ::testing::TestWithParam<LinearSolverOrderingType> {};
+
+// Parameter blocks without a residual block in common form an independent
+// set, so that every parameter block is eliminated and the Schur complement
+// has no columns left to order.
+TEST_P(ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest,
+       AcceptsSchurComplementWithoutColumns) {
+  ProblemImpl problem;
+  double x = 0.0;
+  double y = 0.0;
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &x);
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &y);
+
+  ParameterBlockOrdering ordering;
+  ordering.AddElementToGroup(&x, 0);
+  ordering.AddElementToGroup(&y, 0);
+
+  std::string error;
+  ASSERT_TRUE(ReorderProgramForSchurTypeLinearSolver(SPARSE_SCHUR,
+                                                     EIGEN_SPARSE,
+                                                     GetParam(),
+                                                     problem.parameter_map(),
+                                                     &ordering,
+                                                     problem.mutable_program(),
+                                                     &error))
+      << error;
+  EXPECT_THAT(UserStates(problem.program().parameter_blocks()),
+              UnorderedElementsAreArray({&x, &y}));
+  EXPECT_EQ(ordering.GroupSize(0), 2);
+}
+
+// Each camera observes one point, and camera 1 shares a residual block with
+// every other camera. It is thus the center of a star in the Schur complement,
+// which a fill reducing ordering eliminates last.
+TEST_P(ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest,
+       EliminatesCameraCoupledWithAllCamerasLast) {
+#ifdef CERES_NO_EIGEN_METIS
+  if (GetParam() == NESDIS) {
+    GTEST_SKIP() << "Eigen nested dissection requires METIS.";
+  }
+#endif  // CERES_NO_EIGEN_METIS
+  constexpr int kNumCameras = 4;
+  constexpr int kCenter = 1;
+  ProblemImpl problem;
+  double points[kNumCameras] = {};
+  double cameras[kNumCameras] = {};
+  ParameterBlockOrdering ordering;
+  for (int i = 0; i < kNumCameras; ++i) {
+    problem.AddResidualBlock(
+        new BinaryCostFunction(), nullptr, &points[i], &cameras[i]);
+    if (i != kCenter) {
+      problem.AddResidualBlock(
+          new BinaryCostFunction(), nullptr, &cameras[kCenter], &cameras[i]);
+    }
+    ordering.AddElementToGroup(&points[i], 0);
+    ordering.AddElementToGroup(&cameras[i], 1);
+  }
+
+  std::string error;
+  ASSERT_TRUE(ReorderProgramForSchurTypeLinearSolver(SPARSE_SCHUR,
+                                                     EIGEN_SPARSE,
+                                                     GetParam(),
+                                                     problem.parameter_map(),
+                                                     &ordering,
+                                                     problem.mutable_program(),
+                                                     &error))
+      << error;
+  EXPECT_EQ(problem.program().parameter_blocks().back()->user_state(),
+            &cameras[kCenter]);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    FillReducingOrderings,
+    ReorderProgramForSchurTypeLinearSolverUsingEigenSparseTest,
+    ::testing::Values(AMD, NESDIS),
+    [](const ::testing::TestParamInfo<LinearSolverOrderingType>& info) {
+      return std::string(LinearSolverOrderingTypeToString(info.param));
+    });
+#endif  // CERES_USE_EIGEN_SPARSE
+
 TEST(ReorderProgram, ReorderResidualBlocksbyPartition) {
   ProblemImpl problem;
   double x;

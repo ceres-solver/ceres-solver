@@ -537,7 +537,10 @@ bool ReorderProgramForSchurTypeLinearSolver(
   const int size_of_first_elimination_group =
       parameter_block_ordering->group_to_elements().begin()->second.size();
 
-  if (linear_solver_type == SPARSE_SCHUR) {
+  // The Schur complement has no columns to order if every parameter block is
+  // eliminated. METIS cannot order such an empty graph.
+  if (linear_solver_type == SPARSE_SCHUR &&
+      size_of_first_elimination_group < program->NumParameterBlocks()) {
     if (sparse_linear_algebra_library_type == SUITE_SPARSE &&
         linear_solver_ordering_type == ceres::AMD) {
       // Preordering support for schur complement only works with AMD
