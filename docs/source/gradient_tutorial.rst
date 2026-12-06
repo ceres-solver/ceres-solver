@@ -11,7 +11,7 @@ General Unconstrained Minimization
 ==================================
 
 Ceres Solver besides being able to solve non-linear least squares
-problem can also solve general unconstrained problems using just their
+problems can also solve general unconstrained problems using just their
 objective function value and gradients. In this chapter we will see
 how to do this.
 
@@ -21,13 +21,13 @@ Rosenbrock's Function
 Consider minimizing the famous `Rosenbrock's function
 <https://en.wikipedia.org/wiki/Rosenbrock_function>`_ [#f1]_.
 
-The simplest way to minimize is to define a templated functor to
+The simplest way to minimize it is to define a templated functor to
 evaluate the objective value of this function and then use Ceres
 Solver's automatic differentiation to compute its derivatives.
 
 We begin by defining a templated functor and then using
-``AutoDiffFirstOrderFunction`` to construct an instance of the
-``FirstOrderFunction`` interface. This is the object that is
+:class:`AutoDiffFirstOrderFunction` to construct an instance of the
+:class:`FirstOrderFunction` interface. This is the object that is
 responsible for computing the objective function value and the
 gradient (if required). This is the analog of the
 :class:`CostFunction` when defining non-linear least squares problems
@@ -69,7 +69,7 @@ Minimizing it then is a straightforward matter of constructing a
 
     std::cout << summary.FullReport() << "\n";
 
-Executing this code results, solve the problem using limited memory
+Executing this code solves the problem using the limited-memory
 `BFGS
 <https://en.wikipedia.org/wiki/Broyden%E2%80%93Fletcher%E2%80%93Goldfarb%E2%80%93Shanno_algorithm>`_
 algorithm.
@@ -168,14 +168,14 @@ follows [#f2]_.
 
 And finally, if you would rather compute the derivatives by hand (say
 because the size of the parameter vector is too large to be
-automatically differentiated). Then you should define an instance of
+automatically differentiated), then you should define an instance of
 :class:`FirstOrderFunction`, which is the analog of :class:`CostFunction` for
 non-linear least squares problems [#f3]_.
 
 .. code::
 
   // f(x,y) = (1-x)^2 + 100(y - x^2)^2;
-  class Rosenbrock final  : public ceres::FirstOrderFunction {
+  class Rosenbrock final : public ceres::FirstOrderFunction {
     public:
       bool Evaluate(const double* parameters,
                              double* cost,

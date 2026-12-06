@@ -36,9 +36,9 @@ Modeling
 
    Evaluate the cost/value of the function. If ``gradient`` is not
    ``nullptr`` then evaluate the gradient too. If evaluation is
-   successful return, ``true`` else return ``false``.
+   successful return ``true``, else return ``false``.
 
-   ``cost`` guaranteed to be never ``nullptr``, ``gradient`` can be ``nullptr``.
+   ``cost`` is guaranteed to never be ``nullptr``; ``gradient`` can be ``nullptr``.
 
 .. function:: int FirstOrderFunction::NumParameters() const
 
@@ -124,7 +124,7 @@ Instances of :class:`GradientProblem` represent general non-linear
 optimization problems that must be solved using just the value of the
 objective function and its gradient. Unlike the :class:`Problem`
 class, which can only be used to model non-linear least squares
-problems, instances of :class:`GradientProblem` not restricted in the
+problems, instances of :class:`GradientProblem` are not restricted in the
 form of the objective function.
 
 Structurally :class:`GradientProblem` is a composition of a
@@ -164,8 +164,8 @@ Solving
 
 .. function:: bool GradientProblemSolver::Options::IsValid(std::string* error) const
 
-   Validate the values in the options struct and returns true on
-   success. If there is a problem, the method returns false with
+   Validates the values in the options struct and returns ``true`` on
+   success. If there is a problem, the method returns ``false`` with
    ``error`` containing a textual description of the cause.
 
 .. member:: LineSearchDirectionType GradientProblemSolver::Options::line_search_direction_type
@@ -193,13 +193,13 @@ Solving
 
 .. member:: int GradientProblemSolver::Options::max_lbfgs_rank
 
-   Default: 20
+   Default: ``20``
 
-   The L-BFGS hessian approximation is a low rank approximation to the
+   The L-BFGS Hessian approximation is a low rank approximation to the
    inverse of the Hessian matrix. The rank of the approximation
    determines (linearly) the space and time complexity of using the
    approximation. Higher the rank, the better is the quality of the
-   approximation. The increase in quality is however is bounded for a
+   approximation. The increase in quality is, however, bounded for a
    number of reasons.
 
    1. The method only uses secant information and not actual
@@ -230,7 +230,7 @@ Solving
 
    Precisely, approximate eigenvalue scaling equates to
 
-   .. math:: \gamma = \frac{y_k' s_k}{y_k' y_k}
+   .. math:: \gamma = \frac{y_k^\top s_k}{y_k^\top y_k}
 
    With:
 
@@ -247,9 +247,9 @@ Solving
    degrade performance when the sensitivity of the problem to different
    parameters varies significantly, as in this case a single scalar
    factor fails to capture this variation and detrimentally downscales
-   parts of the Jacobian approximation which correspond to
+   parts of the Hessian approximation which correspond to
    low-sensitivity parameters. It can also reduce the robustness of the
-   solution to errors in the Jacobians.
+   solution to errors in the gradients.
 
 .. member:: LineSearchInterpolationType GradientProblemSolver::Options::line_search_interpolation_type
 
@@ -260,6 +260,8 @@ Solving
    ``CUBIC``.
 
 .. member:: double GradientProblemSolver::Options::min_line_search_step_size
+
+   Default: ``1e-9``
 
    The line search terminates if:
 
@@ -320,11 +322,11 @@ Solving
    the underlying math), if ``WOLFE`` line search is being used, *and*
    points satisfying the Armijo sufficient (function) decrease
    condition have been found during the current search (in :math:`\leq`
-   ``max_num_line_search_step_size_iterations``).  Then, the step size
+   ``max_num_line_search_step_size_iterations``), then the step size
    with the lowest function value which satisfies the Armijo condition
    will be returned as the new valid step, even though it does *not*
-   satisfy the strong Wolfe conditions.  This behaviour protects
-   against early termination of the optimizer at a sub-optimal point.
+   satisfy the strong Wolfe conditions.  This behavior protects
+   against early termination of the optimizer at a suboptimal point.
 
 .. member:: int GradientProblemSolver::Options::max_num_line_search_direction_restarts
 
@@ -348,7 +350,7 @@ Solving
    decreases sufficiently. Precisely, this second condition
    is that we seek a step size s.t.
 
-   .. math:: \|f'(\text{step\_size})\| \leq \text{sufficient\_curvature\_decrease} * \|f'(0)\|
+   .. math:: |f'(\text{step\_size})| \leq \text{sufficient\_curvature\_decrease} \cdot |f'(0)|
 
    Where :math:`f()` is the line search objective and :math:`f'()` is the derivative
    of :math:`f` with respect to the step size: :math:`\frac{d f}{d~\text{step size}}`.
@@ -377,7 +379,8 @@ Solving
 
 .. member:: double GradientProblemSolver::Options::max_solver_time_in_seconds
 
-   Default: ``1e6``
+   Default: ``1e9``
+
    Maximum amount of time for which the solver should run.
 
 .. member:: double GradientProblemSolver::Options::function_tolerance
@@ -388,7 +391,7 @@ Solving
 
    .. math:: \frac{|\Delta \text{cost}|}{\text{cost}} \leq \text{function\_tolerance}
 
-   where, :math:`\Delta \text{cost}` is the change in objective
+   where :math:`\Delta \text{cost}` is the change in objective
    function value (up or down) in the current iteration of the line search.
 
 .. member:: double GradientProblemSolver::Options::gradient_tolerance
@@ -397,12 +400,11 @@ Solving
 
    Solver terminates if
 
-   .. math:: \|x - \Pi \boxplus(x, -g(x))\|_\infty \leq \text{gradient\_tolerance}
+   .. math:: \|x - \boxplus(x, -g(x))\|_\infty \leq \text{gradient\_tolerance}
 
-   where :math:`\|\cdot\|_\infty` refers to the max norm, :math:`\Pi`
-   is projection onto the bounds constraints and :math:`\boxplus` is
-   Plus operation for the manifold associated with the parameter
-   vector.
+   where :math:`\|\cdot\|_\infty` refers to the max norm and
+   :math:`\boxplus` is the ``Plus`` operation for the :class:`Manifold`
+   associated with the parameter vector.
 
 .. member:: double GradientProblemSolver::Options::parameter_tolerance
 
@@ -410,10 +412,10 @@ Solving
 
    Solver terminates if
 
-   .. math:: \|\Delta x\| \leq (\|x\| + \text{parameter\_tolerance}) * \text{parameter\_tolerance}
+   .. math:: \|\Delta x\| \leq (\|x\| + \text{parameter\_tolerance}) \cdot \text{parameter\_tolerance}
 
-   where :math:`\Delta x` is the step computed by the linear solver in
-   the current iteration of the line search.
+   where :math:`\Delta x` is the step computed in the current
+   iteration of the line search.
 
 .. member:: LoggingType GradientProblemSolver::Options::logging_type
 
@@ -444,7 +446,7 @@ Solving
    #. ``g`` is the max norm of the gradient.
    #. ``h`` is the change in the parameter vector.
    #. ``s`` is the optimal step length computed by the line search.
-   #. ``it`` is the time take by the current iteration.
+   #. ``it`` is the time taken by the current iteration.
    #. ``tt`` is the total time taken by the minimizer.
 
 .. member:: std::vector<IterationCallback*> GradientProblemSolver::Options::callbacks
@@ -455,10 +457,10 @@ Solving
    only at the end of the optimization, i.e., when the
    minimizer terminates. This behavior is controlled by
    :member:`GradientProblemSolver::Options::update_state_every_iteration`. If
-   the user wishes to have access to the update parameter blocks when
-   his/her callbacks are executed, then set
+   the user wishes to have access to the updated parameter blocks when
+   their callbacks are executed, then set
    :member:`GradientProblemSolver::Options::update_state_every_iteration`
-   to true.
+   to ``true``.
 
    The solver does NOT take ownership of these pointers.
 
@@ -535,7 +537,7 @@ Solving
 
 .. member:: double GradientProblemSolver::Summary::cost_evaluation_time_in_seconds
 
-   Time (in seconds) spent evaluating the cost vector.
+   Time (in seconds) spent evaluating the cost.
 
 .. member:: double GradientProblemSolver::Summary::gradient_evaluation_time_in_seconds
 
