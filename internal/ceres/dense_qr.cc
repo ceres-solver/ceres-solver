@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -37,6 +37,7 @@
 #include "Eigen/Core"
 #include "absl/log/log.h"
 #include "ceres/eigen.h"
+#include "ceres/lapack.h"
 #include "ceres/linear_solver.h"
 #include "ceres/types.h"
 
@@ -72,8 +73,10 @@
 //
 // info = 0, successful exit.
 // info < 0, if info = -i, then the i^th argument had illegal value.
-extern "C" void dgeqrf_(const int* m, const int* n, double* a, const int* lda,
-                        double* tau, double* work, const int* lwork, int* info);
+extern "C" void dgeqrf_(const ceres::internal::LapackInt* m, const ceres::internal::LapackInt* n,
+                        double* a, const ceres::internal::LapackInt* lda, double* tau,
+                        double* work, const ceres::internal::LapackInt* lwork,
+                        ceres::internal::LapackInt* info) noexcept;
 
 // Apply Q or Q' to b.
 //
@@ -90,10 +93,13 @@ extern "C" void dgeqrf_(const int* m, const int* n, double* a, const int* lda,
 //
 // info = 0, successful exit.
 // info < 0, if info = -i, then the i^th argument had illegal value.
-extern "C" void dormqr_(const char* side, const char* trans, const int* m,
-                        const int* n ,const int* k, double* a, const int* lda,
-                        double* tau, double* b, const int* ldb, double* work,
-                        const int* lwork, int* info);
+extern "C" void dormqr_(const char* side, const char* trans,
+                        const ceres::internal::LapackInt* m, const ceres::internal::LapackInt* n,
+                        const ceres::internal::LapackInt* k, const double* a,
+                        const ceres::internal::LapackInt* lda, const double* tau,
+                        double* b, const ceres::internal::LapackInt* ldb, double* work,
+                        const ceres::internal::LapackInt* lwork,
+                        ceres::internal::LapackInt* info) noexcept;
 
 // Solve a triangular system of the form A * x = b
 //
@@ -109,8 +115,10 @@ extern "C" void dormqr_(const char* side, const char* trans, const int* m,
 //      = -i < 0 i^th argument is an illegal value.
 //      = i > 0, i^th diagonal element of A is zero.
 extern "C" void dtrtrs_(const char* uplo, const char* trans, const char* diag,
-                        const int* n, const int* nrhs, double* a, const int* lda,
-                        double* b, const int* ldb, int* info);
+                        const ceres::internal::LapackInt* n, const ceres::internal::LapackInt* nrhs,
+                        const double* a, const ceres::internal::LapackInt* lda, double* b,
+                        const ceres::internal::LapackInt* ldb,
+                        ceres::internal::LapackInt* info) noexcept;
 // clang-format on
 
 #endif
@@ -193,16 +201,18 @@ LinearSolverTerminationType LAPACKDenseQR::Factorize(int num_rows,
                                                      int num_cols,
                                                      double* lhs,
                                                      std::string* message) {
-  int lwork = -1;
+  const LapackInt lapack_num_rows = num_rows;
+  const LapackInt lapack_num_cols = num_cols;
+  LapackInt lwork = -1;
   double work_size;
-  int info = 0;
+  LapackInt info = 0;
 
   // Compute the size of the temporary workspace needed to compute the QR
   // factorization in the dgeqrf call below.
-  dgeqrf_(&num_rows,
-          &num_cols,
+  dgeqrf_(&lapack_num_rows,
+          &lapack_num_cols,
           lhs_,
-          &num_rows,
+          &lapack_num_rows,
           tau_.data(),
           &work_size,
           &lwork,
@@ -218,7 +228,7 @@ LinearSolverTerminationType LAPACKDenseQR::Factorize(int num_rows,
   num_rows_ = num_rows;
   num_cols_ = num_cols;
 
-  lwork = static_cast<int>(work_size);
+  lwork = static_cast<LapackInt>(work_size);
 
   if (work_.size() < lwork) {
     work_.resize(lwork);
@@ -232,10 +242,10 @@ LinearSolverTerminationType LAPACKDenseQR::Factorize(int num_rows,
   }
 
   // Factorize the lhs_ using the workspace that we just constructed above.
-  dgeqrf_(&num_rows,
-          &num_cols,
+  dgeqrf_(&lapack_num_rows,
+          &lapack_num_cols,
           lhs_,
-          &num_rows,
+          &lapack_num_rows,
           tau_.data(),
           work_.data(),
           &lwork,
@@ -262,21 +272,23 @@ LinearSolverTerminationType LAPACKDenseQR::Solve(const double* rhs,
 
   std::copy_n(rhs, num_rows_, q_transpose_rhs_.data());
 
+  const LapackInt lapack_num_rows = num_rows_;
+  const LapackInt lapack_num_cols = num_cols_;
   const char side = 'L';
   char trans = 'T';
-  const int num_c_cols = 1;
-  const int lwork = work_.size();
-  int info = 0;
+  const LapackInt num_c_cols = 1;
+  const LapackInt lwork = work_.size();
+  LapackInt info = 0;
   dormqr_(&side,
           &trans,
-          &num_rows_,
+          &lapack_num_rows,
           &num_c_cols,
-          &num_cols_,
+          &lapack_num_cols,
           lhs_,
-          &num_rows_,
+          &lapack_num_rows,
           tau_.data(),
           q_transpose_rhs_.data(),
-          &num_rows_,
+          &lapack_num_rows,
           work_.data(),
           &lwork,
           &info);
@@ -292,12 +304,12 @@ LinearSolverTerminationType LAPACKDenseQR::Solve(const double* rhs,
   dtrtrs_(&uplo,
           &trans,
           &diag,
-          &num_cols_,
+          &lapack_num_cols,
           &num_c_cols,
           lhs_,
-          &num_rows_,
+          &lapack_num_rows,
           q_transpose_rhs_.data(),
-          &num_rows_,
+          &lapack_num_rows,
           &info);
 
   if (info < 0) {
