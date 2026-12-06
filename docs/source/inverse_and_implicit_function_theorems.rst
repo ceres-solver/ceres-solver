@@ -40,11 +40,11 @@ i.e., the Jacobian of :math:`f^{-1}` is the inverse of the Jacobian of
 
 For example, let :math:`f(x) = e^x`. Now of course we know that
 :math:`Df(x) = e^x`, but let's try and compute it via the Inverse
-Function Theorem. For :math:`x > 0`, we have :math:`f^{-1}(y) = \log
+Function Theorem. For :math:`y = e^x > 0`, we have :math:`f^{-1}(y) = \log
 y`, so :math:`Df^{-1}(y) = \frac{1}{y}`, so :math:`Df(x) =
 (Df^{-1}(y))^{-1} = y = e^x`.
 
-You maybe wondering why the above is true. A smoothly differentiable
+You may be wondering why the above is true. A smoothly differentiable
 function in a small neighborhood is well approximated by a linear
 function. Indeed this is a good way to think about the Jacobian, it is
 the matrix that best approximates the function linearly. Once you do
@@ -71,23 +71,21 @@ a model of the Earth, the most commonly used one being `WGS84
 <https://en.wikipedia.org/wiki/World_Geodetic_System#1984_version>`_.
 
 Going from the spherical :math:`(\phi,\lambda,h)` to the ECEF
-:math:`(x,y,z)` coordinates is easy.
+:math:`(X,Y,Z)` coordinates is easy.
 
 .. math::
 
-   \chi &= \sqrt{1 - e^2 \sin^2 \phi}
+   \chi &= \sqrt{1 - e^2 \sin^2 \phi}, \\
+   X &= \left( \frac{a}{\chi} + h \right) \cos \phi \cos \lambda, \\
+   Y &= \left( \frac{a}{\chi} + h \right) \cos \phi \sin \lambda, \\
+   Z &= \left(\frac{a(1-e^2)}{\chi} + h \right) \sin \phi.
 
-   X &= \left( \frac{a}{\chi} + h \right) \cos \phi \cos \lambda
-
-   Y &= \left( \frac{a}{\chi} + h \right) \cos \phi \sin \lambda
-
-   Z &= \left(\frac{a(1-e^2)}{\chi}  +h \right) \sin \phi
-
-Here :math:`a` and :math:`e^2` are constants defined by `WGS84
+Here :math:`a` and :math:`e^2` are the semi-major axis and first
+eccentricity squared defined by `WGS84
 <https://en.wikipedia.org/wiki/World_Geodetic_System#1984_version>`_.
 
 Going from ECEF to LLA coordinates requires an iterative algorithm. So
-to compute the derivative of the this transformation we invoke the
+to compute the derivative of this transformation we invoke the
 Inverse Function Theorem as follows:
 
 .. code-block:: c++
@@ -120,11 +118,9 @@ such :math:`y = G(x)` in this neighborhood. Differentiating
 
 .. math::
 
-   D_1F(x,y) + D_2F(x,y)DG(x) &= 0
-
-                        DG(x) &= -(D_2F(x,y))^{-1} D_1 F(x,y)
-
-                        D y(x) &= -(D_2F(x,y))^{-1} D_1 F(x,y)
+   D_1F(x,y) + D_2F(x,y)DG(x) &= 0, \\
+                        DG(x) &= -(D_2F(x,y))^{-1} D_1 F(x,y), \\
+                        Dy(x) &= -(D_2F(x,y))^{-1} D_1 F(x,y).
 
 This means that we can compute the derivative of :math:`y` with
 respect to :math:`x` by multiplying the Jacobian of :math:`F` w.r.t
@@ -136,28 +132,29 @@ Roots of a Polynomial
 ---------------------
 
 The first example we consider is a classic. Let :math:`p(x) = a_0 +
-a_1 x + \dots + a_n x^n` be a degree :math:`n` polynomial, and we wish
-to compute the derivative of its roots with respect to its
-coefficients. There is no closed form formula for computing the roots
-of a general degree :math:`n` polynomial. `Galois
-<https://en.wikipedia.org/wiki/%C3%89variste_Galois>`_ and `Abel
-<https://en.wikipedia.org/wiki/Niels_Henrik_Abel>`_ proved that. There
+a_1 x + \dots + a_n x^n` be a degree :math:`n` polynomial with
+coefficient vector :math:`\mathbf{a} = [a_0, a_1, \dots, a_n]^\top`,
+and we wish to compute the derivative of a simple root :math:`x` with
+respect to its coefficients :math:`\mathbf{a}`. By the Abel-Ruffini
+theorem (`Abel <https://en.wikipedia.org/wiki/Niels_Henrik_Abel>`_,
+`Galois <https://en.wikipedia.org/wiki/%C3%89variste_Galois>`_), there
+is no general closed-form radical formula for the roots of a polynomial
+of degree five or higher. There
 are numerical algorithms like computing the eigenvalues of the
 `Companion Matrix
 <https://nhigham.com/2021/03/23/what-is-a-companion-matrix/>`_, but
 differentiating an eigenvalue solver does not seem like fun. But the
 Implicit Function Theorem offers us a simple path.
 
-If :math:`x` is a root of :math:`p(x)`, then :math:`F(\mathbf{a}, x) =
-a_0 + a_1 x + \dots + a_n x^n = 0`. So,
+If :math:`x` is a simple root of :math:`p(x)`, then
+:math:`F(\mathbf{a}, x) = a_0 + a_1 x + \dots + a_n x^n = 0` and
+:math:`Dp(x) \neq 0`. So,
 
 .. math::
 
-   D_1 F(\mathbf{a}, x) &= [1, x, x^2, \dots, x^n]
-
-   D_2 F(\mathbf{a}, x) &= \sum_{k=1}^n k a_k x^{k-1} = Dp(x)
-
-        Dx(a) &= \frac{-1}{Dp(x)} [1, x, x^2, \dots, x^n]
+   D_1 F(\mathbf{a}, x) &= [1, x, x^2, \dots, x^n], \\
+   D_2 F(\mathbf{a}, x) &= \sum_{k=1}^n k a_k x^{k-1} = Dp(x), \\
+         Dx(\mathbf{a}) &= -\frac{1}{Dp(x)} [1, x, x^2, \dots, x^n].
 
 Differentiating the Solution to an Optimization Problem
 -------------------------------------------------------
@@ -168,9 +165,10 @@ the optimal solution (or a fixed point) of an optimization problem
 w.r.t its parameters.
 
 Let :math:`\theta \in \mathbb{R}^m` be a vector, :math:`A(\theta) \in
-\mathbb{R}^{k\times n}` be a matrix whose entries are a function of
-:math:`\theta` with :math:`k \ge n` and let :math:`b \in \mathbb{R}^k`
-be a constant vector, then consider the linear least squares problem:
+\mathbb{R}^{k\times n}` be a full-rank matrix whose entries are a
+function of :math:`\theta` with :math:`k \ge n`, and let
+:math:`b \in \mathbb{R}^k` be a constant vector. Consider the linear
+least squares problem:
 
 .. math::
 
@@ -196,19 +194,16 @@ We will compute :math:`D_\theta x^*` column-wise, treating
 :math:`A(\theta)` as a function of one coordinate (:math:`\theta_i`)
 of :math:`\theta` at a time. So using the normal equations, let's
 define :math:`F(\theta_i, x^*) = A^\top(\theta_i)A(\theta_i)x^* -
-A^\top(\theta_i)b = 0`. Using which can now compute:
+A^\top(\theta_i)b = 0`. From this we can now compute:
 
 .. math::
 
-   D_1F(\theta_i, x^*) &= D_{\theta_i}A^\top A + A^\top
-   D_{\theta_i}Ax^* - D_{\theta_i} A^\top b = g_i
+   D_1F(\theta_i, x^*) &= \left(D_{\theta_i}A^\top A + A^\top
+   D_{\theta_i}A\right)x^* - D_{\theta_i} A^\top b = g_i, \\
+   D_2F(\theta_i, x^*) &= A^\top A, \\
+   D_{\theta_i} x^*(\theta) &= -(A^\top A)^{-1} g_i, \\
+   D_\theta x^*(\theta) &= -(A^\top A)^{-1} \left[g_1, \dots, g_m\right].
 
-   D_2F(\theta_i, x^*) &= A^\top A
-
-   Dx^*(\theta_i) & = -(A^\top A)^{-1} g_i
-
-   Dx^*(\theta) & = -(A^\top A )^{-1} \left[g_1, \dots, g_m\right]
-
-Observe that we only need to compute the inverse of :math:`A^\top A`,
-to compute :math:`D x^*(\theta)`, which we needed anyways to compute
-:math:`x^*`.
+Observe that computing :math:`D_\theta x^*(\theta)` reuses the
+factorization of :math:`A^\top A` that was already computed to solve
+for :math:`x^*`.
