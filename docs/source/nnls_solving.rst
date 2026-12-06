@@ -20,15 +20,15 @@ some of the core optimization algorithms in Ceres Solver work.
 
 Let :math:`x \in \mathbb{R}^n` be an :math:`n`-dimensional vector of
 variables, and
-:math:`F(x) = \left[f_1(x), ... ,  f_{m}(x) \right]^{\top}` be a
+:math:`F(x) = \left[f_1(x), \dots ,  f_{m}(x) \right]^{\top}` be an
 :math:`m`-dimensional function of :math:`x`.  We are interested in
 solving the optimization problem [#f1]_
 
-.. math:: \arg \min_x \frac{1}{2}\|F(x)\|^2\ . \\
-          L \le x \le U
-  :label: nonlinsq
+.. math:: \min_x \quad & \frac{1}{2}\|F(x)\|^2 \\
+          \text{subject to} \quad & L \le x \le U,
+   :label: nonlinsq
 
-Where, :math:`L` and :math:`U` are vector lower and upper bounds on
+where :math:`L` and :math:`U` are vector lower and upper bounds on
 the parameter vector :math:`x`. The inequality holds component-wise.
 
 Since the efficient global minimization of :eq:`nonlinsq` for
@@ -61,16 +61,16 @@ algorithms can be divided into two major categories [NocedalWright]_.
 1. **Trust Region** The trust region approach approximates the
    objective function using a model function (often a quadratic) over
    a subset of the search space known as the trust region. If the
-   model function succeeds in minimizing the true objective function
-   the trust region is expanded; conversely, otherwise it is
+   model function succeeds in minimizing the true objective function,
+   the trust region is expanded; otherwise, it is
    contracted and the model optimization problem is solved again.
 
 2. **Line Search** The line search approach first finds a descent
    direction along which the objective function will be reduced and
-   then computes a step size that decides how far should move along
+   then computes a step size that decides how far to move along
    that direction. The descent direction can be computed by various
    methods, such as gradient descent, Newton's method and Quasi-Newton
-   method. The step size can be determined either exactly or
+   methods. The step size can be determined either exactly or
    inexactly.
 
 Trust region methods are in some sense dual to line search methods:
@@ -90,13 +90,17 @@ The basic trust region algorithm looks something like this.
 2. Solve
 
    .. math::
-      \arg \min_{\Delta x}& \frac{1}{2}\|J(x)\Delta x + F(x)\|^2 \\
-      \text{such that} &\|D(x)\Delta x\|^2 \le \mu\\
-      &L \le x + \Delta x \le U.
+      \min_{\Delta x} \quad & \frac{1}{2}\|J(x)\Delta x + F(x)\|^2 \\
+      \text{subject to} \quad & \|D(x)\Delta x\|^2 \le \mu, \\
+      & L \le x + \Delta x \le U.
 
-3. :math:`\rho = \frac{\displaystyle \|F(x + \Delta x)\|^2 -
-   \|F(x)\|^2}{\displaystyle \|J(x)\Delta x + F(x)\|^2 -
-   \|F(x)\|^2}`
+3. Compute
+
+   .. math::
+      \rho = \frac{\displaystyle \|F(x + \Delta x)\|^2 -
+      \|F(x)\|^2}{\displaystyle \|J(x)\Delta x + F(x)\|^2 -
+      \|F(x)\|^2}.
+
 4. if :math:`\rho > \epsilon` then  :math:`x = x + \Delta x`.
 5. if :math:`\rho > \eta_1` then :math:`\mu = 2  \mu`
 6. else if :math:`\rho < \eta_2` then :math:`\mu = 0.5 * \mu`
@@ -115,9 +119,9 @@ The key computational step in a trust-region algorithm is the solution
 of the constrained optimization problem
 
 .. math::
-   \arg \min_{\Delta x}&\quad \frac{1}{2}\|J(x)\Delta x + F(x)\|^2 \\
-   \text{such that} &\quad \|D(x)\Delta x\|^2 \le \mu\\
-    &\quad L \le x + \Delta x \le U.
+   \min_{\Delta x} \quad & \frac{1}{2}\|J(x)\Delta x + F(x)\|^2 \\
+   \text{subject to} \quad & \|D(x)\Delta x\|^2 \le \mu, \\
+   & L \le x + \Delta x \le U.
    :label: trp
 
 There are a number of different ways of solving this problem, each
@@ -149,16 +153,16 @@ It was also the first trust region algorithm to be developed
 and an inexact step variant of the Levenberg-Marquardt algorithm
 [WrightHolt]_ [NashSofer]_.
 
-It can be shown, that the solution to :eq:`trp` can be obtained by
-solving an unconstrained optimization of the form
+It can be shown that the solution to :eq:`trp` can be obtained by
+solving an unconstrained optimization problem of the form
 
-.. math:: \arg\min_{\Delta x} \frac{1}{2}\|J(x)\Delta x + F(x)\|^2 +\lambda  \|D(x)\Delta x\|^2
+.. math:: \min_{\Delta x} \frac{1}{2}\|J(x)\Delta x + F(x)\|^2 + \lambda \|D(x)\Delta x\|^2,
    :label: lsqr-naive
 
-Where, :math:`\lambda` is a Lagrange multiplier that is inversely
+where :math:`\lambda` is a Lagrange multiplier that is inversely
 related to :math:`\mu`. In Ceres, we solve for
 
-.. math:: \arg\min_{\Delta x} \frac{1}{2}\|J(x)\Delta x + F(x)\|^2 + \frac{1}{\mu} \|D(x)\Delta x\|^2
+.. math:: \min_{\Delta x} \frac{1}{2}\|J(x)\Delta x + F(x)\|^2 + \frac{1}{\mu} \|D(x)\Delta x\|^2.
    :label: lsqr
 
 The matrix :math:`D(x)` is a non-negative diagonal matrix, typically
@@ -192,7 +196,7 @@ The factorization methods are based on computing an exact solution of
 :eq:`lsqr` using a Cholesky or a QR factorization and lead to the so
 called exact step Levenberg-Marquardt algorithm. But it is not clear
 if an exact solution of :eq:`lsqr` is necessary at each step of the
-Levenberg-Mardquardt algorithm.  We have already seen evidence that
+Levenberg-Marquardt algorithm.  We have already seen evidence that
 this may not be the case, as :eq:`lsqr` is itself a regularized
 version of :eq:`linearapprox`. Indeed, it is possible to construct
 non-linear optimization algorithms in which the linearized problem is
@@ -237,17 +241,17 @@ key idea there is to compute two vectors
 
 .. math::
 
-        \Delta x^{\text{Gauss-Newton}} &= \arg \min_{\Delta x}\frac{1}{2} \|J(x)\Delta x + f(x)\|^2.\\
+        \Delta x^{\text{Gauss-Newton}} &= \arg \min_{\Delta x}\frac{1}{2} \|J(x)\Delta x + F(x)\|^2, \\
         \Delta x^{\text{Cauchy}} &= -\frac{\|g(x)\|^2}{\|J(x)g(x)\|^2}g(x).
 
 Note that the vector :math:`\Delta x^{\text{Gauss-Newton}}` is the
 solution to :eq:`linearapprox` and :math:`\Delta
 x^{\text{Cauchy}}` is the vector that minimizes the linear
 approximation if we restrict ourselves to moving along the direction
-of the gradient. Dogleg methods finds a vector :math:`\Delta x`
+of the gradient. Dogleg methods find a vector :math:`\Delta x`
 defined by :math:`\Delta x^{\text{Gauss-Newton}}` and :math:`\Delta
 x^{\text{Cauchy}}` that solves the trust region problem. Ceres
-supports two variants that can be chose by setting
+supports two variants that can be chosen by setting
 :member:`Solver::Options::dogleg_type`.
 
 ``TRADITIONAL_DOGLEG`` as described by Powell, constructs two line
@@ -267,14 +271,13 @@ result in sufficient decrease in the value of the objective function,
 Levenberg-Marquardt solves the linear approximation from scratch with
 a smaller value of :math:`\mu`. Dogleg on the other hand, only needs
 to compute the interpolation between the Gauss-Newton and the Cauchy
-vectors, as neither of them depend on the value of :math:`\mu`. As a
+vectors, as neither of them depends on the value of :math:`\mu`. As a
 result the Dogleg method only solves one linear system per successful
 step, while Levenberg-Marquardt may need to solve an arbitrary number
 of linear systems before it can make progress [LourakisArgyros]_.
 
-A disadvantage of the Dogleg implementation in Ceres Solver is that is
-can only be used with method can only be used with exact factorization
-based linear solvers.
+A disadvantage of the Dogleg implementation in Ceres Solver is that it
+can only be used with exact factorization-based linear solvers.
 
 .. _section-inner-iterations:
 
@@ -286,19 +289,19 @@ the way the parameter blocks interact that it is beneficial to modify
 the way the trust region step is computed. For example, consider the
 following regression problem
 
-.. math::   y = a_1 e^{b_1 x} + a_2 e^{b_3 x^2 + c_1}
+.. math::   y = a_1 e^{b_1 x} + a_2 e^{b_2 x^2 + c_1}
 
 
 Given a set of pairs :math:`\{(x_i, y_i)\}`, the user wishes to estimate
 :math:`a_1, a_2, b_1, b_2`, and :math:`c_1`.
 
-Notice that the expression on the left is linear in :math:`a_1` and
+Notice that the right-hand side is linear in :math:`a_1` and
 :math:`a_2`, and given any value for :math:`b_1, b_2` and :math:`c_1`,
 it is possible to use linear regression to estimate the optimal values
 of :math:`a_1` and :math:`a_2`. It's possible to analytically
 eliminate the variables :math:`a_1` and :math:`a_2` from the problem
 entirely. Problems like these are known as separable least squares
-problem and the most famous algorithm for solving them is the Variable
+problems and the most famous algorithm for solving them is the Variable
 Projection algorithm invented by Golub & Pereyra [GolubPereyra]_.
 
 Similar structure can be found in the matrix factorization with
@@ -319,7 +322,7 @@ exactly after computing a successful Newton step.
 This idea can be generalized to cases where the residual is not
 linear in :math:`a_1` and :math:`a_2`, i.e.,
 
-.. math:: y = f_1(a_1, e^{b_1 x}) + f_2(a_2, e^{b_3 x^2 + c_1})
+.. math:: y = f_1(a_1, e^{b_1 x}) + f_2(a_2, e^{b_2 x^2 + c_1})
 
 In this case, we solve for the trust region step for the full problem,
 and then use it as the starting point to further optimize just :math:`a_1`
@@ -327,7 +330,7 @@ and :math:`a_2`. For the linear case, this amounts to doing a single linear
 least squares solve. For non-linear problems, any method for solving
 the :math:`a_1` and :math:`a_2` optimization problems will do. The
 only constraint on :math:`a_1` and :math:`a_2` (if they are two
-different parameter block) is that they do not co-occur in a residual
+different parameter blocks) is that they do not co-occur in a residual
 block.
 
 This idea can be further generalized, by not just optimizing
@@ -391,16 +394,16 @@ The basic line search algorithm looks something like this:
 
 1. Given an initial point :math:`x`
 2. :math:`\Delta x = -H^{-1}(x) g(x)`
-3. :math:`\arg \min_\mu \frac{1}{2} \| F(x + \mu \Delta x) \|^2`
+3. :math:`\mu = \arg \min_\mu \frac{1}{2} \| F(x + \mu \Delta x) \|^2`
 4. :math:`x = x + \mu \Delta x`
-5. Goto 2.
+5. Go to 2.
 
 Here :math:`H(x)` is some approximation to the Hessian of the
 objective function, and :math:`g(x)` is the gradient at
 :math:`x`. Depending on the choice of :math:`H(x)` we get a variety of
 different search directions :math:`\Delta x`.
 
-Step 4, which is a one dimensional optimization or *Line Search* along
+Step 3, which is a one dimensional optimization or *Line Search* along
 :math:`\Delta x` is what gives this class of methods its name.
 
 Different line search algorithms differ in their choice of the search
@@ -426,7 +429,7 @@ directions, all aimed at large scale problems.
    dimensions in which a full, dense approximation to the inverse
    Hessian is maintained and used to compute a quasi-Newton step
    [NocedalWright]_.  ``BFGS`` and its limited memory variant ``LBFGS``
-   are currently the best known general quasi-Newton algorithm.
+   are currently the best known general quasi-Newton algorithms.
 
 4. ``LBFGS`` A limited memory approximation to the full ``BFGS``
    method in which the last :math:`M` iterations are used to approximate the
@@ -435,8 +438,8 @@ directions, all aimed at large scale problems.
 
 Currently Ceres Solver supports both a backtracking and interpolation
 based `Armijo line search algorithm
-<https://en.wikipedia.org/wiki/Backtracking_line_search>`_ (``ARMIJO``)
-, and a sectioning / zoom interpolation (strong) `Wolfe condition line
+<https://en.wikipedia.org/wiki/Backtracking_line_search>`_ (``ARMIJO``),
+and a sectioning / zoom interpolation (strong) `Wolfe condition line
 search algorithm <https://en.wikipedia.org/wiki/Wolfe_conditions>`_
 (``WOLFE``).
 
@@ -474,20 +477,20 @@ DENSE_QR
 
 For small problems (a couple of hundred parameters and a few thousand
 residuals) with relatively dense Jacobians, QR-decomposition is the
-method of choice [Bjorck]_. Let :math:`J = QR` be the QR-decomposition
-of :math:`J`, where :math:`Q` is an orthonormal matrix and :math:`R`
-is an upper triangular matrix [TrefethenBau]_. Then it can be shown
-that the solution to :eq:`normal` is given by
+method of choice [Bjorck]_. Let :math:`J = QR` be the thin QR
+decomposition of :math:`J`, where :math:`Q` is a matrix with
+orthonormal columns and :math:`R` is an upper triangular matrix
+[TrefethenBau]_. Then it can be shown that the solution to
+:eq:`normal` is given by
 
-.. math:: \Delta x^* = -R^{-1}Q^\top f
+.. math:: \Delta x^* = -R^{-1}Q^\top F
 
 You can use QR-decomposition by setting
 :member:`Solver::Options::linear_solver_type` to ``DENSE_QR``.
 
 By default (``Solver::Options::dense_linear_algebra_library_type =
 EIGEN``) Ceres Solver will use `Eigen Householder QR factorization
-<https://libeigen.gitlab.io/eigen/docs-nightly/classEigen_1_1HouseholderQR.html>`_
-.
+<https://libeigen.gitlab.io/eigen/docs-nightly/classEigen_1_1HouseholderQR.html>`_.
 
 If Ceres Solver has been built with an optimized LAPACK
 implementation, then the user can also choose to use LAPACK's
@@ -519,7 +522,7 @@ DENSE_NORMAL_CHOLESKY
 ---------------------
 
 It is often the case that the number of rows in the Jacobian :math:`J`
-are much larger than the the number of columns. The complexity of QR
+is much larger than the number of columns. The complexity of QR
 factorization scales linearly with the number of rows, so beyond a
 certain size it is more efficient to solve :eq:`normal` using a dense
 `Cholesky factorization
@@ -536,11 +539,11 @@ solution to :eq:`normal` is given by
 
 The observant reader will note that the :math:`R` in the Cholesky
 factorization of :math:`H` is the same upper triangular matrix
-:math:`R` in the QR factorization of :math:`J`. Since :math:`Q` is an
-orthonormal matrix, :math:`J=QR` implies that :math:`J^\top J = R^\top
+:math:`R` in the QR factorization of :math:`J`. Since :math:`Q` has
+orthonormal columns, :math:`J=QR` implies that :math:`J^\top J = R^\top
 Q^\top Q R = R^\top R`.
 
-Unfortunately, forming the matrix :math:`H = J'J` squares the
+Unfortunately, forming the matrix :math:`H = J^\top J` squares the
 condition number. As a result while the cost of forming :math:`H` and
 computing its Cholesky factorization is lower than computing the
 QR-factorization of :math:`J`, we pay the price in terms of increased
@@ -576,7 +579,7 @@ is because to perform the decomposition on the GPU the matrix
 :math:`H` needs to be transferred from the CPU to the GPU and this
 incurs a cost. So unless the speedup from doing the decomposition on
 the GPU is large enough to also account for the time taken to transfer
-the Jacobian to the GPU, using CUDA will not be better than just doing
+:math:`H` to the GPU, using CUDA will not be better than just doing
 the decomposition on the CPU.
 
 
@@ -585,14 +588,14 @@ the decomposition on the CPU.
 SPARSE_NORMAL_CHOLESKY
 ----------------------
 
-Large non-linear least square problems are usually sparse. In such
+Large non-linear least squares problems are usually sparse. In such
 cases, using a dense QR or Cholesky factorization is inefficient. For
 such problems, Cholesky factorization routines which treat :math:`H`
-as a sparse matrix and computes a sparse factor :math:`R` are better
+as a sparse matrix and compute a sparse factor :math:`R` are better
 suited [Davis]_. This can lead to substantial savings in memory and
 CPU time for large sparse problems.
 
-You can use dense Cholesky factorization by setting
+You can use sparse Cholesky factorization by setting
 :member:`Solver::Options::linear_solver_type` to
 ``SPARSE_NORMAL_CHOLESKY``.
 
@@ -621,7 +624,7 @@ linked to high quality BLAS and LAPACK implementations e.g. `OpenBLAS
 <https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html>`_.
 
 A critical part of a sparse Cholesky factorization routine is the use
-a fill-reducing ordering. By default Ceres Solver uses the Approximate
+of a fill-reducing ordering. By default Ceres Solver uses the Approximate
 Minimum Degree (``AMD``) ordering, which usually performs well, but
 there are other options that may perform better depending on the
 actual sparsity structure of the Jacobian. See :ref:`section-ordering`
@@ -655,11 +658,11 @@ then the user can also choose to run ``CGNR`` on the GPU by setting
 :member:`Solver::Options::sparse_linear_algebra_library_type` to
 ``CUDA_SPARSE``. The key complexity of ``CGNR`` comes from evaluating
 the two sparse-matrix vector products (SpMV) :math:`Jx` and
-:math:`J'y`. GPUs are particularly well suited for doing sparse
+:math:`J^\top y`. GPUs are particularly well suited for doing sparse
 matrix-vector products. As a result, for large problems using a GPU
 can lead to a substantial speedup.
 
-The convergence of Conjugate Gradients depends on the conditioner
+The convergence of Conjugate Gradients depends on the condition
 number :math:`\kappa(H)`. Usually :math:`H` is quite poorly
 conditioned and a `Preconditioner
 <https://en.wikipedia.org/wiki/Preconditioner>`_ must be used to get
@@ -758,10 +761,10 @@ is typically a fairly sparse matrix, as most images only see a small
 fraction of the scene. This leads us to the second option: **sparse
 Cholesky factorization** [Davis]_.  Here we store :math:`S` as a
 sparse matrix, use row and column re-ordering algorithms to maximize
-the sparsity of the Cholesky decomposition, and focus their compute
-effort on the non-zero part of the factorization [Davis]_ [Chen]_
-. Sparse direct methods, depending on the exact sparsity structure of
-the Schur complement, allow bundle adjustment algorithms to scenes
+the sparsity of the Cholesky decomposition, and focus the computational
+effort on the non-zero part of the factorization [Davis]_ [Chen]_.
+Sparse direct methods, depending on the exact sparsity structure of
+the Schur complement, allow bundle adjustment algorithms to scale to scenes
 with thousands of cameras.
 
 
@@ -782,7 +785,7 @@ as the linear solver, Ceres automatically switches from the exact step
 algorithm to an inexact step algorithm.
 
 
-The key computational operation when using Conjuagate Gradients is the
+The key computational operation when using Conjugate Gradients is the
 evaluation of the matrix vector product :math:`Sx` for an arbitrary
 vector :math:`x`. Because PCG only needs access to :math:`S` via its
 product with a vector, one way to evaluate :math:`Sx` is to observe
@@ -813,9 +816,9 @@ sub-category of techniques known as Iterative Sub-structuring [Saad]_
 
 While in most cases the above method for evaluating :math:`Sx` is the
 way to go, for some problems it is better to compute the Schur
-complemenent :math:`S` explicitly and then run Conjugate Gradients on
-it. This can be done by settin
-``Solver::Options::use_explicit_schur_complement`` to ``true``. This
+complement :math:`S` explicitly and then run Conjugate Gradients on
+it. This can be done by setting
+:member:`Solver::Options::use_explicit_schur_complement` to ``true``. This
 option can only be used with the ``SCHUR_JACOBI`` preconditioner.
 
 
@@ -844,9 +847,9 @@ in three ways.
 
    .. code-block:: c++
 
-      Solver::Options::linear_solver_type = ITERATIVE_SCHUR
-      Solver::Options::preconditioner_type = IDENTITY
-      Solver::Options::use_spse_initialization = true
+      Solver::Options::linear_solver_type = ITERATIVE_SCHUR;
+      Solver::Options::preconditioner_type = IDENTITY;
+      Solver::Options::use_spse_initialization = true;
       Solver::Options::max_linear_solver_iterations = 0;
 
       // The following two settings are worth tuning for your application.
@@ -860,7 +863,7 @@ in three ways.
 
    .. code-block:: c++
 
-      Solver::Options::linear_solver_type = ITERATIVE_SCHUR
+      Solver::Options::linear_solver_type = ITERATIVE_SCHUR;
       Solver::Options::preconditioner_type = SCHUR_POWER_SERIES_EXPANSION;
       Solver::Options::use_spse_initialization = false;
 
@@ -868,16 +871,16 @@ in three ways.
       Solver::Options::max_num_spse_iterations = 5;
 
 
-3. As initialization for ``ITERATIIVE_SCHUR`` with any
+3. As initialization for ``ITERATIVE_SCHUR`` with any
    preconditioner. This is a combination of the above two, where the
-   Schur Power Series Expansion
+   Schur power series expansion is used to compute an initial guess
+   before running Preconditioned Conjugate Gradients:
 
    .. code-block:: c++
 
-      Solver::Options::linear_solver_type = ITERATIVE_SCHUR
-      Solver::Options::preconditioner_type = ... // Preconditioner of your choice.
-      Solver::Options::use_spse_initialization = true
-      Solver::Options::max_linear_solver_iterations = 0;
+      Solver::Options::linear_solver_type = ITERATIVE_SCHUR;
+      Solver::Options::preconditioner_type = ...; // Preconditioner of your choice.
+      Solver::Options::use_spse_initialization = true;
 
       // The following two settings are worth tuning for your application.
       Solver::Options::max_num_spse_iterations = 5;
@@ -894,7 +897,7 @@ Generally speaking Ceres Solver does all its arithmetic in double
 precision. Sometimes though, one can use single precision arithmetic
 to get substantial speedups. Currently, for linear solvers that
 perform Cholesky factorization (sparse or dense) the user has the
-option cast the linear system to single precision and then use
+option to cast the linear system to single precision and then use
 single precision Cholesky factorization routines to solve the
 resulting linear system. This can be enabled by setting
 :member:`Solver::Options::use_mixed_precision_solves` to ``true``.
@@ -903,7 +906,7 @@ Depending on the conditioning of the problem, the use of single
 precision factorization may lead to some loss of accuracy. Some of
 this accuracy can be recovered by performing `Iterative Refinement
 <https://en.wikipedia.org/wiki/Iterative_refinement>`_. The number of
-iterations of iterative refinement are controlled by
+iterations of iterative refinement is controlled by
 :member:`Solver::Options::max_num_refinement_iterations`. The default
 value of this parameter is zero, which means if
 :member:`Solver::Options::use_mixed_precision_solves` is ``true``,
@@ -939,21 +942,21 @@ The computational cost of using a preconditioner :math:`M` is the cost
 of computing :math:`M` and evaluating the product :math:`M^{-1}y` for
 arbitrary vectors :math:`y`. Thus, there are two competing factors to
 consider: How much of :math:`H`'s structure is captured by :math:`M`
-so that the condition number :math:`\kappa(HM^{-1})` is low, and the
+so that the condition number :math:`\kappa(M^{-1}H)` is low, and the
 computational cost of constructing and using :math:`M`.  The ideal
-preconditioner would be one for which :math:`\kappa(M^{-1}A)
-=1`. :math:`M=A` achieves this, but it is not a practical choice, as
+preconditioner would be one for which :math:`\kappa(M^{-1}H)
+=1`. :math:`M=H` achieves this, but it is not a practical choice, as
 applying this preconditioner would require solving a linear system
 equivalent to the unpreconditioned problem.  It is usually the case
 that the more information :math:`M` has about :math:`H`, the more
-expensive it is use. For example, Incomplete Cholesky factorization
+expensive it is to use. For example, Incomplete Cholesky factorization
 based preconditioners have much better convergence behavior than the
 Jacobi preconditioner, but are also much more expensive.
 
 For a survey of the state of the art in preconditioning linear least
 squares problems with general sparsity structure see [GouldScott]_.
 
-Ceres Solver comes with an number of preconditioners suited for
+Ceres Solver comes with a number of preconditioners suited for
 problems with general sparsity as well as the special sparsity
 structure encountered in bundle adjustment problems.
 
@@ -983,7 +986,7 @@ SCHUR_JACOBI
 ------------
 
 Another obvious choice for :ref:`section-iterative_schur` is the block
-diagonal of the Schur complement matrix :math:`S`, i.e, the block
+diagonal of the Schur complement matrix :math:`S`, i.e., the block
 Jacobi preconditioner for :math:`S`. In Ceres we refer to it as the
 ``SCHUR_JACOBI`` preconditioner.
 
@@ -1018,7 +1021,7 @@ Canonical Views algorithm [Simon]_, which while producing high quality
 clusterings can be quite expensive for large graphs. So, Ceres
 supports two visibility clustering algorithms - ``CANONICAL_VIEWS``
 and ``SINGLE_LINKAGE``. The former is as the name implies Canonical
-Views algorithm of [Simon]_. The latter is the the classic `Single
+Views algorithm of [Simon]_. The latter is the classic `Single
 Linkage Clustering
 <https://en.wikipedia.org/wiki/Single-linkage_clustering>`_
 algorithm. The choice of clustering algorithm is controlled by
@@ -1052,12 +1055,12 @@ blocks in
 :member:`Solver::Options::residual_blocks_for_subset_preconditioner`. The
 preconditioner is the matrix :math:`(Q^\top Q)^{-1}`.
 
-The efficacy of the preconditioner depends on how well the matrix
-:math:`Q` approximates :math:`J^\top J`, or how well the chosen
-residual blocks approximate the full problem.
+The efficacy of the preconditioner depends on how well :math:`Q^\top Q`
+approximates :math:`J^\top J`, or how well the chosen residual blocks
+approximate the full problem.
 
 This preconditioner is NOT available when running ``CGNR`` using
-``CUDA``.
+``CUDA_SPARSE``.
 
 .. _section-ordering:
 
@@ -1065,10 +1068,10 @@ Ordering
 ========
 
 The order in which variables are eliminated in a linear solver can
-have a significant of impact on the efficiency and accuracy of the
+have a significant impact on the efficiency and accuracy of the
 method. For example when doing sparse Cholesky factorization, there
 are matrices for which a good ordering will give a Cholesky factor
-with :math:`O(n)` storage, whereas a bad ordering will result in an
+with :math:`O(n)` storage, whereas a bad ordering will result in a
 completely dense factor.
 
 Ceres allows the user to provide varying amounts of hints to the
@@ -1084,11 +1087,11 @@ The simplest thing to do is to just set
 problem or empirical testing.
 
 
-More information can be commmuniucated by using an instance
-:class:`ParameterBlockOrdering` class.
+More information can be communicated by using an instance of
+:class:`ParameterBlockOrdering`.
 
 Formally an ordering is an ordered partitioning of the
-parameter blocks, i.e, each parameter block belongs to exactly
+parameter blocks, i.e., each parameter block belongs to exactly
 one group, and each group has a unique non-negative integer
 associated with it, that determines its order in the set of
 groups.
@@ -1169,7 +1172,7 @@ a. ``linear_solver_type = SPARSE_NORMAL_CHOLESKY`` or
 
 b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
-   ONLY the lowest group are used to compute the Schur complement, and
+   Only the lowest-numbered group is used to compute the Schur complement, and
    Nested Dissection is used to compute a fill reducing ordering for
    the Schur Complement (or its preconditioner).
 
@@ -1185,8 +1188,8 @@ a. ``linear_solver_type = SPARSE_NORMAL_CHOLESKY`` or
 
 b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
-   ONLY the lowest group are used to compute the Schur complement, and
-   ``AMD`` or ``NESID`` is used to compute a fill reducing ordering
+   Only the lowest-numbered group is used to compute the Schur complement, and
+   ``AMD`` or ``NESDIS`` is used to compute a fill reducing ordering
    for the Schur Complement (or its preconditioner) as requested by
    the user.
 
