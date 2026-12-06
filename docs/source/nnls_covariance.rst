@@ -28,17 +28,17 @@ problem:
 
 .. math:: x^* = \arg \min_x \|f(x) - y\|^2
 
-And the covariance of :math:`x^*` is given by
+The covariance of :math:`x^*` is given by
 
-.. math:: C(x^*) = \left(J'(x^*)J(x^*)\right)^{-1}
+.. math:: C(x^*) = \left(J(x^*)^\top J(x^*)\right)^{-1}
 
 Here :math:`J(x^*)` is the Jacobian of :math:`f` at :math:`x^*`. The
 above formula assumes that :math:`J(x^*)` has full column rank.
 
 If :math:`J(x^*)` is rank deficient, then the covariance matrix :math:`C(x^*)`
-is also rank deficient and is given by the Moore-Penrose pseudo inverse.
+is also rank deficient and is given by the Moore-Penrose pseudoinverse:
 
-.. math:: C(x^*) =  \left(J'(x^*)J(x^*)\right)^{\dagger}
+.. math:: C(x^*) = \left(J(x^*)^\top J(x^*)\right)^{\dagger}
 
 Note that in the above, we assumed that the covariance matrix for
 :math:`y` was identity. This is an important assumption. If this is
@@ -46,21 +46,21 @@ not the case and we have
 
 .. math:: y = f(x) + N(0, S)
 
-Where :math:`S` is a positive semi-definite matrix denoting the
+where :math:`S` is a positive definite matrix denoting the
 covariance of :math:`y`, then the maximum likelihood problem to be
 solved is
 
-.. math:: x^* = \arg \min_x f'(x) S^{-1} f(x)
+.. math:: x^* = \arg \min_x (f(x) - y)^\top S^{-1} (f(x) - y)
 
 and the corresponding covariance estimate of :math:`x^*` is given by
 
-.. math:: C(x^*) = \left(J'(x^*) S^{-1} J(x^*)\right)^{-1}
+.. math:: C(x^*) = \left(J(x^*)^\top S^{-1} J(x^*)\right)^{-1}
 
 So, if it is the case that the observations being fitted to have a
 covariance matrix not equal to identity, then it is the user's
 responsibility that the corresponding cost functions are correctly
 scaled, e.g. in the above case the cost function for this problem
-should evaluate :math:`S^{-1/2} f(x)` instead of just :math:`f(x)`,
+should evaluate :math:`S^{-1/2} (f(x) - y)` instead of just :math:`f(x) - y`,
 where :math:`S^{-1/2}` is the inverse square root of the covariance
 matrix :math:`S`.
 
@@ -69,7 +69,7 @@ Gauge Invariance
 
 In structure from motion (3D reconstruction) problems, the
 reconstruction is ambiguous up to a similarity transform. This is
-known as a *Gauge Ambiguity*. Handling Gauges correctly requires the
+known as a *Gauge Ambiguity*. Handling gauges correctly requires the
 use of SVD or custom inversion algorithms. For small problems the
 user can use the dense algorithm. For more details see the work of
 Kanatani & Morris [KanataniMorris]_.
@@ -86,17 +86,17 @@ residuals such that their covariance is identity.
 Since the computation of the covariance matrix requires computing the
 inverse of a potentially large matrix, this can involve a rather large
 amount of time and memory. However, it is usually the case that the
-user is only interested in a small part of the covariance
-matrix. Quite often just the block diagonal. :class:`Covariance`
-allows the user to specify the parts of the covariance matrix that she
-is interested in and then uses this information to only compute and
-store those parts of the covariance matrix.
+user is only interested in a small part of the covariance matrix,
+quite often just the block diagonal. :class:`Covariance` allows the
+user to specify the parts of the covariance matrix that they are
+interested in and then uses this information to only compute and store
+those parts of the covariance matrix.
 
 Rank of the Jacobian
 ====================
 
 As we noted above, if the Jacobian is rank deficient, then the inverse
-of :math:`J'J` is not defined and instead a pseudo inverse needs to be
+of :math:`J^\top J` is not defined and instead a pseudoinverse needs to be
 computed.
 
 The rank deficiency in :math:`J` can be *structural* -- columns
@@ -112,18 +112,18 @@ predicted by its sparsity structure and requires looking at its
 numerical values is more complicated. Here again there are two
 cases.
 
-a. The rank deficiency arises from overparameterization. e.g., a
+a. The rank deficiency arises from overparameterization, e.g., a
    four dimensional quaternion used to parameterize :math:`SO(3)`,
    which is a three dimensional manifold. In cases like this, the
    user should use an appropriate
    :class:`Manifold`. Not only will this lead to better
-   numerical behaviour of the Solver, it will also expose the rank
+   numerical behavior of the Solver, it will also expose the rank
    deficiency to the :class:`Covariance` object so that it can
    handle it correctly.
 
 b. More general numerical rank deficiency in the Jacobian requires
    the computation of the so called Singular Value Decomposition
-   (SVD) of :math:`J'J`. We do not know how to do this for large
+   (SVD) of :math:`J^\top J`. We do not know how to do this for large
    sparse matrices efficiently. For small and moderate sized
    problems this is done using dense linear algebra.
 
@@ -142,7 +142,7 @@ b. More general numerical rank deficiency in the Jacobian requires
 
 .. member:: SparseLinearAlgebraLibraryType Covariance::Options::sparse_linear_algebra_library_type
 
-   Default: ``SUITE_SPARSE`` Ceres Solver is built with support for
+   Default: ``SUITE_SPARSE`` if Ceres Solver is built with support for
    `SuiteSparse <https://people.engr.tamu.edu/davis/suitesparse.html>`_
    and ``EIGEN_SPARSE`` otherwise. Note that ``EIGEN_SPARSE`` is
    always available.
@@ -175,14 +175,14 @@ b. More general numerical rank deficiency in the Jacobian requires
       Jacobian is rank deficient.
 
 
-   2. ``DENSE_SVD`` uses ``Eigen``'s ``JacobiSVD`` to perform the
+   2. ``DENSE_SVD`` uses ``Eigen``'s ``BDCSVD`` to perform the
       computations. It computes the singular value decomposition
 
       .. math::   U D V^\top = J
 
-      and then uses it to compute the pseudo inverse of J'J as
+      and then uses it to compute the pseudoinverse of :math:`J^\top J` as
 
-      .. math::   (J'J)^{\dagger} = V  D^{2\dagger}  V^\top
+      .. math::   (J^\top J)^{\dagger} = V D^{2\dagger} V^\top
 
       It is an accurate but slow method and should only be used for
       small to moderate sized problems. It can handle full-rank as
@@ -206,12 +206,12 @@ b. More general numerical rank deficiency in the Jacobian requires
    than the default.
 
 
-.. member:: int Covariance::Options::min_reciprocal_condition_number
+.. member:: double Covariance::Options::min_reciprocal_condition_number
 
    Default: :math:`10^{-14}`
 
-   If the Jacobian matrix is near singular, then inverting :math:`J'J`
-   will result in unreliable results, e.g, if
+   If the Jacobian matrix is near singular, then inverting :math:`J^\top J`
+   will result in unreliable results, e.g., if
 
    .. math::
 
@@ -224,9 +224,9 @@ b. More general numerical rank deficiency in the Jacobian requires
 
    .. math::
 
-     (J'J)^{-1} = \begin{bmatrix}
-                  2.0471e+14&  -2.0471e+14 \\
-                  -2.0471e+14&   2.0471e+14
+     (J^\top J)^{-1} = \begin{bmatrix}
+                  2.0471 \times 10^{14} & -2.0471 \times 10^{14} \\
+                 -2.0471 \times 10^{14} &  2.0471 \times 10^{14}
                   \end{bmatrix}
 
 
@@ -254,28 +254,30 @@ b. More general numerical rank deficiency in the Jacobian requires
 
 .. member:: int Covariance::Options::null_space_rank
 
+   Default: ``0``
+
    When using ``DENSE_SVD``, the user has more control in dealing
    with singular and near singular covariance matrices.
 
    As mentioned above, when the covariance matrix is near singular,
-   instead of computing the inverse of :math:`J'J`, the Moore-Penrose
-   pseudoinverse of :math:`J'J` should be computed.
+   instead of computing the inverse of :math:`J^\top J`, the Moore-Penrose
+   pseudoinverse of :math:`J^\top J` should be computed.
 
-   If :math:`J'J` has the eigen decomposition :math:`(\lambda_i,
+   If :math:`J^\top J` has the eigen decomposition :math:`(\lambda_i,
    e_i)`, where :math:`\lambda_i` is the :math:`i^\textrm{th}`
    eigenvalue and :math:`e_i` is the corresponding eigenvector, then
-   the inverse of :math:`J'J` is
+   the inverse of :math:`J^\top J` is
 
-   .. math:: (J'J)^{-1} = \sum_i \frac{1}{\lambda_i} e_i e_i'
+   .. math:: (J^\top J)^{-1} = \sum_i \frac{1}{\lambda_i} e_i e_i^\top
 
-   and computing the pseudo inverse involves dropping terms from this
+   and computing the pseudoinverse involves dropping terms from this
    sum that correspond to small eigenvalues.
 
    How terms are dropped is controlled by
    ``min_reciprocal_condition_number`` and ``null_space_rank``.
 
    If ``null_space_rank`` is non-negative, then the smallest
-   ``null_space_rank`` eigenvalue/eigenvectors are dropped irrespective
+   ``null_space_rank`` eigenvalue/eigenvector pairs are dropped irrespective
    of the magnitude of :math:`\lambda_i`. If the ratio of the
    smallest non-zero eigenvalue to the largest eigenvalue in the
    truncated matrix is still below ``min_reciprocal_condition_number``,
@@ -304,7 +306,7 @@ b. More general numerical rank deficiency in the Jacobian requires
    entire documentation for :class:`Covariance::Options` before using
    :class:`Covariance`.
 
-.. function:: bool Covariance::Compute(const std::vector<std::pair<const double*, const double*> >& covariance_blocks, Problem* problem)
+.. function:: bool Covariance::Compute(const std::vector<std::pair<const double*, const double*>>& covariance_blocks, Problem* problem)
 
    Compute a part of the covariance matrix.
 
@@ -330,16 +332,37 @@ b. More general numerical rank deficiency in the Jacobian requires
    :class:`Covariance::Options` for more on the conditions under which
    this function returns ``false``.
 
+.. function:: bool Covariance::Compute(const std::vector<const double*>& parameter_blocks, Problem* problem)
+
+   Compute a part of the covariance matrix.
+
+   The vector ``parameter_blocks`` contains the parameter blocks that
+   are used for computing the covariance matrix. From this vector all
+   covariance pairs are generated. This allows the covariance
+   estimation algorithm to only compute and store these blocks.
+
+   ``parameter_blocks`` cannot contain duplicates. Bad things will
+   happen if they do.
+
+   Note that the list of ``parameter_blocks`` is only used to
+   determine what parts of the covariance matrix are computed. The
+   full Jacobian is used to do the computation.
+
+   The return value indicates the success or failure of the covariance
+   computation. Please see the documentation for
+   :class:`Covariance::Options` for more on the conditions under which
+   this function returns ``false``.
+
 .. function:: bool Covariance::GetCovarianceBlock(const double* parameter_block1, const double* parameter_block2, double* covariance_block) const
 
    Return the block of the cross-covariance matrix corresponding to
    ``parameter_block1`` and ``parameter_block2``.
 
-   Compute must be called before the first call to ``GetCovarianceBlock``
-   and the pair ``<parameter_block1, parameter_block2>`` OR the pair
+   ``Compute`` must be called before the first call to ``GetCovarianceBlock``
+   and the pair ``<parameter_block1, parameter_block2>`` or the pair
    ``<parameter_block2, parameter_block1>`` must have been present in the
-   vector covariance_blocks when ``Compute`` was called. Otherwise
-   ``GetCovarianceBlock`` will return false.
+   vector ``covariance_blocks`` when ``Compute`` was called. Otherwise
+   ``GetCovarianceBlock`` will return ``false``.
 
    ``covariance_block`` must point to a memory location that can store
    a ``parameter_block1_size x parameter_block2_size`` matrix. The
@@ -351,17 +374,48 @@ b. More general numerical rank deficiency in the Jacobian requires
    ``parameter_block1`` and ``parameter_block2``.
    Returns cross-covariance in the tangent space if a :class:`Manifold`
    is associated with either parameter block;
-   else returns cross-covariance in the ambient space.
+   otherwise returns cross-covariance in the ambient space.
 
-   Compute must be called before the first call to ``GetCovarianceBlock``
-   and the pair ``<parameter_block1, parameter_block2>`` OR the pair
+   ``Compute`` must be called before the first call to
+   ``GetCovarianceBlockInTangentSpace`` and the pair
+   ``<parameter_block1, parameter_block2>`` or the pair
    ``<parameter_block2, parameter_block1>`` must have been present in the
-   vector covariance_blocks when ``Compute`` was called. Otherwise
-   ``GetCovarianceBlock`` will return false.
+   vector ``covariance_blocks`` when ``Compute`` was called. Otherwise
+   ``GetCovarianceBlockInTangentSpace`` will return ``false``.
 
    ``covariance_block`` must point to a memory location that can store
-   a ``parameter_block1_local_size x parameter_block2_local_size`` matrix. The
+   a ``parameter_block1_tangent_size x parameter_block2_tangent_size`` matrix. The
    returned covariance will be a row-major matrix.
+
+.. function:: bool Covariance::GetCovarianceMatrix(const std::vector<const double*>& parameter_blocks, double* covariance_matrix) const
+
+   Return the covariance matrix corresponding to all ``parameter_blocks``.
+
+   ``Compute`` must be called before calling ``GetCovarianceMatrix`` and all
+   ``parameter_blocks`` must have been present in the vector
+   ``parameter_blocks`` when ``Compute`` was called. Otherwise
+   ``GetCovarianceMatrix`` returns ``false``.
+
+   ``covariance_matrix`` must point to a memory location that can store
+   a square row-major matrix whose row and column count equals the sum
+   of the ambient sizes of the individual parameter blocks.
+
+.. function:: bool Covariance::GetCovarianceMatrixInTangentSpace(const std::vector<const double*>& parameter_blocks, double* covariance_matrix) const
+
+   Return the covariance matrix corresponding to ``parameter_blocks``
+   in the tangent space if a :class:`Manifold` is associated with any
+   of the parameter blocks; otherwise returns the covariance matrix in
+   the ambient space.
+
+   ``Compute`` must be called before calling
+   ``GetCovarianceMatrixInTangentSpace`` and all ``parameter_blocks``
+   must have been present in the vector ``parameter_blocks`` when
+   ``Compute`` was called. Otherwise
+   ``GetCovarianceMatrixInTangentSpace`` returns ``false``.
+
+   ``covariance_matrix`` must point to a memory location that can store
+   a square row-major matrix whose row and column count equals the sum
+   of the tangent sizes of the individual parameter blocks.
 
 Example Usage
 =============
@@ -380,16 +434,16 @@ Example Usage
  Covariance::Options options;
  Covariance covariance(options);
 
- std::vector<std::pair<const double*, const double*> > covariance_blocks;
- covariance_blocks.push_back(make_pair(x, x));
- covariance_blocks.push_back(make_pair(y, y));
- covariance_blocks.push_back(make_pair(x, y));
+ std::vector<std::pair<const double*, const double*>> covariance_blocks;
+ covariance_blocks.push_back(std::make_pair(x, x));
+ covariance_blocks.push_back(std::make_pair(y, y));
+ covariance_blocks.push_back(std::make_pair(x, y));
 
  CHECK(covariance.Compute(covariance_blocks, &problem));
 
  double covariance_xx[3 * 3];
  double covariance_yy[2 * 2];
  double covariance_xy[3 * 2];
- covariance.GetCovarianceBlock(x, x, covariance_xx)
- covariance.GetCovarianceBlock(y, y, covariance_yy)
- covariance.GetCovarianceBlock(x, y, covariance_xy)
+ covariance.GetCovarianceBlock(x, x, covariance_xx);
+ covariance.GetCovarianceBlock(y, y, covariance_yy);
+ covariance.GetCovarianceBlock(x, y, covariance_xy);
