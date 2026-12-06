@@ -103,12 +103,12 @@ cc_binary(
     srcs = [
         "slam/common/read_g2o.h",
         "slam/common/sqrt_information.h",
-        "slam/pose_graph_2d/angle_manifold.h",
         "slam/pose_graph_2d/chordal_initialization.h",
-        "slam/pose_graph_2d/normalize_angle.h",
         "slam/pose_graph_2d/pose_graph_2d.cc",
         "slam/pose_graph_2d/pose_graph_2d_error_term.h",
+        "slam/pose_graph_2d/rotation_matrix_2d.h",
         "slam/pose_graph_2d/types.h",
+        "slam/pose_graph_2d/unit_complex_manifold.h",
     ],
     includes = ["slam"],
     deps = EXAMPLE_DEPS,
@@ -128,13 +128,39 @@ cc_test(
 )
 
 cc_test(
+    name = "pose_graph_2d_error_term_test",
+    timeout = "short",
+    srcs = [
+        "slam/pose_graph_2d/pose_graph_2d_error_term.h",
+        "slam/pose_graph_2d/pose_graph_2d_error_term_test.cc",
+        "slam/pose_graph_2d/rotation_matrix_2d.h",
+    ],
+    deps = EXAMPLE_DEPS + [
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "unit_complex_manifold_test",
+    timeout = "short",
+    srcs = [
+        "slam/pose_graph_2d/rotation_matrix_2d.h",
+        "slam/pose_graph_2d/unit_complex_manifold.h",
+        "slam/pose_graph_2d/unit_complex_manifold_test.cc",
+    ],
+    deps = EXAMPLE_DEPS + [
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "chordal_initialization_test",
     timeout = "short",
     srcs = [
         "slam/common/sqrt_information.h",
         "slam/pose_graph_2d/chordal_initialization.h",
         "slam/pose_graph_2d/chordal_initialization_test.cc",
-        "slam/pose_graph_2d/normalize_angle.h",
+        "slam/pose_graph_2d/rotation_matrix_2d.h",
         "slam/pose_graph_2d/types.h",
     ],
     includes = ["slam"],
@@ -147,7 +173,6 @@ cc_test(
     name = "pose_graph_2d_types_test",
     timeout = "short",
     srcs = [
-        "slam/pose_graph_2d/normalize_angle.h",
         "slam/pose_graph_2d/types.h",
         "slam/pose_graph_2d/types_test.cc",
     ],

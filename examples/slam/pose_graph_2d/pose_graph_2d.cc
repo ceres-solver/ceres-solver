@@ -44,13 +44,13 @@
 #include "absl/log/check.h"
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"
-#include "angle_manifold.h"
 #include "ceres/ceres.h"
 #include "chordal_initialization.h"
 #include "common/read_g2o.h"
 #include "common/sqrt_information.h"
 #include "pose_graph_2d_error_term.h"
 #include "types.h"
+#include "unit_complex_manifold.h"
 
 ABSL_FLAG(std::string,
           input,
@@ -73,7 +73,7 @@ void BuildOptimizationProblem(const std::vector<Constraint2d>& constraints,
   }
 
   ceres::LossFunction* loss_function = nullptr;
-  ceres::Manifold* angle_manifold = AngleManifold::Create();
+  ceres::Manifold* rotation_manifold = UnitComplexManifold::Create();
 
   for (const auto& constraint : constraints) {
     auto pose_begin_iter = poses->find(constraint.id_begin);
@@ -87,18 +87,20 @@ void BuildOptimizationProblem(const std::vector<Constraint2d>& constraints,
         SqrtInformation(constraint.information);
     // Ceres will take ownership of the pointer.
     ceres::CostFunction* cost_function = PoseGraph2dErrorTerm::Create(
-        constraint.x, constraint.y, constraint.yaw_radians, sqrt_information);
+        constraint.x, constraint.y, constraint.rotation, sqrt_information);
     problem->AddResidualBlock(cost_function,
                               loss_function,
                               &pose_begin_iter->second.x,
                               &pose_begin_iter->second.y,
-                              &pose_begin_iter->second.yaw_radians,
+                              pose_begin_iter->second.rotation.data(),
                               &pose_end_iter->second.x,
                               &pose_end_iter->second.y,
-                              &pose_end_iter->second.yaw_radians);
+                              pose_end_iter->second.rotation.data());
 
-    problem->SetManifold(&pose_begin_iter->second.yaw_radians, angle_manifold);
-    problem->SetManifold(&pose_end_iter->second.yaw_radians, angle_manifold);
+    problem->SetManifold(pose_begin_iter->second.rotation.data(),
+                         rotation_manifold);
+    problem->SetManifold(pose_end_iter->second.rotation.data(),
+                         rotation_manifold);
   }
 
   // The pose graph optimization problem has three DOFs that are not fully
@@ -112,7 +114,7 @@ void BuildOptimizationProblem(const std::vector<Constraint2d>& constraints,
   CHECK(pose_start_iter != poses->end()) << "There are no poses.";
   problem->SetParameterBlockConstant(&pose_start_iter->second.x);
   problem->SetParameterBlockConstant(&pose_start_iter->second.y);
-  problem->SetParameterBlockConstant(&pose_start_iter->second.yaw_radians);
+  problem->SetParameterBlockConstant(pose_start_iter->second.rotation.data());
 }
 
 // Returns true if the solve was successful.

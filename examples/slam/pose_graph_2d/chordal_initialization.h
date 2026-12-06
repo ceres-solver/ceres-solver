@@ -37,10 +37,10 @@
 #include <vector>
 
 #include "Eigen/Core"
-#include "Eigen/Geometry"
 #include "Eigen/SparseCholesky"
 #include "Eigen/SparseCore"
 #include "common/sqrt_information.h"
+#include "rotation_matrix_2d.h"
 #include "types.h"
 
 namespace ceres::examples {
@@ -103,8 +103,7 @@ class LinearProblem {
 // Replaces all poses but the first by an estimate computed from the
 // constraints alone, which needs no initial guess.
 //
-// The orientations z, written as unit complex numbers [cos(yaw), sin(yaw)],
-// minimize the linear least squares cost
+// The orientations z minimize the linear least squares cost
 //
 //   sum information(2, 2) * |z_b - z_a * \hat{z_ab}|^2
 //
@@ -132,8 +131,6 @@ inline bool InitializeChordally(const std::vector<Constraint2d>& constraints,
   const int num_poses = static_cast<int>(poses->size());
   const int num_constraints = static_cast<int>(constraints.size());
   const Pose2d& first = poses->begin()->second;
-  const Eigen::Vector2d first_rotation(std::cos(first.yaw_radians),
-                                       std::sin(first.yaw_radians));
   const Eigen::Vector2d first_position(first.x, first.y);
 
   LinearProblem rotations(num_poses, num_constraints);
@@ -142,25 +139,24 @@ inline bool InitializeChordally(const std::vector<Constraint2d>& constraints,
     const double weight = std::sqrt(constraint.information(2, 2));
     // Multiplying z_a by \hat{z_ab} rotates it by the measured yaw.
     const Eigen::Matrix2d rotation_ab =
-        Eigen::Rotation2Dd(constraint.yaw_radians).toRotationMatrix();
+        RotationMatrix2D(constraint.rotation.data());
     rotations.Add(i,
                   index.at(constraint.id_end),
                   weight * Eigen::Matrix2d::Identity(),
-                  first_rotation);
+                  first.rotation);
     rotations.Add(i,
                   index.at(constraint.id_begin),
                   -weight * rotation_ab,
-                  first_rotation);
+                  first.rotation);
   }
   Eigen::VectorXd z;
   if (!rotations.Solve(&z)) {
     return false;
   }
 
-  // Projecting z onto the unit circle keeps only its angle.
-  std::vector<double> yaws(num_poses, first.yaw_radians);
+  std::vector<Eigen::Vector2d> unit_rotations(num_poses, first.rotation);
   for (int i = 1; i < num_poses; ++i) {
-    yaws[i] = std::atan2(z(2 * i - 1), z(2 * (i - 1)));
+    unit_rotations[i] = z.segment<2>(2 * (i - 1)).normalized();
   }
 
   LinearProblem positions(num_poses, num_constraints);
@@ -171,7 +167,7 @@ inline bool InitializeChordally(const std::vector<Constraint2d>& constraints,
     const int a = index.at(constraint.id_begin);
     const Eigen::Matrix2d block =
         sqrt_information *
-        Eigen::Rotation2Dd(yaws[a]).toRotationMatrix().transpose();
+        RotationMatrix2D(unit_rotations[a].data()).transpose();
     positions.Add(i, index.at(constraint.id_end), block, first_position);
     positions.Add(i, a, -block, first_position);
     positions.AddRhs(
@@ -186,7 +182,7 @@ inline bool InitializeChordally(const std::vector<Constraint2d>& constraints,
     const int i = index.at(pose->first);
     pose->second.x = p(2 * (i - 1));
     pose->second.y = p(2 * i - 1);
-    pose->second.yaw_radians = yaws[i];
+    pose->second.rotation = unit_rotations[i];
   }
   return true;
 }

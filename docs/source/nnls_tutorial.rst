@@ -851,24 +851,32 @@ directory contains a number of other examples:
    following will describe the mathematical formulation of the pose graph
    problem.
 
-   The robot at timestamp :math:`t` has state :math:`x_t = [p^T, \psi]^T` where
+   The robot at timestamp :math:`t` has state :math:`x_t = [p^T, z^T]^T` where
    :math:`p` is a 2D vector that represents the position in the plane and
-   :math:`\psi` is the orientation in radians. The measurement of the relative
-   transform between the robot state at two timestamps :math:`a` and :math:`b`
-   is given as: :math:`z_{ab} = [\hat{p}_{ab}^T, \hat{\psi}_{ab}]`. The residual
-   implemented in the Ceres cost function which computes the error between the
-   measurement and the predicted measurement is:
+   :math:`z = [\cos \psi, \sin \psi]^T` is the orientation :math:`\psi` as a unit
+   complex number. Unlike the angle :math:`\psi`, the unit complex number is
+   the same for every :math:`\psi + 2 \pi k`, so the orientation never needs
+   to be normalized to a range such as :math:`[-\pi,\pi)`. The measurement of
+   the relative transform between the robot state at two timestamps :math:`a`
+   and :math:`b` is given as: :math:`z_{ab} = [\hat{p}_{ab}^T, \hat{z}_{ab}^T]`.
+   Multiplying unit complex numbers adds their angles, so the rotation error
+
+   .. math:: w = \bar{\hat{z}}_{ab} \bar{z}_a z_b = e^{i \delta}
+
+   is the unit complex number of the yaw error :math:`\delta = \psi_b - \psi_a
+   - \hat{\psi}_{ab}`. The residual implemented in the Ceres cost function
+   which computes the error between the measurement and the predicted
+   measurement is:
 
    .. math:: r_{ab} =
              \left[
              \begin{array}{c}
                R_a^T\left(p_b - p_a\right) - \hat{p}_{ab} \\
-               \mathrm{Normalize}\left(\psi_b - \psi_a - \hat{\psi}_{ab}\right)
+               \operatorname{Im} w
              \end{array}
              \right]
 
-   where the function :math:`\mathrm{Normalize}()` normalizes the angle in the range
-   :math:`[-\pi,\pi)`, and :math:`R` is the rotation matrix given by
+   where :math:`R` is the rotation matrix given by
 
    .. math:: R_a =
              \left[
@@ -878,18 +886,34 @@ directory contains a number of other examples:
              \end{array}
              \right]
 
+   whose entries are the components of :math:`z_a`, so no trigonometric
+   function needs to be evaluated.
+
    To finish the cost function, we need to weight the residual by the
    uncertainty of the measurement. Hence, we pre-multiply the residual by the
    inverse square root of the covariance matrix for the measurement,
    i.e. :math:`\Sigma_{ab}^{-\frac{1}{2}} r_{ab}` where :math:`\Sigma_{ab}` is
-   the covariance.
+   the covariance. The yaw error enters this residual only through
+   :math:`\sin \delta`, which vanishes at :math:`\delta = \pi` as well. A
+   fourth residual :math:`\sqrt{\kappa} (1 - \operatorname{Re} w)`, where
+   :math:`\kappa` is the yaw entry of the information matrix
+   :math:`\Sigma_{ab}^{-1}`, removes this spurious zero. The yaw part of the
+   resulting cost is then :math:`\kappa (1 - \cos \delta)`, the negative
+   log-likelihood of the von Mises distribution, which is the counterpart of
+   the Gaussian distribution on the circle and agrees with a Gaussian of
+   variance :math:`1 / \kappa` for small :math:`\delta`. Every residual is a
+   smooth function of the orientations, whereas a residual that normalizes the
+   angle :math:`\delta` to :math:`[-\pi,\pi)` jumps by :math:`2 \pi` where
+   :math:`\delta` passes through :math:`\pm \pi`.
 
-   Lastly, we use a manifold to normalize the orientation in the range
-   :math:`[-\pi,\pi)`.  Specially, we define the
-   ``AngleManifold::Plus()`` function to be:
-   :math:`\mathrm{Normalize}(\psi + \Delta)` and
-   ``AngleManifold::Minus()`` function to be
-   :math:`\mathrm{Normalize}(y) - \mathrm{Normalize}(x)`.
+   Lastly, we use a manifold to keep the orientation on the unit circle.
+   Specifically, the ``UnitComplexManifold::Plus()`` function rotates
+   :math:`z` by the angle :math:`\Delta`, i.e. :math:`z e^{i \Delta}`, and
+   divides the product by its modulus, so that rounding errors do not
+   accumulate in the modulus over many steps. The
+   ``UnitComplexManifold::Minus()`` function returns the angle of
+   :math:`\bar{x} y`, which is the smaller rotation that takes :math:`x` to
+   :math:`y`.
 
    The poses of the input are often far from the solution, and the solver
    converges to a poor local minimum from them. Before solving, the example

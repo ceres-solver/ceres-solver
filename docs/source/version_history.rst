@@ -199,6 +199,8 @@ Bug Fixes & Minor Changes
 #. Fix the square root information matrix in the pose graph examples.
    (Sergiu Deitsch)
 #. Initialize the 2D pose graph example chordally. (Sergiu Deitsch)
+#. Use unit complex yaw and a von Mises yaw error in the 2D pose graph
+   example. (Sergiu Deitsch)
 
 2.2.0
 =====

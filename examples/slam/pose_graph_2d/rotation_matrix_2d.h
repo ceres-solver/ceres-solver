@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -26,26 +26,30 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 // POSSIBILITY OF SUCH DAMAGE.
 //
-// Author: vitus@google.com (Michael Vitus)
+// Author: sergiu.deitsch@gmail.com (Sergiu Deitsch)
 
-#ifndef CERES_EXAMPLES_POSE_GRAPH_2D_NORMALIZE_ANGLE_H_
-#define CERES_EXAMPLES_POSE_GRAPH_2D_NORMALIZE_ANGLE_H_
+#ifndef CERES_EXAMPLES_POSE_GRAPH_2D_ROTATION_MATRIX_2D_H_
+#define CERES_EXAMPLES_POSE_GRAPH_2D_ROTATION_MATRIX_2D_H_
 
-#include <cmath>
-
-#include "ceres/ceres.h"
+#include "Eigen/Core"
 
 namespace ceres::examples {
 
-// Normalizes the angle in radians between [-pi and pi).
+// Returns the rotation matrix of the unit complex number z = cos(yaw) +
+// i sin(yaw) stored as [cos(yaw), sin(yaw)].
+//
+// Multiplying a complex number written as a 2-vector by this matrix multiplies
+// it by z, and multiplying by its transpose multiplies it by conj(z).
 template <typename T>
-inline T NormalizeAngle(const T& angle_radians) {
-  // Use ceres::floor because it is specialized for double and Jet types.
-  T two_pi(2.0 * constants::pi);
-  return angle_radians -
-         two_pi * ceres::floor((angle_radians + T(constants::pi)) / two_pi);
+Eigen::Matrix<T, 2, 2> RotationMatrix2D(const T* rotation) {
+  Eigen::Matrix<T, 2, 2> matrix;
+  // clang-format off
+  matrix << rotation[0], -rotation[1],
+            rotation[1],  rotation[0];
+  // clang-format on
+  return matrix;
 }
 
 }  // namespace ceres::examples
 
-#endif  // CERES_EXAMPLES_POSE_GRAPH_2D_NORMALIZE_ANGLE_H_
+#endif  // CERES_EXAMPLES_POSE_GRAPH_2D_ROTATION_MATRIX_2D_H_

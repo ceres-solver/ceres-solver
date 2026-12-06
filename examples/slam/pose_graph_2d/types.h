@@ -35,30 +35,39 @@
 #ifndef CERES_EXAMPLES_POSE_GRAPH_2D_TYPES_H_
 #define CERES_EXAMPLES_POSE_GRAPH_2D_TYPES_H_
 
-#include <fstream>
+#include <cmath>
+#include <istream>
 #include <limits>
 #include <map>
 #include <ostream>
+#include <string>
 
 #include "Eigen/Core"
-#include "normalize_angle.h"
 
 namespace ceres::examples {
+
+// Reads an angle in radians and returns its unit complex number
+// (cos(yaw), sin(yaw)), which needs no normalization of the angle.
+inline Eigen::Vector2d ReadRotation(std::istream& input) {
+  double yaw_radians;
+  input >> yaw_radians;
+  return {std::cos(yaw_radians), std::sin(yaw_radians)};
+}
 
 // The state for each vertex in the pose graph.
 struct Pose2d {
   double x;
   double y;
-  double yaw_radians;
+  // The orientation as the unit complex number (cos(yaw), sin(yaw)).
+  Eigen::Vector2d rotation;
 
   // The name of the data type in the g2o file format.
   static std::string name() { return "VERTEX_SE2"; }
 };
 
 inline std::istream& operator>>(std::istream& input, Pose2d& pose) {
-  input >> pose.x >> pose.y >> pose.yaw_radians;
-  // Normalize the angle between -pi to pi.
-  pose.yaw_radians = NormalizeAngle(pose.yaw_radians);
+  input >> pose.x >> pose.y;
+  pose.rotation = ReadRotation(input);
   return input;
 }
 
@@ -70,7 +79,8 @@ struct Constraint2d {
 
   double x;
   double y;
-  double yaw_radians;
+  // The relative orientation as the unit complex number (cos(yaw), sin(yaw)).
+  Eigen::Vector2d rotation;
 
   // The inverse of the covariance matrix for the measurement. The order of the
   // entries are x, y, and yaw.
@@ -82,18 +92,17 @@ struct Constraint2d {
 
 inline std::istream& operator>>(std::istream& input, Constraint2d& constraint) {
   input >> constraint.id_begin >> constraint.id_end >> constraint.x >>
-      constraint.y >> constraint.yaw_radians >> constraint.information(0, 0) >>
-      constraint.information(0, 1) >> constraint.information(0, 2) >>
-      constraint.information(1, 1) >> constraint.information(1, 2) >>
-      constraint.information(2, 2);
+      constraint.y;
+  constraint.rotation = ReadRotation(input);
+  input >> constraint.information(0, 0) >> constraint.information(0, 1) >>
+      constraint.information(0, 2) >> constraint.information(1, 1) >>
+      constraint.information(1, 2) >> constraint.information(2, 2);
 
   // Set the lower triangular part of the information matrix.
   constraint.information(1, 0) = constraint.information(0, 1);
   constraint.information(2, 0) = constraint.information(0, 2);
   constraint.information(2, 1) = constraint.information(1, 2);
 
-  // Normalize the angle between -pi to pi.
-  constraint.yaw_radians = NormalizeAngle(constraint.yaw_radians);
   return input;
 }
 
@@ -104,8 +113,8 @@ inline void WritePoses(std::ostream& output,
   const std::streamsize precision =
       output.precision(std::numeric_limits<double>::max_digits10);
   for (const auto& [id, pose] : poses) {
-    output << id << ' ' << pose.x << ' ' << pose.y << ' ' << pose.yaw_radians
-           << '\n';
+    output << id << ' ' << pose.x << ' ' << pose.y << ' '
+           << std::atan2(pose.rotation.y(), pose.rotation.x()) << '\n';
   }
   output.precision(precision);
 }
