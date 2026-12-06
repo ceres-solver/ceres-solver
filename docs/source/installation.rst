@@ -595,16 +595,18 @@ default, even when ``CMAKE_BUILD_TYPE=Release``), invoke CMake with:
 Building with Sanitizers
 ------------------------
 
-The configure presets ``asan-ubsan`` and ``tsan`` build Ceres with
-AddressSanitizer and UndefinedBehaviorSanitizer or with ThreadSanitizer in the
-``RelWithDebInfo`` build type, and configure into ``cmake-build-<preset>`` of
-the source tree:
+The presets ``asan-ubsan`` and ``tsan`` build Ceres with AddressSanitizer and
+UndefinedBehaviorSanitizer or with ThreadSanitizer in the ``RelWithDebInfo``
+build type, and configure into ``cmake-build-<preset>`` of the source tree.
+Their test presets run the tests with sanitizer options that make every report
+fail its test, as the continuous integration does:
 
 .. code-block:: bash
 
        cd <PATH_TO_CERES_SOURCE>
        cmake --preset asan-ubsan
-       cmake --build cmake-build-asan-ubsan
+       cmake --build --preset asan-ubsan
+       ctest --preset asan-ubsan
 
 The presets select the toolchain file ``cmake/toolchain/sanitizers.cmake`` and
 set ``SANITIZERS``. To choose other sanitizers, pass the toolchain file by its

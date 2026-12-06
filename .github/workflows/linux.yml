@@ -254,8 +254,8 @@ jobs:
           CC: ${{matrix.cc}}
           CXX: ${{matrix.cxx}}
         run: |
-          cmake -S . -B build \
-                ${{matrix.preset && format('--preset={0}', matrix.preset) || ''}} \
+          cmake -S . \
+                ${{matrix.preset && format('--preset={0}', matrix.preset) || '-B build'}} \
                 -DBUILD_BENCHMARKS=OFF \
                 -DBUILD_EXAMPLES=OFF \
                 -DBUILD_SHARED_LIBS=OFF \
@@ -266,14 +266,12 @@ jobs:
                 -DWITH_SUITESPARSE=ON
 
       - name: Build
-        run: cmake --build build
+        run: |
+          cmake --build \
+                ${{matrix.preset && format('--preset={0}', matrix.preset) || 'build'}}
 
       - name: Test
-        env:
-          ASAN_OPTIONS: detect_leaks=1
-          TSAN_OPTIONS: halt_on_error=1
-          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: |
-          ctest --test-dir build \
+          ctest ${{matrix.preset && format('--preset={0}', matrix.preset) || '--test-dir build'}} \
                 --output-on-failure \
                 -j$(nproc)
