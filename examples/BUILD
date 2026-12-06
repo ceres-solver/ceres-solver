@@ -112,6 +112,19 @@ cc_binary(
     deps = EXAMPLE_DEPS,
 )
 
+cc_test(
+    name = "pose_graph_2d_types_test",
+    timeout = "short",
+    srcs = [
+        "slam/pose_graph_2d/normalize_angle.h",
+        "slam/pose_graph_2d/types.h",
+        "slam/pose_graph_2d/types_test.cc",
+    ],
+    deps = EXAMPLE_DEPS + [
+        "@googletest//:gtest_main",
+    ],
+)
+
 cc_binary(
     name = "pose_graph_3d",
     srcs = [

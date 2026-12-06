@@ -36,6 +36,9 @@
 #define CERES_EXAMPLES_POSE_GRAPH_2D_TYPES_H_
 
 #include <fstream>
+#include <limits>
+#include <map>
+#include <ostream>
 
 #include "Eigen/Core"
 #include "normalize_angle.h"
@@ -92,6 +95,19 @@ inline std::istream& operator>>(std::istream& input, Constraint2d& constraint) {
   // Normalize the angle between -pi to pi.
   constraint.yaw_radians = NormalizeAngle(constraint.yaw_radians);
   return input;
+}
+
+// Writes the poses as lines of the form: ID x y yaw_radians, with as many
+// digits as reading each value back exactly needs.
+inline void WritePoses(std::ostream& output,
+                       const std::map<int, Pose2d>& poses) {
+  const std::streamsize precision =
+      output.precision(std::numeric_limits<double>::max_digits10);
+  for (const auto& [id, pose] : poses) {
+    output << id << ' ' << pose.x << ' ' << pose.y << ' ' << pose.yaw_radians
+           << '\n';
+  }
+  output.precision(precision);
 }
 
 }  // namespace ceres::examples

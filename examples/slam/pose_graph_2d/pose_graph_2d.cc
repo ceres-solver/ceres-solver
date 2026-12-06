@@ -138,10 +138,7 @@ bool OutputPoses(const std::string& filename,
     std::cerr << "Error opening the file: " << filename << '\n';
     return false;
   }
-  for (const auto& pair : poses) {
-    outfile << pair.first << " " << pair.second.x << " " << pair.second.y << ' '
-            << pair.second.yaw_radians << '\n';
-  }
+  WritePoses(outfile, poses);
   return true;
 }
 
