@@ -210,17 +210,17 @@ jobs:
             cc: gcc
             cxx: g++
             build_type: Debug
-            flags: ""
+            preset: ""
           - config: clang-asan-ubsan
             cc: clang
             cxx: clang++
             build_type: RelWithDebInfo
-            flags: "-fsanitize=address,undefined -fno-omit-frame-pointer"
+            preset: asan-ubsan
           - config: clang-tsan
             cc: clang
             cxx: clang++
             build_type: RelWithDebInfo
-            flags: "-fsanitize=thread -fno-omit-frame-pointer"
+            preset: tsan
 
     steps:
       - name: Setup Dependencies
@@ -255,14 +255,13 @@ jobs:
           CXX: ${{matrix.cxx}}
         run: |
           cmake -S . -B build \
+                ${{matrix.preset && format('--preset={0}', matrix.preset) || ''}} \
                 -DBUILD_BENCHMARKS=OFF \
                 -DBUILD_EXAMPLES=OFF \
                 -DBUILD_SHARED_LIBS=OFF \
                 -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
                 -DCMAKE_C_COMPILER_LAUNCHER=$(which ccache) \
                 -DCMAKE_CXX_COMPILER_LAUNCHER=$(which ccache) \
-                -DCMAKE_C_FLAGS="${{matrix.flags}}" \
-                -DCMAKE_CXX_FLAGS="${{matrix.flags}}" \
                 -DWITH_CUDA=OFF \
                 -DWITH_SUITESPARSE=ON
 

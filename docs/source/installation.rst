@@ -595,9 +595,20 @@ default, even when ``CMAKE_BUILD_TYPE=Release``), invoke CMake with:
 Building with Sanitizers
 ------------------------
 
-To build Ceres with sanitizers, pass the toolchain file
-``cmake/toolchain/sanitizers.cmake`` of the Ceres source tree by its absolute
-path and list the sanitizers in ``SANITIZERS``:
+The configure presets ``asan-ubsan`` and ``tsan`` build Ceres with
+AddressSanitizer and UndefinedBehaviorSanitizer or with ThreadSanitizer in the
+``RelWithDebInfo`` build type, and configure into ``cmake-build-<preset>`` of
+the source tree:
+
+.. code-block:: bash
+
+       cd <PATH_TO_CERES_SOURCE>
+       cmake --preset asan-ubsan
+       cmake --build cmake-build-asan-ubsan
+
+The presets select the toolchain file ``cmake/toolchain/sanitizers.cmake`` and
+set ``SANITIZERS``. To choose other sanitizers, pass the toolchain file by its
+absolute path and list the sanitizers in ``SANITIZERS``:
 
 .. code-block:: bash
 
