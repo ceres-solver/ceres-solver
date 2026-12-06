@@ -18,10 +18,10 @@ squares problems of the form
 
 .. math:: :label: ceresproblem
 
-   \min_{\mathbf{x}} &\quad \frac{1}{2}\sum_{i} \rho_i\left(\left\|f_i\left(x_{i_1}, ... ,x_{i_k}\right)\right\|^2\right) \\
+   \min_{\mathbf{x}} &\quad \frac{1}{2}\sum_{i} \rho_i\left(\left\|f_i\left(x_{i_1}, \dots, x_{i_k}\right)\right\|^2\right) \\
    \text{s.t.} &\quad l_j \le x_j \le u_j
 
-Problems of this form comes up in a broad range of areas across
+Problems of this form come up in a broad range of areas across
 science and engineering - from `fitting curves`_ in statistics, to
 constructing `3D models from photographs`_ in computer vision.
 
@@ -35,14 +35,14 @@ chapter and more can be found in the `examples
 directory.
 
 The expression
-:math:`\rho_i\left(\left\|f_i\left(x_{i_1},...,x_{i_k}\right)\right\|^2\right)`
+:math:`\rho_i\left(\left\|f_i\left(x_{i_1}, \dots, x_{i_k}\right)\right\|^2\right)`
 is known as a ``ResidualBlock``, where :math:`f_i(\cdot)` is a
 :class:`CostFunction` that depends on the parameter blocks
-:math:`\left[x_{i_1},... , x_{i_k}\right]`. In most optimization
+:math:`\left[x_{i_1}, \dots, x_{i_k}\right]`. In most optimization
 problems small groups of scalars occur together. For example the three
 components of a translation vector and the four components of the
 quaternion that define the pose of a camera. We refer to such a group
-of small scalars as a ``ParameterBlock``. Of course a
+of scalars as a ``ParameterBlock``. Of course a
 ``ParameterBlock`` can just be a single parameter. :math:`l_j` and
 :math:`u_j` are bounds on the parameter block :math:`x_j`.
 
@@ -55,7 +55,7 @@ function, and :math:`l_j = -\infty` and :math:`u_j = \infty` we get
 the more familiar `non-linear least squares problem
 <https://en.wikipedia.org/wiki/Non-linear_least_squares>`_.
 
-.. math:: \frac{1}{2}\sum_{i} \left\|f_i\left(x_{i_1}, ... ,x_{i_k}\right)\right\|^2.
+.. math:: \frac{1}{2}\sum_{i} \left\|f_i\left(x_{i_1}, \dots, x_{i_k}\right)\right\|^2.
    :label: ceresproblemnonrobust
 
 .. _section-hello-world:
@@ -72,7 +72,7 @@ This is a trivial problem, whose minimum is located at :math:`x = 10`,
 but it is a good place to start to illustrate the basics of solving a
 problem with Ceres [#f1]_.
 
-The first step is to write a functor that will evaluate this the
+The first step is to write a functor that will evaluate the
 function :math:`f(x) = 10 - x`:
 
 .. code-block:: c++
@@ -173,27 +173,27 @@ and parameter settings for Ceres.
 Derivatives
 ===========
 
-Ceres Solver like most optimization packages, depends on being able to
+Ceres Solver, like most optimization packages, depends on being able to
 evaluate the value and the derivatives of each term in the objective
 function at arbitrary parameter values. Doing so correctly and
 efficiently is essential to getting good results.  Ceres Solver
 provides a number of ways of doing so. You have already seen one of
 them in action --
 Automatic Differentiation in `examples/helloworld.cc
-<https://github.com/ceres-solver/ceres-solver/blob/master/examples/helloworld.cc>`_
+<https://github.com/ceres-solver/ceres-solver/blob/master/examples/helloworld.cc>`_.
 
-We now consider the other two possibilities. Analytic and numeric
+We now consider the other two possibilities: numeric and analytic
 derivatives.
 
 
 Numeric Derivatives
 -------------------
 
-In some cases, its not possible to define a templated cost functor,
+In some cases, it is not possible to define a templated cost functor,
 for example when the evaluation of the residual involves a call to a
 library function that you do not have control over.  In such a
 situation, numerical differentiation can be used. The user defines a
-functor which computes the residual value and construct a
+functor which computes the residual value and constructs a
 :class:`NumericDiffCostFunction` using it. e.g., for :math:`f(x) = 10 - x`
 the corresponding functor would be
 
@@ -272,10 +272,10 @@ x`.
 ``QuadraticCostFunction::Evaluate`` is provided with an input array of
 ``parameters``, an output array ``residuals`` for residuals and an
 output array ``jacobians`` for Jacobians. The ``jacobians`` array is
-optional, ``Evaluate`` is expected to check when it is non-null, and
-if it is the case then fill it with the values of the derivative of
-the residual function. In this case since the residual function is
-linear, the Jacobian is constant [#f4]_ .
+optional; ``Evaluate`` is expected to check whether ``jacobians`` and
+each entry ``jacobians[i]`` are non-null, and if so fill them with the
+values of the derivative of the residual function. In this case since
+the residual function is linear, the Jacobian is constant [#f4]_.
 
 As can be seen from the above code fragments, implementing
 :class:`CostFunction` objects is a bit tedious. We recommend that
@@ -311,7 +311,7 @@ Powell's Function
 =================
 
 Consider now a slightly more complicated example -- the minimization
-of Powell's function. Let :math:`x = \left[x_1, x_2, x_3, x_4 \right]`
+of Powell's function. Let :math:`x = \left[x_1, x_2, x_3, x_4 \right]^\top`
 and
 
 .. math::
@@ -321,7 +321,7 @@ and
      f_2(x) &= \sqrt{5}  (x_3 - x_4)\\
      f_3(x) &= (x_2 - 2x_3)^2\\
      f_4(x) &= \sqrt{10}  (x_1 - x_4)^2\\
-       F(x) &= \left[f_1(x),\ f_2(x),\ f_3(x),\ f_4(x) \right]
+       F(x) &= \left[f_1(x),\ f_2(x),\ f_3(x),\ f_4(x) \right]^\top
   \end{align}
 
 
@@ -329,8 +329,8 @@ and
 and we wish to find :math:`x` such that :math:`\frac{1}{2}\|F(x)\|^2`
 is minimized.
 
-Again, the first step is to define functors that evaluate of the terms
-in the objective functor. Here is the code for evaluating
+Again, the first step is to define functors that evaluate the terms
+in the objective function. Here is the code for evaluating
 :math:`f_4(x_1, x_4)`:
 
 .. code-block:: c++
@@ -439,7 +439,7 @@ gives us:
 
 It is easy to see that the optimal solution to this problem is at
 :math:`x_1=0, x_2=0, x_3=0, x_4=0` with an objective function value of
-:math:`0`. In 14 iterations, Ceres finds a solution with an objective
+:math:`0`. In 15 iterations, Ceres finds a solution with an objective
 function value of :math:`1.12\times 10^{-15}`.
 
 
@@ -566,15 +566,15 @@ outliers. To associate a loss function with a residual block, we change
 
 .. code-block:: c++
 
-   problem.AddResidualBlock(cost_function, nullptr , &m, &c);
+   problem.AddResidualBlock(cost_function, nullptr, &m, &c);
 
 to
 
 .. code-block:: c++
 
-   problem.AddResidualBlock(cost_function, new CauchyLoss(0.5) , &m, &c);
+   problem.AddResidualBlock(cost_function, new CauchyLoss(0.5), &m, &c);
 
-:class:`CauchyLoss` is one of the loss functions that ships with Ceres
+:class:`CauchyLoss` is one of the loss functions that ship with Ceres
 Solver. The argument :math:`0.5` specifies the scale of the loss
 function. As a result, we get the fit below [#f7]_. Notice how the
 fitted curve moves back closer to the ground truth curve.
@@ -621,7 +621,7 @@ Each residual in a BAL problem depends on a three dimensional point
 and a nine parameter camera. The nine parameters defining the camera
 are: three for rotation as a Rodrigues' axis-angle vector, three
 for translation, one for focal length and two for radial distortion.
-The details of this camera model can be found the `Bundler homepage
+The details of this camera model can be found on the `Bundler homepage
 <https://www.cs.cornell.edu/~snavely/bundler/>`_ and the `BAL homepage
 <https://grail.cs.washington.edu/projects/bal/>`_.
 
@@ -728,7 +728,7 @@ For a more sophisticated bundle adjustment example which demonstrates
 the use of Ceres' more advanced features including its various linear
 solvers, robust loss functions and manifolds see
 `examples/bundle_adjuster.cc
-<https://github.com/ceres-solver/ceres-solver/blob/master/examples/bundle_adjuster.cc>`_
+<https://github.com/ceres-solver/ceres-solver/blob/master/examples/bundle_adjuster.cc>`_.
 
 
 .. rubric:: Footnotes
@@ -739,7 +739,7 @@ solvers, robust loss functions and manifolds see
 Other Examples
 ==============
 
-Besides the examples in this chapter, the  `example
+Besides the examples in this chapter, the `examples
 <https://github.com/ceres-solver/ceres-solver/tree/master/examples>`_
 directory contains a number of other examples:
 
@@ -770,7 +770,7 @@ directory contains a number of other examples:
 
 #. `nist.cc
    <https://github.com/ceres-solver/ceres-solver/blob/master/examples/nist.cc>`_
-   implements and attempts to solves the `NIST
+   implements and attempts to solve the `NIST
    <https://www.itl.nist.gov/div898/strd/nls/nls_main.shtml>`_
    non-linear regression problems.
 
@@ -779,7 +779,7 @@ directory contains a number of other examples:
    A subset of the test problems from the paper
 
    Testing Unconstrained Optimization Software
-   Jorge J. More, Burton S. Garbow and Kenneth E. Hillstrom
+   Jorge J. Moré, Burton S. Garbow and Kenneth E. Hillstrom
    ACM Transactions on Mathematical Software, 7(1), pp. 17-41, 1981
 
    which were augmented with bounds and used for testing bounds
@@ -803,13 +803,13 @@ directory contains a number of other examples:
 
 #. `robot_pose_mle.cc
    <https://github.com/ceres-solver/ceres-solver/blob/master/examples/robot_pose_mle.cc>`_
-   This example demonstrates how to use the ``DynamicAutoDiffCostFunction``
-   variant of CostFunction. The ``DynamicAutoDiffCostFunction`` is meant to
+   This example demonstrates how to use the :class:`DynamicAutoDiffCostFunction`
+   variant of :class:`CostFunction`. :class:`DynamicAutoDiffCostFunction` is meant to
    be used in cases where the number of parameter blocks or the sizes are not
    known at compile time.
 
    This example simulates a robot traversing down a 1-dimension hallway with
-   noise odometry readings and noisy range readings of the end of the hallway.
+   noisy odometry readings and noisy range readings of the end of the hallway.
    By fusing the noisy odometry and sensor readings this example demonstrates
    how to compute the maximum likelihood estimate (MLE) of the robot's pose at
    each timestep.
@@ -858,7 +858,7 @@ directory contains a number of other examples:
    the same for every :math:`\psi + 2 \pi k`, so the orientation never needs
    to be normalized to a range such as :math:`[-\pi,\pi)`. The measurement of
    the relative transform between the robot state at two timestamps :math:`a`
-   and :math:`b` is given as: :math:`z_{ab} = [\hat{p}_{ab}^T, \hat{z}_{ab}^T]`.
+   and :math:`b` is given as: :math:`z_{ab} = [\hat{p}_{ab}^T, \hat{z}_{ab}^T]^T`.
    Multiplying unit complex numbers adds their angles, so the rotation error
 
    .. math:: w = \bar{\hat{z}}_{ab} \bar{z}_a z_b = e^{i \delta}
@@ -876,7 +876,7 @@ directory contains a number of other examples:
              \end{array}
              \right]
 
-   where :math:`R` is the rotation matrix given by
+   where :math:`R_a` is the rotation matrix given by
 
    .. math:: R_a =
              \left[
@@ -906,7 +906,7 @@ directory contains a number of other examples:
    angle :math:`\delta` to :math:`[-\pi,\pi)` jumps by :math:`2 \pi` where
    :math:`\delta` passes through :math:`\pm \pi`.
 
-   Lastly, we use a manifold to keep the orientation on the unit circle.
+   Lastly, we use a :class:`Manifold` to keep the orientation on the unit circle.
    Specifically, the ``UnitComplexManifold::Plus()`` function rotates
    :math:`z` by the angle :math:`\Delta`, i.e. :math:`z e^{i \Delta}`, and
    divides the product by its modulus, so that rounding errors do not
@@ -944,12 +944,12 @@ directory contains a number of other examples:
    definition. Note, the file will be sorted in ascending order for the
    ``pose_id``.
 
-   The executable ``pose_graph_2d`` expects the first argument to be
+   The executable ``pose_graph_2d`` expects the ``--input`` flag to specify
    the path to the problem definition. To run the executable,
 
    .. code-block:: bash
 
-      /path/to/bin/pose_graph_2d /path/to/dataset/dataset.g2o
+      /path/to/bin/pose_graph_2d --input=/path/to/dataset/dataset.g2o
 
    A python script is provided to visualize the resulting output files.
 
@@ -973,11 +973,11 @@ directory contains a number of other examples:
 
    .. rubric:: Footnotes
 
-   .. [#f9] Giorgio Grisetti, Rainer Kummerle, Cyrill Stachniss, Wolfram
+   .. [#f9] Giorgio Grisetti, Rainer Kümmerle, Cyrill Stachniss, Wolfram
       Burgard. A Tutorial on Graph-Based SLAM. IEEE Intelligent Transportation
-      Systems Magazine, 52(3):199-222, 2010.
+      Systems Magazine, 2(4):31–43, 2010.
 
-   .. [#f10] E. Olson, J. Leonard, and S. Teller, “Fast iterative optimization of
+   .. [#f10] E. Olson, J. Leonard, and S. Teller, “Fast iterative alignment of
       pose graphs with poor initial estimates,” in Robotics and Automation
       (ICRA), IEEE International Conference on, 2006, pp. 2262-2269.
 
@@ -1025,7 +1025,8 @@ directory contains a number of other examples:
    through the constructor the elements are accepted in :math:`w`,
    :math:`x`, :math:`y`, :math:`z` order. Since Ceres operates on
    parameter blocks which are raw double pointers this difference is
-   important and requires a different parameterization.
+   important and requires :class:`EigenQuaternionManifold` rather than
+   :class:`QuaternionManifold`.
 
    This package includes an executable ``pose_graph_3d`` that will read a
    problem definition file. This executable can work with any 3D problem
@@ -1047,12 +1048,12 @@ directory contains a number of other examples:
    definition. Note, the file will be sorted in ascending order for the
    ``pose_id``.
 
-   The executable ``pose_graph_3d`` expects the first argument to be the
-   path to the problem definition. The executable can be run via
+   The executable ``pose_graph_3d`` expects the ``--input`` flag to specify
+   the path to the problem definition. The executable can be run via
 
    .. code-block:: bash
 
-      /path/to/bin/pose_graph_3d /path/to/dataset/dataset.g2o
+      /path/to/bin/pose_graph_3d --input=/path/to/dataset/dataset.g2o
 
    A script is provided to visualize the resulting output files. There is also
    an option to enable equal axes using ``--axes_equal``
