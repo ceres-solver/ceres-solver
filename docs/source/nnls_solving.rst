@@ -1206,8 +1206,8 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
 .. function:: bool Solver::Options::IsValid(std::string* error) const
 
-   Validate the values in the options struct and returns true on
-   success. If there is a problem, the method returns false with
+   Validates the values in the options struct and returns ``true`` on
+   success. If there is a problem, the method returns ``false`` with
    ``error`` containing a textual description of the cause.
 
 .. member:: MinimizerType Solver::Options::minimizer_type
@@ -1252,9 +1252,9 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    The LBFGS hessian approximation is a low rank approximation to
    the inverse of the Hessian matrix. The rank of the
    approximation determines (linearly) the space and time
-   complexity of using the approximation. Higher the rank, the
-   better is the quality of the approximation. The increase in
-   quality is however is bounded for a number of reasons.
+   complexity of using the approximation. The higher the rank, the
+   better the quality of the approximation. The increase in
+   quality, however, is bounded for a number of reasons:
 
    1. The method only uses secant information and not actual
    derivatives.
@@ -1286,7 +1286,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    Precisely, approximate eigenvalue scaling equates to
 
-   .. math:: \gamma = \frac{y_k' s_k}{y_k' y_k}
+   .. math:: \gamma = \frac{y_k^\top s_k}{y_k^\top y_k}
 
    With:
 
@@ -1303,7 +1303,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    degrade performance when the sensitivity of the problem to different
    parameters varies significantly, as in this case a single scalar
    factor fails to capture this variation and detrimentally downscales
-   parts of the Jacobian approximation which correspond to
+   parts of the Hessian approximation which correspond to
    low-sensitivity parameters. It can also reduce the robustness of the
    solution to errors in the Jacobians.
 
@@ -1383,7 +1383,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    the underlying math), if ``WOLFE`` line search is being used, *and*
    points satisfying the Armijo sufficient (function) decrease
    condition have been found during the current search (in :math:`\le`
-   ``max_num_line_search_step_size_iterations``).  Then, the step size
+   ``max_num_line_search_step_size_iterations`` trials), the step size
    with the lowest function value which satisfies the Armijo condition
    will be returned as the new valid step, even though it does *not*
    satisfy the strong Wolfe conditions.  This behaviour protects
@@ -1411,7 +1411,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    decreases sufficiently. Precisely, this second condition
    is that we seek a step size s.t.
 
-   .. math:: \|f'(\text{step\_size})\| \le \text{sufficient\_curvature\_decrease} * \|f'(0)\|
+   .. math:: |f'(\text{step\_size})| \le \text{sufficient\_curvature\_decrease} \cdot |f'(0)|
 
    Where :math:`f()` is the line search objective and :math:`f'()` is the derivative
    of :math:`f` with respect to the step size: :math:`\frac{d f}{d~\text{step size}}`.
@@ -1445,9 +1445,9 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    Default: ``TRADITIONAL_DOGLEG``
 
-   Ceres supports two different dogleg strategies.
+   Ceres supports two different dogleg strategies: the
    ``TRADITIONAL_DOGLEG`` method by Powell and the ``SUBSPACE_DOGLEG``
-   method described by [ByrdSchnabel]_ .  See :ref:`section-dogleg`
+   method described by [ByrdSchnabel]_.  See :ref:`section-dogleg`
    for more details.
 
 .. member:: bool Solver::Options::use_nonmonotonic_steps
@@ -1605,8 +1605,8 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    paper and implementation only used the canonical views algorithm.
 
    This algorithm gives high quality results but for large dense
-   graphs can be particularly expensive. As its worst case complexity
-   is cubic in size of the graph.
+   graphs can be particularly expensive, as its worst case complexity
+   is cubic in the size of the graph.
 
    Another option is to use ``SINGLE_LINKAGE`` which is a simple
    thresholded single linkage clustering algorithm that only pays
@@ -1634,9 +1634,9 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    :member:`Solver::Options::residual_blocks_for_subset_preconditioner`. The
    preconditioner is the matrix :math:`(Q^\top Q)^{-1}`.
 
-   The efficacy of the preconditioner depends on how well the matrix
-   :math:`Q` approximates :math:`J^\top J`, or how well the chosen
-   residual blocks approximate the full problem.
+   The efficacy of the preconditioner depends on how well
+   :math:`Q^\top Q` approximates :math:`J^\top J`, or how well the
+   chosen residual blocks approximate the full problem.
 
    If ``Solver::Options::preconditioner_type == SUBSET``, then
    ``residual_blocks_for_subset_preconditioner`` must be non-empty.
@@ -1653,7 +1653,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    dense linear algebra library which may or may not be available.
 
    This setting affects the ``DENSE_QR``, ``DENSE_NORMAL_CHOLESKY``
-   and ``DENSE_SCHUR`` solvers. For small to moderate sized problem
+   and ``DENSE_SCHUR`` solvers. For small to moderate-sized problems
    ``EIGEN`` is a fine choice but for large problems, an optimized
    ``LAPACK + BLAS`` or ``CUDA`` implementation can make a substantial
    difference in performance.
@@ -1683,7 +1683,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    consider using the sparse linear algebra routines in ``Eigen``. The
    sparse Cholesky algorithms currently included with ``Eigen`` are
    not as sophisticated as the ones in ``SuiteSparse``,
-   ``Accelerate``, and ``cuDSS``, and as a result its performance is
+   ``Accelerate``, and ``cuDSS``, and as a result their performance is
    considerably worse.
 
 .. member:: LinearSolverOrderingType Solver::Options::linear_solver_ordering_type
@@ -1694,8 +1694,8 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    have a significant impact on the efficiency and accuracy of the
    method. e.g., when doing sparse Cholesky factorization, there are
    matrices for which a good ordering will give a Cholesky factor
-   with :math:`O(n)` storage, where as a bad ordering will result in
-   an completely dense factor.
+   with :math:`O(n)` storage, whereas a bad ordering will result in
+   a completely dense factor.
 
    Sparse direct solvers like ``SPARSE_NORMAL_CHOLESKY`` and
    ``SPARSE_SCHUR`` use a fill reducing ordering of the columns and
@@ -1734,7 +1734,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    ``ITERATIVE_SCHUR``.
 
    By default this option is disabled and ``ITERATIVE_SCHUR``
-   evaluates evaluates matrix-vector products between the Schur
+   evaluates matrix-vector products between the Schur
    complement and a vector implicitly by exploiting the algebraic
    expression for the Schur complement.
 
@@ -1788,7 +1788,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    Default: ``0``
 
-   Number steps of the iterative refinement process to run when
+   Number of steps of the iterative refinement process to run when
    computing the Gauss-Newton step, see
    :member:`Solver::Options::use_mixed_precision_solves`.
 
@@ -1804,7 +1804,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    Default: ``500``
 
-   Minimum number of iterations used by the linear solver. This only
+   Maximum number of iterations used by the linear solver. This only
    makes sense when the linear solver is an iterative solver, e.g.,
    ``ITERATIVE_SCHUR`` or ``CGNR``.
 
@@ -1814,7 +1814,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    Maximum number of iterations performed by
    ``SCHUR_POWER_SERIES_EXPANSION``. Each iteration corresponds to one
-   more term in the power series expansion od the inverse of the Schur
+   more term in the power series expansion of the inverse of the Schur
    complement.  This value controls the maximum number of iterations
    whether it is used as a preconditioner or just to initialize the
    solution for ``ITERATIVE_SCHUR``.
@@ -1873,15 +1873,15 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    Default: ``nullptr``
 
-   If :member:`Solver::Options::use_inner_iterations` true, then the
+   If :member:`Solver::Options::use_inner_iterations` is ``true``, then the
    user has two choices.
 
    1. Let the solver heuristically decide which parameter blocks to
       optimize in each inner iteration. To do this, set
       :member:`Solver::Options::inner_iteration_ordering` to ``nullptr``.
 
-   2. Specify a collection of of ordered independent sets. The lower
-      numbered groups are optimized before the higher number groups
+   2. Specify a collection of ordered independent sets. The lower-
+      numbered groups are optimized before the higher-numbered groups
       during the inner optimization phase. Each group must be an
       independent set. Not all parameter blocks need to be included in
       the ordering.
@@ -1943,7 +1943,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
       solvers it is always 1, for iterative solvers like
       ``ITERATIVE_SCHUR`` it is the number of iterations of the
       Conjugate Gradients algorithm.
-   #. ``iter_time`` is the time take by the current iteration.
+   #. ``iter_time`` is the time taken by the current iteration.
    #. ``total_time`` is the total time taken by the minimizer.
 
    For ``LINE_SEARCH_MINIMIZER`` the progress display looks like
@@ -1962,7 +1962,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    #. ``g`` is the max norm of the gradient.
    #. ``h`` is the change in the parameter vector.
    #. ``s`` is the optimal step length computed by the line search.
-   #. ``it`` is the time take by the current iteration.
+   #. ``it`` is the time taken by the current iteration.
    #. ``tt`` is the total time taken by the minimizer.
 
 .. member:: std::vector<int> Solver::Options::trust_region_minimizer_iterations_to_dump
@@ -1977,7 +1977,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    Default: ``/tmp``
 
-   Directory to which the problems should be written to. Should be
+   Directory to which the problems should be written. Should be
    non-empty if
    :member:`Solver::Options::trust_region_minimizer_iterations_to_dump` is
    non-empty and
@@ -1990,7 +1990,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    The format in which trust region problems should be logged when
    :member:`Solver::Options::trust_region_minimizer_iterations_to_dump`
-   is non-empty.  There are three options:
+   is non-empty.  There are two options:
 
    * ``CONSOLE`` prints the linear least squares problem in a human
      readable format to ``stderr``. The Jacobian is printed as a
@@ -2084,7 +2084,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    for purposes of computation, visualization or termination.
 
    If ``update_state_every_iteration`` is ``false`` then there is no
-   such guarantee, and user provided :class:`IterationCallback` s
+   such guarantee, and user provided :class:`IterationCallback` instances
    should not expect to look at the parameter blocks and interpret
    their values.
 
@@ -2099,7 +2099,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    By default, parameter blocks are updated only at the end of the
    optimization, i.e., when the minimizer terminates. This means that
    by default, if an :class:`IterationCallback` inspects the parameter
-   blocks, they will not see them changing in the course of the
+   blocks, it will not see them changing in the course of the
    optimization.
 
    To tell Ceres to update the parameter blocks at the end of each
@@ -2146,8 +2146,8 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 .. function:: bool ParameterBlockOrdering::Remove(const double* element)
 
    Remove the element, no matter what group it is in. If the element
-   is not a member of any group, calling this method will result in a
-   crash.  Return value indicates if the element was actually removed.
+   is not a member of any group, calling this method returns ``false``.
+   Return value indicates if the element was actually removed.
 
 .. function:: void ParameterBlockOrdering::Reverse()
 
@@ -2164,8 +2164,9 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
 .. function:: int ParameterBlockOrdering::GroupSize(const int group) const
 
-   This function always succeeds, i.e., implicitly there exists a
-   group for every integer.
+   Return the number of elements in the group. This function always
+   succeeds, i.e., implicitly there exists a group for every integer
+   (empty groups have size 0).
 
 .. function:: int ParameterBlockOrdering::NumElements() const
 
@@ -2192,8 +2193,9 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    Step was numerically valid, i.e., all values are finite and the
    step reduces the value of the linearized model.
 
-   **Note**: :member:`IterationSummary::step_is_valid` is ``false``
-   when :member:`IterationSummary::iteration` = 0.
+   **Note**: When :member:`IterationSummary::iteration` = 0,
+   :member:`IterationSummary::step_is_valid` is ``true`` for the
+   trust region minimizer and ``false`` for the line search minimizer.
 
 .. member::  bool IterationSummary::step_is_nonmonotonic
 
@@ -2207,7 +2209,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
 .. member:: bool IterationSummary::step_is_successful
 
-   Whether or not the minimizer accepted this step or not.
+   Whether the minimizer accepted this step.
 
    If the ordinary trust region algorithm is used, this means that the
    relative reduction in the objective function value was greater than
@@ -2217,8 +2219,9 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    even if the relative decrease is not sufficient, the algorithm may
    accept the step and the step is declared successful.
 
-   **Note**: :member:`IterationSummary::step_is_successful` is ``false``
-   when :member:`IterationSummary::iteration` = 0.
+   **Note**: When :member:`IterationSummary::iteration` = 0,
+   :member:`IterationSummary::step_is_successful` is ``true`` for the
+   trust region minimizer and ``false`` for the line search minimizer.
 
 .. member:: double IterationSummary::cost
 
@@ -2246,7 +2249,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
    For trust region algorithms, the ratio of the actual change in cost
    and the change in the cost of the linearized approximation.
 
-   This field is not used when a linear search minimizer is used.
+   This field is not used when a line search minimizer is used.
 
 .. member:: double IterationSummary::trust_region_radius
 
@@ -2264,7 +2267,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
 .. member:: double IterationSummary::step_size
 
-   Step sized computed by the line search algorithm.
+   Step size computed by the line search algorithm.
 
    This field is not used when a trust region minimizer is used.
 
@@ -2331,7 +2334,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
       optimizing.
 
    The return values can be used to implement custom termination
-   criterion that supercede the iteration/time/tolerance based
+   criteria that supersede the iteration/time/tolerance based
    termination implemented by Ceres.
 
    For example, the following :class:`IterationCallback` is used
@@ -2400,11 +2403,11 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
    :member:`CRSMatrix::rows` is a :member:`CRSMatrix::num_rows` + 1
    sized array that points into the :member:`CRSMatrix::cols` and
-   :member:`CRSMatrix::values` array.
+   :member:`CRSMatrix::values` arrays.
 
 .. member:: std::vector<int> CRSMatrix::cols
 
-   :member:`CRSMatrix::cols` contain as many entries as there are
+   :member:`CRSMatrix::cols` contains as many entries as there are
    non-zeros in the matrix.
 
    For each row ``i``, ``cols[rows[i]]`` ... ``cols[rows[i + 1] - 1]``
@@ -2412,7 +2415,7 @@ b. ``linear_solver_type = SPARSE_SCHUR/DENSE_SCHUR/ITERATIVE_SCHUR``
 
 .. member:: std::vector<double> CRSMatrix::values
 
-   :member:`CRSMatrix::values` contain as many entries as there are
+   :member:`CRSMatrix::values` contains as many entries as there are
    non-zeros in the matrix.
 
    For each row ``i``,
@@ -2562,7 +2565,7 @@ The three arrays will be:
 
 .. member:: int Solver::Summary::num_jacobian_evaluations
 
-   Number of times only the Jacobian and the residuals were evaluated.
+   Number of times the Jacobian and the residuals were evaluated.
 
 .. member:: double Solver::Summary::inner_iteration_time_in_seconds
 
@@ -2655,7 +2658,7 @@ The three arrays will be:
 .. member:: std::vector<int> Solver::Summary::linear_solver_ordering_used
 
    Size of the parameter groups used by the solver when ordering the
-   columns of the Jacobian.  This maybe different from
+   columns of the Jacobian.  This may be different from
    :member:`Solver::Summary::linear_solver_ordering_given` if the user
    left :member:`Solver::Summary::linear_solver_ordering_given` blank
    and asked for an automatic ordering, or if the problem contains
@@ -2697,8 +2700,8 @@ The three arrays will be:
 
 .. member:: std::vector<int> Solver::Summary::inner_iteration_ordering_used
 
-   Size of the parameter groups given used by the solver for
-   performing inner iterations. This maybe different from
+   Size of the parameter groups used by the solver for
+   performing inner iterations. This may be different from
    :member:`Solver::Summary::inner_iteration_ordering_given` if the
    user left :member:`Solver::Summary::inner_iteration_ordering_given`
    blank and asked for an automatic ordering, or if the problem
@@ -2711,9 +2714,9 @@ The three arrays will be:
 .. member:: PreconditionerType Solver::Summary::preconditioner_type_used
 
    Type of the preconditioner actually used. This may be different
-   from :member:`Solver::Summary::linear_solver_type_given` if Ceres
+   from :member:`Solver::Summary::preconditioner_type_given` if Ceres
    determines that the problem structure is not compatible with the
-   linear solver requested or if the linear solver requested by the
+   preconditioner requested or if the preconditioner requested by the
    user is not available.
 
 .. member:: VisibilityClusteringType Solver::Summary::visibility_clustering_type
