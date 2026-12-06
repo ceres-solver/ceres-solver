@@ -91,6 +91,11 @@ Backward Incompatible API Changes
    ``EXPORT_BUILD_DIR``, and ``<DEPENDENCY>_INCLUDE/LIBRARY_DIR_HINTS``
    options are removed in favor of standard CMake variables. See
    :ref:`options-controlling-ceres-configuration`. (Sergiu Deitsch)
+#. The ``WITH_SANITIZERS`` CMake option, named ``SANITIZERS`` in 2.2.0, is
+   removed in favor of the toolchain file
+   ``cmake/toolchain/sanitizers.cmake``, which reads the ``SANITIZERS`` list.
+   Setting ``SANITIZERS`` without the toolchain file no longer enables
+   sanitizers. See :ref:`section-sanitizers`. (Sergiu Deitsch)
 #. Linking against the legacy unscoped ``ceres`` CMake import target now emits
    a deprecation warning; link against ``Ceres::ceres`` instead. (Sergiu
    Deitsch)

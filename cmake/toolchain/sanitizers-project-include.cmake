@@ -28,52 +28,26 @@
 #
 # Author: alexs.mac@gmail.com (Alex Stewart)
 
-# Usage: enable_sanitizer(REQUIRED_SANITIZERS) where REQUIRED_SANITIZERS should
-# contain the list of sanitizers to enable via add_compile_options and
-# add_link_options for C and C++ targets.
-#
-# The specified sanitizers will be checked both for compatibility with the
-# current compiler and with each other as some sanitizers are mutually
-# exclusive.
-function(enable_sanitizer)
-  if (NOT ARGN)
-    return()
-  endif()
-
-  # According to the Clang documentation [1] the following sanitizers are
-  # mutually exclusive.
-  # [1]: https://clang.llvm.org/docs/UsersManual.html#controlling-code-generation
-  set(INCOMPATIBLE_SANITIZERS address thread memory)
+# Checks and applies the sanitizers listed in SANITIZERS to the C and C++
+# targets of the project. The sanitizers.cmake toolchain file in this
+# directory adds this file to CMAKE_PROJECT_INCLUDE, which every project() call
+# includes after enabling its languages. Options added again by a nested
+# project() call are removed as duplicates.
+block()
   # Set the recommended additional common compile flags for any sanitizer to
-  # get the best possible output, e.g [2] but make them visible in the cache
+  # get the best possible output, e.g [1] but make them visible in the cache
   # so that the user can edit them if required.
-  # [2]: https://clang.llvm.org/docs/AddressSanitizer.html#usage
+  # [1]: https://clang.llvm.org/docs/AddressSanitizer.html#usage
   set(COMMON_SANITIZER_COMPILE_OPTIONS
     "-g -fno-omit-frame-pointer -fno-optimize-sibling-calls"
     CACHE STRING "Common compile flags enabled for any sanitizer")
 
-  set(REQUESTED_SANITIZERS ${ARGN})
-  list(REMOVE_DUPLICATES REQUESTED_SANITIZERS)
-
-  # Check that the specified list of sanitizers to enable does not include
-  # multiple entries from the incompatible list.
-  set(MERGED_SANITIZERS ${REQUESTED_SANITIZERS} ${INCOMPATIBLE_SANITIZERS})
-  list(LENGTH MERGED_SANITIZERS COMBINED_LENGTH)
-  list(REMOVE_DUPLICATES MERGED_SANITIZERS)
-  list(LENGTH MERGED_SANITIZERS COMBINED_LENGTH_NO_DUPLICATES)
-  math(EXPR VALID_LENGTH "${COMBINED_LENGTH} - 1")
-  if (COMBINED_LENGTH_NO_DUPLICATES LESS VALID_LENGTH)
-    string(JOIN ", " PRETTY_REQUESTED_SANITIZERS ${REQUESTED_SANITIZERS})
-    string(JOIN ", " PRETTY_INCOMPATIBLE_SANITIZERS ${INCOMPATIBLE_SANITIZERS})
-    message(FATAL_ERROR "Found incompatible sanitizers in requested set: "
-      "${PRETTY_REQUESTED_SANITIZERS}. The following sanitizers are mutually "
-      "exclusive: ${PRETTY_INCOMPATIBLE_SANITIZERS}")
-  endif()
-
   include(CheckCXXCompilerFlag)
   include(CMakePushCheckState)
 
-  unset(ADDED_SANITIZER)
+  set(REQUESTED_SANITIZERS ${SANITIZERS})
+  list(REMOVE_DUPLICATES REQUESTED_SANITIZERS)
+
   foreach(REQUESTED_SANITIZER IN LISTS REQUESTED_SANITIZERS)
     set(SANITIZER_FLAG -fsanitize=${REQUESTED_SANITIZER})
     string(MAKE_C_IDENTIFIER "HAVE_SANITIZER_${REQUESTED_SANITIZER}"
@@ -87,17 +61,15 @@ function(enable_sanitizer)
         "supported by the compiler.")
     endif()
     message(DEBUG "Enabling sanitizer: ${REQUESTED_SANITIZER}")
-    set(ADDED_SANITIZER TRUE)
     # As per the Clang documentation, the sanitizer flags must be added to both
     # the compiler and linker flags.
     add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:${SANITIZER_FLAG}>)
     add_link_options($<$<LINK_LANGUAGE:C,CXX>:${SANITIZER_FLAG}>)
   endforeach()
-  if (ADDED_SANITIZER)
-    separate_arguments(_COMMON_SANITIZER_COMPILE_OPTIONS NATIVE_COMMAND
-      "${COMMON_SANITIZER_COMPILE_OPTIONS}")
-    foreach(_OPTION IN LISTS _COMMON_SANITIZER_COMPILE_OPTIONS)
-      add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:${_OPTION}>)
-    endforeach()
-  endif()
-endfunction()
+
+  separate_arguments(COMMON_OPTIONS NATIVE_COMMAND
+    "${COMMON_SANITIZER_COMPILE_OPTIONS}")
+  foreach(OPTION IN LISTS COMMON_OPTIONS)
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:${OPTION}>)
+  endforeach()
+endblock()

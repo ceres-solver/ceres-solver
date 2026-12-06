@@ -590,6 +590,35 @@ default, even when ``CMAKE_BUILD_TYPE=Release``), invoke CMake with:
     within the same architecture family—can cause illegal-instruction crashes at
     runtime.
 
+.. _section-sanitizers:
+
+Building with Sanitizers
+------------------------
+
+To build Ceres with sanitizers, pass the toolchain file
+``cmake/toolchain/sanitizers.cmake`` of the Ceres source tree by its absolute
+path and list the sanitizers in ``SANITIZERS``:
+
+.. code-block:: bash
+
+       cmake --toolchain <PATH_TO_CERES_SOURCE>/cmake/toolchain/sanitizers.cmake \
+             -DSANITIZERS="address;undefined" <PATH_TO_CERES_SOURCE>
+
+Each entry names a sanitizer of the GCC and Clang option ``-fsanitize=``.
+Configuring fails if the compiler does not support a sanitizer, or if the list
+contains more than one of ``address``, ``thread`` and ``memory``. All C and C++
+targets are compiled and linked with ``-fsanitize=<name>`` for each entry, and
+compiled with the flags in ``COMMON_SANITIZER_COMPILE_OPTIONS``, which default
+to ``-g -fno-omit-frame-pointer -fno-optimize-sibling-calls``. Flags in
+``CMAKE_CXX_FLAGS`` and ``CMAKE_EXE_LINKER_FLAGS`` are added to these flags and
+cannot remove them. A change of ``SANITIZERS`` in an existing build directory
+takes effect on the next configure.
+
+To combine the sanitizers with another toolchain file, such as one for
+cross-compiling, pass that file in ``SANITIZERS_CHAINLOAD_TOOLCHAIN_FILE``.
+The toolchain file applies the flags through ``CMAKE_PROJECT_INCLUDE``, so
+setting ``CMAKE_PROJECT_INCLUDE`` as well requires CMake 3.29 or later.
+
 .. _options-controlling-ceres-configuration:
 
 Options Controlling Ceres Configuration
@@ -600,6 +629,8 @@ prints a summary of enabled features and discovered dependencies at the end of
 the output. The summary includes the Ceres version, package versions when they
 are reported by the package finders, and optional packages that were not found.
 An unavailable optional package does not change the corresponding cache option.
+Sanitizers are enabled by a toolchain file instead of an option, as
+:ref:`section-sanitizers` describes.
 
 #. ``BUILD_BENCHMARKS [Default: ON]``: Enable the Ceres benchmarking suite
    when the benchmark dependency is available.
@@ -669,9 +700,6 @@ An unavailable optional package does not change the corresponding cache option.
    ``LAPACK`` directly. SuiteSparse determines its own ``BLAS`` and ``LAPACK``
    link dependencies independently. Direct LAPACK use is always disabled for
    iOS builds because Apple treats ``dsyrk_`` as a private API.
-
-#. ``WITH_SANITIZERS [Default: empty]``: A semicolon-separated list of
-   sanitizers to enable, such as ``address`` or ``thread``.
 
 #. ``WITH_SCHUR_SPECIALIZATIONS [Default: ON]``: If you are concerned about
    binary size or compilation time over some small performance gains in the

@@ -104,7 +104,6 @@ include(CheckLibraryExists)
 include(CMakeDependentOption)
 include(CMakePackageConfigHelpers)
 include(CreateCeresConfig)
-include(EnableSanitizer)
 include(FeatureSummary)
 include(GNUInstallDirs)
 
@@ -138,8 +137,6 @@ cmake_dependent_option(WITH_EIGENMETIS "Enable Eigen METIS support." ON
 # that contain it.
 cmake_dependent_option(WITH_LAPACK
   "Enable use of LAPACK directly within Ceres." ON "NOT IOS" OFF)
-set(WITH_SANITIZERS "" CACHE STRING
-  "Semicolon-separated list of sanitizers to use (e.g address, memory, thread)")
 option(WITH_SCHUR_SPECIALIZATIONS
   "Enable fixed-size schur specializations." ON)
 cmake_dependent_option(WITH_STRIPPED_DEBUG_SYMBOLS
@@ -195,8 +192,6 @@ set_property(GLOBAL PROPERTY FeatureSummary_PKG_TYPES
 
 check_cxx_compiler_flag(/bigobj HAVE_BIGOBJ)
 check_library_exists(m pow "" HAVE_LIBM)
-
-enable_sanitizer(${WITH_SANITIZERS})
 
 if (BUILD_TESTING)
   enable_testing()
