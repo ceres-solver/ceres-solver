@@ -198,6 +198,7 @@ Bug Fixes & Minor Changes
    share a residual block. (Sergiu Deitsch)
 #. Fix the square root information matrix in the pose graph examples.
    (Sergiu Deitsch)
+#. Initialize the 2D pose graph example chordally. (Sergiu Deitsch)
 
 2.2.0
 =====

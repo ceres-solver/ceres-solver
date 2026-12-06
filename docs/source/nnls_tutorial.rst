@@ -891,6 +891,16 @@ directory contains a number of other examples:
    ``AngleManifold::Minus()`` function to be
    :math:`\mathrm{Normalize}(y) - \mathrm{Normalize}(x)`.
 
+   The poses of the input are often far from the solution, and the solver
+   converges to a poor local minimum from them. Before solving, the example
+   therefore replaces them by a chordal estimate that depends on the
+   measurements alone. It first estimates the orientations as unit complex
+   numbers :math:`z` by minimizing the linear least squares cost
+   :math:`\sum \kappa_{ab} |z_b - z_a \hat{z}_{ab}|^2`, where
+   :math:`\kappa_{ab}` is the yaw entry of the information matrix, and
+   normalizes them. With these orientations fixed, the positions follow from a
+   second linear least squares problem over the position residuals.
+
    This package includes an executable ``pose_graph_2d`` that will read a
    problem definition file. This executable can work with any 2D problem
    definition that uses the g2o format. It would be relatively straightforward

@@ -46,6 +46,7 @@
 #include "absl/log/log.h"
 #include "angle_manifold.h"
 #include "ceres/ceres.h"
+#include "chordal_initialization.h"
 #include "common/read_g2o.h"
 #include "common/sqrt_information.h"
 #include "pose_graph_2d_error_term.h"
@@ -166,6 +167,12 @@ int main(int argc, char** argv) {
 
   CHECK(ceres::examples::OutputPoses("poses_original.txt", poses))
       << "Error outputting to poses_original.txt";
+
+  // The poses of the input are often far from the solution, while the chordal
+  // estimate depends on the constraints alone.
+  CHECK(ceres::examples::InitializeChordally(constraints, &poses))
+      << "The constraints do not determine the chordal estimate of every "
+         "pose.";
 
   ceres::Problem problem;
   ceres::examples::BuildOptimizationProblem(constraints, &poses, &problem);

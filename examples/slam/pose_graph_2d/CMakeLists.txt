@@ -30,6 +30,7 @@
 
 add_executable(pose_graph_2d
   angle_manifold.h
+  chordal_initialization.h
   normalize_angle.h
   pose_graph_2d.cc
   pose_graph_2d_error_term.h
@@ -38,6 +39,18 @@ target_include_directories(pose_graph_2d PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..
 target_link_libraries(pose_graph_2d PRIVATE absl::flags absl::flags_parse absl::log absl::check absl::log_initialize Ceres::ceres)
 
 if (BUILD_TESTING)
+  add_executable(chordal_initialization_test
+    chordal_initialization.h
+    chordal_initialization_test.cc
+    types.h)
+  target_include_directories(chordal_initialization_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/..")
+  target_link_libraries(chordal_initialization_test PRIVATE
+    Ceres::ceres
+    GTest::gmock_main)
+  add_test(NAME chordal_initialization_test
+    COMMAND chordal_initialization_test)
+
   add_executable(pose_graph_2d_types_test
     types.h
     types_test.cc)

@@ -104,6 +104,7 @@ cc_binary(
         "slam/common/read_g2o.h",
         "slam/common/sqrt_information.h",
         "slam/pose_graph_2d/angle_manifold.h",
+        "slam/pose_graph_2d/chordal_initialization.h",
         "slam/pose_graph_2d/normalize_angle.h",
         "slam/pose_graph_2d/pose_graph_2d.cc",
         "slam/pose_graph_2d/pose_graph_2d_error_term.h",
@@ -119,6 +120,22 @@ cc_test(
     srcs = [
         "slam/common/sqrt_information.h",
         "slam/common/sqrt_information_test.cc",
+    ],
+    includes = ["slam"],
+    deps = EXAMPLE_DEPS + [
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "chordal_initialization_test",
+    timeout = "short",
+    srcs = [
+        "slam/common/sqrt_information.h",
+        "slam/pose_graph_2d/chordal_initialization.h",
+        "slam/pose_graph_2d/chordal_initialization_test.cc",
+        "slam/pose_graph_2d/normalize_angle.h",
+        "slam/pose_graph_2d/types.h",
     ],
     includes = ["slam"],
     deps = EXAMPLE_DEPS + [
