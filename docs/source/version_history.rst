@@ -196,6 +196,8 @@ Bug Fixes & Minor Changes
 #. Fix a crash of ``SPARSE_SCHUR`` with ``EIGEN_SPARSE`` and ``NESDIS`` if
    every parameter block is eliminated, such as when no two parameter blocks
    share a residual block. (Sergiu Deitsch)
+#. Fix the square root information matrix in the pose graph examples.
+   (Sergiu Deitsch)
 
 2.2.0
 =====

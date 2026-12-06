@@ -102,6 +102,7 @@ cc_binary(
     name = "pose_graph_2d",
     srcs = [
         "slam/common/read_g2o.h",
+        "slam/common/sqrt_information.h",
         "slam/pose_graph_2d/angle_manifold.h",
         "slam/pose_graph_2d/normalize_angle.h",
         "slam/pose_graph_2d/pose_graph_2d.cc",
@@ -110,6 +111,19 @@ cc_binary(
     ],
     includes = ["slam"],
     deps = EXAMPLE_DEPS,
+)
+
+cc_test(
+    name = "sqrt_information_test",
+    timeout = "short",
+    srcs = [
+        "slam/common/sqrt_information.h",
+        "slam/common/sqrt_information_test.cc",
+    ],
+    includes = ["slam"],
+    deps = EXAMPLE_DEPS + [
+        "@googletest//:gtest_main",
+    ],
 )
 
 cc_test(
@@ -129,6 +143,7 @@ cc_binary(
     name = "pose_graph_3d",
     srcs = [
         "slam/common/read_g2o.h",
+        "slam/common/sqrt_information.h",
         "slam/pose_graph_3d/pose_graph_3d.cc",
         "slam/pose_graph_3d/pose_graph_3d_error_term.h",
         "slam/pose_graph_3d/types.h",

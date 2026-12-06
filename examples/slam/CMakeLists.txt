@@ -30,3 +30,15 @@
 
 add_subdirectory(pose_graph_2d)
 add_subdirectory(pose_graph_3d)
+
+if (BUILD_TESTING)
+  add_executable(sqrt_information_test
+    common/sqrt_information.h
+    common/sqrt_information_test.cc)
+  target_include_directories(sqrt_information_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(sqrt_information_test PRIVATE
+    Ceres::ceres
+    GTest::gmock_main)
+  add_test(NAME sqrt_information_test COMMAND sqrt_information_test)
+endif (BUILD_TESTING)

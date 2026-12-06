@@ -47,6 +47,7 @@
 #include "angle_manifold.h"
 #include "ceres/ceres.h"
 #include "common/read_g2o.h"
+#include "common/sqrt_information.h"
 #include "pose_graph_2d_error_term.h"
 #include "types.h"
 
@@ -82,7 +83,7 @@ void BuildOptimizationProblem(const std::vector<Constraint2d>& constraints,
         << "Pose with ID: " << constraint.id_end << " not found.";
 
     const Eigen::Matrix3d sqrt_information =
-        constraint.information.llt().matrixL();
+        SqrtInformation(constraint.information);
     // Ceres will take ownership of the pointer.
     ceres::CostFunction* cost_function = PoseGraph2dErrorTerm::Create(
         constraint.x, constraint.y, constraint.yaw_radians, sqrt_information);

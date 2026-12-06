@@ -40,6 +40,7 @@
 #include "absl/log/log.h"
 #include "ceres/ceres.h"
 #include "common/read_g2o.h"
+#include "common/sqrt_information.h"
 #include "pose_graph_3d_error_term.h"
 #include "types.h"
 
@@ -75,7 +76,7 @@ void BuildOptimizationProblem(const VectorOfConstraints& constraints,
         << "Pose with ID: " << constraint.id_end << " not found.";
 
     const Eigen::Matrix<double, 6, 6> sqrt_information =
-        constraint.information.llt().matrixL();
+        SqrtInformation(constraint.information);
     // Ceres will take ownership of the pointer.
     ceres::CostFunction* cost_function =
         PoseGraph3dErrorTerm::Create(constraint.t_be, sqrt_information);
