@@ -101,6 +101,7 @@ CERES_SRCS = ["internal/ceres/" + filename for filename in [
     "low_rank_inverse_hessian.cc",
     "manifold.cc",
     "minimizer.cc",
+    "mkl_sparse.cc",
     "normal_prior.cc",
     "parallel_utils.cc",
     "parameter_block_ordering.cc",

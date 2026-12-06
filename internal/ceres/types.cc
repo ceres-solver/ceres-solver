@@ -105,6 +105,7 @@ const char* SparseLinearAlgebraLibraryTypeToString(
     SparseLinearAlgebraLibraryType type) {
   switch (type) {
     CASESTR(SUITE_SPARSE);
+    CASESTR(MKL_SPARSE);
     CASESTR(EIGEN_SPARSE);
     CASESTR(ACCELERATE_SPARSE);
     CASESTR(CUDA_SPARSE);
@@ -118,6 +119,7 @@ bool StringToSparseLinearAlgebraLibraryType(
     std::string value, SparseLinearAlgebraLibraryType* type) {
   UpperCase(&value);
   STRENUM(SUITE_SPARSE);
+  STRENUM(MKL_SPARSE);
   STRENUM(EIGEN_SPARSE);
   STRENUM(ACCELERATE_SPARSE);
   STRENUM(CUDA_SPARSE);
@@ -406,6 +408,12 @@ bool IsSparseLinearAlgebraLibraryTypeAvailable(
 #else
     return true;
 #endif
+  }
+
+  if (type == MKL_SPARSE) {
+    // The oneMKL sparse Cholesky factorization cannot be selected through
+    // Solver::Options yet.
+    return false;
   }
 
   if (type == ACCELERATE_SPARSE) {

@@ -60,7 +60,8 @@ optional. For details on customizing the build process, see
   <https://www.intel.com/content/www/us/en/docs/onemkl/developer-guide-linux/2026-0/using-the-ilp64-interface-vs-lp64-interface.html>`_.
 
 - `Intel oneMKL <https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html>`_
-  (**Optional**). If enabled, oneMKL replaces the BLAS and LAPACK libraries.
+  (**Optional**). oneMKL provides the PARDISO sparse Cholesky factorization.
+  If enabled, oneMKL also replaces the BLAS and LAPACK libraries.
 
 - `METIS <https://github.com/KarypisLab/METIS>`_ (**Optional**) Used
   by ``Eigen``'s sparse solvers for nested dissection ordering when
@@ -733,8 +734,9 @@ Sanitizers are enabled by a toolchain file instead of an option, as
 
 #. ``WITH_MKL [Default: ON]``: Use Intel oneMKL if its CMake package
    configuration ``MKLConfig.cmake`` is found. oneMKL provides it since
-   version 2021.3. Ceres then uses oneMKL for BLAS and LAPACK. If oneMKL is
-   not found, set ``MKL_DIR`` to the directory containing ``MKLConfig.cmake``
+   version 2021.3. This enables the PARDISO sparse Cholesky factorization,
+   and Ceres then also uses oneMKL for BLAS and LAPACK. If oneMKL is not
+   found, set ``MKL_DIR`` to the directory containing ``MKLConfig.cmake``
    or add the oneMKL installation prefix to ``CMAKE_PREFIX_PATH``.
 
    ``MKL_INTERFACE_FULL`` selects the integer interface. If it is not set,

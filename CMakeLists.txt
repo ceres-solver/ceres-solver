@@ -942,8 +942,8 @@ add_feature_info("Accelerate sparse solvers" _Ceres_FEATURE_ACCELERATE
   "Sparse solvers from Apple's Accelerate framework")
 add_feature_info("Eigen sparse solvers" _Ceres_FEATURE_EIGEN_SPARSE
   "Sparse linear solvers using Eigen")
-add_feature_info("oneMKL" _Ceres_FEATURE_MKL
-  "BLAS and LAPACK from Intel oneMKL")
+add_feature_info("oneMKL sparse solvers" _Ceres_FEATURE_MKL
+  "Sparse solvers, BLAS and LAPACK from Intel oneMKL")
 add_feature_info("Eigen METIS ordering" _Ceres_FEATURE_EIGEN_METIS
   "METIS ordering for Eigen sparse solvers")
 add_feature_info("CHOLMOD partitioning" _Ceres_FEATURE_CHOLMOD_PARTITION

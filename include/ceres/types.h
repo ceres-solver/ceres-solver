@@ -181,7 +181,10 @@ enum SparseLinearAlgebraLibraryType {
   // No sparse linear solver should be used.  This does not necessarily
   // imply that Ceres was built without any sparse library, although that
   // is the likely use case, merely that one should not be used.
-  NO_SPARSE
+  NO_SPARSE,
+
+  // Intel oneMKL sparse linear algebra routines.
+  MKL_SPARSE
 };
 
 // The order in which variables are eliminated in a linear solver

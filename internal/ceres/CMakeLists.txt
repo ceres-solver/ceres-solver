@@ -220,6 +220,7 @@ add_library(ceres_internal OBJECT
     linear_solver.cc
     low_rank_inverse_hessian.cc
     minimizer.cc
+    mkl_sparse.cc
     parallel_utils.cc
     parameter_block_ordering.cc
     partitioned_matrix_view.cc
@@ -335,6 +336,10 @@ if (_Ceres_FEATURE_EIGEN_METIS OR
   # Define version information for use in Solver::FullReport.
   target_compile_definitions(ceres PRIVATE
     CERES_METIS_VERSION="${METIS_VERSION}")
+endif()
+if (_Ceres_FEATURE_MKL)
+  # Define version information for use in Solver::FullReport.
+  target_compile_definitions(ceres PRIVATE CERES_MKL_VERSION="${MKL_VERSION}")
 endif()
 
 # Add the Ceres headers to its target.
@@ -542,6 +547,7 @@ if (BUILD_TESTING)
   ceres_test(loss_function)
   ceres_test(manifold)
   ceres_test(minimizer)
+  ceres_test(mkl_sparse)
   ceres_test(normal_prior)
   ceres_test(numeric_diff_cost_function)
   ceres_test(numeric_diff_first_order_function)
