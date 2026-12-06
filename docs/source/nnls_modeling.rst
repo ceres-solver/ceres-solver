@@ -1255,7 +1255,7 @@ For example, the tangent space to a point on a sphere in three
 dimensions is the two dimensional plane that is tangent to the sphere
 at that point. There are two reasons tangent spaces are interesting:
 
-1. They are Eucliean spaces so the usual vector space operations apply
+1. They are Euclidean spaces so the usual vector space operations apply
    there, which makes numerical operations easy.
 
 2. Movements in the tangent space translate into movements along the
@@ -1264,7 +1264,7 @@ at that point. There are two reasons tangent spaces are interesting:
 
 However, moving along the 2 dimensional plane tangent to the sphere
 and projecting back onto the sphere will move you away from the point
-you started from but moving along the normal at the same point and the
+you started from but moving along the normal at the same point and then
 projecting back onto the sphere brings you back to the point.
 
 Besides the mathematical niceness, modeling manifold valued
@@ -1286,7 +1286,7 @@ practical benefits too:
 
 A basic operation one can perform on a manifold is the
 :math:`\boxplus` operation that computes the result of moving along
-:math:`\delta` in the tangent space at :math:`x`, and then projecting
+:math:`\Delta` in the tangent space at :math:`x`, and then projecting
 back onto the manifold that :math:`x` belongs to. Also known as a
 *Retraction*, :math:`\boxplus` is a generalization of vector addition
 in Euclidean spaces.
@@ -1323,7 +1323,7 @@ For :math:`SO(3)`, :math:`\boxplus` and :math:`\boxminus` are defined
 in terms of the matrix :math:`\exp` and :math:`\log` operations as
 follows:
 
-Given a 3-vector :math:`\Delta = [\begin{matrix}p,&q,&r\end{matrix}]`, we have
+Given a 3-vector :math:`\Delta = [\begin{matrix}p,&q,&r\end{matrix}]^\top`, we have
 
 .. math::
 
@@ -1346,7 +1346,7 @@ Given :math:`x \in SO(3)`, we have
 
 .. math::
 
-   \log(x) = 1/(2 \sin(\theta)/\theta)\left[\begin{matrix} x_{32} - x_{23},& x_{13} - x_{31},& x_{21} - x_{12}\end{matrix} \right]
+   \log(x) = \frac{\theta}{2 \sin\theta}\left[\begin{matrix} x_{32} - x_{23},& x_{13} - x_{31},& x_{21} - x_{12}\end{matrix} \right]^\top
 
 
 where,
@@ -1359,7 +1359,7 @@ Then,
    \begin{align*}
    \boxplus(x, \Delta) &= x \exp(\Delta)
    \\
-   \boxminus(y, x) &= \log(x^T y)
+   \boxminus(y, x) &= \log(x^\top y)
    \end{align*}
 
 For :math:`\boxplus` and :math:`\boxminus` to be mathematically
@@ -1375,18 +1375,18 @@ consistent, the following identities must be satisfied at all points
 3. For all :math:`\Delta`, :math:`\boxminus(\boxplus(x, \Delta), x) =
    \Delta`. This ensures that :math:`\boxplus` is an injective
    (one-to-one) map.
-4. For all :math:`\Delta_1, \Delta_2\ |\boxminus(\boxplus(x, \Delta_1),
-   \boxplus(x, \Delta_2)) \leq |\Delta_1 - \Delta_2|`. Allows us to define
-   a metric on the manifold.
+4. For all :math:`\Delta_1, \Delta_2`,
+   :math:`\|\boxminus(\boxplus(x, \Delta_1), \boxplus(x, \Delta_2))\| \leq \|\Delta_1 - \Delta_2\|`.
+   Allows us to define a metric on the manifold.
 
 Additionally we require that :math:`\boxplus` and :math:`\boxminus` be
 sufficiently smooth. In particular they need to be differentiable
 everywhere on the manifold.
 
-For more details, please see [Hertzberg]_
+For more details, please see [Hertzberg]_.
 
 The :class:`Manifold` interface allows the user to define a manifold
-for the purposes optimization by implementing ``Plus`` and ``Minus``
+for the purposes of optimization by implementing ``Plus`` and ``Minus``
 operations and their derivatives (corresponding naturally to
 :math:`\boxplus` and :math:`\boxminus`).
 
@@ -1447,7 +1447,7 @@ operations and their derivatives (corresponding naturally to
 
 .. function:: bool Manifold::RightMultiplyByPlusJacobian(const double* x, const int num_rows, const double* ambient_matrix, double* tangent_matrix) const
 
-   ``tangent_matrix`` = ``ambient_matrix`` :math:`\times` plus_jacobian.
+   ``tangent_matrix`` = ``ambient_matrix`` :math:`\times` ``plus_jacobian``.
 
 
    ``ambient_matrix`` is a row-major ``num_rows`` :math:`\times`
@@ -1522,13 +1522,13 @@ purpose of testing and for use in combination with other manifolds
 using :class:`ProductManifold`.
 
 The class works with dynamic and static ambient space dimensions. If
-the ambient space dimensions is known at compile time use
+the ambient space dimension is known at compile time, use
 
 .. code-block:: c++
 
    EuclideanManifold<3> manifold;
 
-If the ambient space dimensions is not known at compile time the
+If the ambient space dimension is not known at compile time, the
 template parameter needs to be set to ``ceres::DYNAMIC`` and the actual
 dimension needs to be provided as a constructor argument:
 
@@ -1560,7 +1560,7 @@ coordinates that are held constant.
 
 .. NOTE::
 
-   It is legal to hold *all* coordinates of a parameter block to
+   It is legal to hold *all* coordinates of a parameter block
    constant using a :class:`SubsetManifold`. It is the same as calling
    :func:`Problem::SetParameterBlockConstant` on that parameter block.
 
@@ -1642,7 +1642,7 @@ coefficient of :math:`j`, and :math:`q_3` is the coefficient of
    \end{align*}
 
 The tangent space is three dimensional and the :math:`\boxplus` and
-:math:`\boxminus` operators are defined in term of :math:`\exp` and
+:math:`\boxminus` operators are defined in terms of :math:`\exp` and
 :math:`\log` operations.
 
 .. math::
@@ -1660,14 +1660,14 @@ q_0,& -q_1,& -q_2,& -q_3\end{matrix}]`. Given a vector :math:`\Delta
 .. math::
    \exp(\Delta) = \left[ \begin{matrix}
                          \cos\left(\|\Delta\|\right)\\
-			 \frac{\displaystyle \sin\left(|\Delta\|\right)}{\displaystyle \|\Delta\|} \Delta
-    	                 \end{matrix} \right]
+                         \frac{\displaystyle \sin\left(\|\Delta\|\right)}{\displaystyle \|\Delta\|} \Delta
+                         \end{matrix} \right]
 
 and given a unit quaternion :math:`q = \left [\begin{matrix}q_0,& q_1,& q_2,& q_3\end{matrix}\right]`
 
 .. math::
 
-   \log(q) =  \frac{\operatorname{atan2}\left(\sqrt{1-q_0^2},q_0\right)}{\sqrt{1-q_0^2}} \left [\begin{matrix}q_1,& q_2,& q_3\end{matrix}\right]
+   \log(q) =  \frac{\operatorname{atan2}\left(\sqrt{1-q_0^2},q_0\right)}{\sqrt{1-q_0^2}} \left [\begin{matrix}q_1,& q_2,& q_3\end{matrix}\right]^\top
 
 
 :class:`EigenQuaternionManifold`
@@ -1693,7 +1693,7 @@ this difference is important and requires a different manifold.
 .. class:: SphereManifold
 
 This provides a manifold on a sphere meaning that the norm of the
-vector stays the same. Such cases often arises in Structure for Motion
+vector stays the same. Such cases often arise in Structure from Motion
 problems. One example where they are used is in representing points
 whose triangulation is ill-conditioned. Here it is advantageous to use
 an over-parameterization since homogeneous vectors can represent
@@ -1702,13 +1702,13 @@ points at infinity.
 The ambient space dimension is required to be greater than 1.
 
 The class works with dynamic and static ambient space dimensions. If
-the ambient space dimensions is known at compile time use
+the ambient space dimension is known at compile time, use
 
 .. code-block:: c++
 
    SphereManifold<3> manifold;
 
-If the ambient space dimensions is not known at compile time the
+If the ambient space dimension is not known at compile time, the
 template parameter needs to be set to ``ceres::DYNAMIC`` and the actual
 dimension needs to be provided as a constructor argument:
 
@@ -1716,7 +1716,7 @@ dimension needs to be provided as a constructor argument:
 
    SphereManifold<ceres::DYNAMIC> manifold(ambient_dim);
 
-For more details, please see Section B.2 (p.25) in [Hertzberg]_
+For more details, please see Section B.2 (p. 25) in [Hertzberg]_.
 
 
 :class:`LineManifold`
@@ -1730,8 +1730,8 @@ needs to be two times the dimension of the space in which the line
 lives.  The first half of the parameter block is interpreted as the
 origin point and the second half as the direction. This manifold is a
 special case of the `Affine Grassmannian manifold
-<https://en.wikipedia.org/wiki/Affine_Grassmannian_(manifold))>`_ for
-the case :math:`\operatorname{Graff}_1(R^n)`.
+<https://en.wikipedia.org/wiki/Affine_Grassmannian_(manifold)>`_ for
+the case :math:`\operatorname{Graff}_1(\mathbb{R}^n)`.
 
 Note that this is a manifold for a line, rather than a point
 constrained to lie on a line. It is useful when one wants to optimize
@@ -1888,13 +1888,13 @@ be constructed as
      double x3[] = { 1.0, 2.0, 3.0, 6.0, 7.0 };
 
      Problem problem;
-     problem.AddResidualBlock(new MyUnaryCostFunction(...), x1);
-     problem.AddResidualBlock(new MyBinaryCostFunction(...), x2, x3);
+     problem.AddResidualBlock(new MyUnaryCostFunction(...), nullptr, x1);
+     problem.AddResidualBlock(new MyBinaryCostFunction(...), nullptr, x2, x3);
 
    :func:`Problem::AddResidualBlock` as the name implies, adds a
    residual block to the problem. It adds a :class:`CostFunction`, an
    optional :class:`LossFunction` and connects the
-   :class:`CostFunction` to a set of parameter block.
+   :class:`CostFunction` to a set of parameter blocks.
 
    The cost function carries with it information about the sizes of
    the parameter blocks it expects. The function checks that these
@@ -1914,7 +1914,7 @@ be constructed as
    block to the :class:`Problem`. Optionally it allows the user to
    associate a :class:`Manifold` object with the parameter block
    too. Repeated calls with the same arguments are ignored. Repeated
-   calls with the same double pointer but a different size results in
+   calls with the same ``double`` pointer but a different size result in
    undefined behavior.
 
    You can set any parameter block to be constant using
@@ -1926,7 +1926,7 @@ be constructed as
    you have constructed depends on the parameter blocks that are free
    to change and only spends time solving it. So for example if you
    constructed a problem with a million parameter blocks and 2 million
-   residual blocks, but then set all but one parameter blocks to be
+   residual blocks, but then set all but one parameter block to be
    constant and say only 10 residual blocks depend on this one
    non-constant parameter block. Then the computational effort Ceres
    spends in solving this problem will be the same if you had defined
@@ -2114,24 +2114,24 @@ be constructed as
 
 .. function:: void Problem::AddParameterBlock(double* values, int size, Manifold* manifold)
 
-   Add a parameter block with appropriate size and Manifold to the
+   Add a parameter block with appropriate size and :class:`Manifold` to the
    problem. It is okay for ``manifold`` to be ``nullptr``.
 
    Repeated calls with the same arguments are ignored. Repeated calls
-   with the same double pointer but a different size results in a crash
-   (unless :member:`Problem::Options::disable_all_safety_checks` is set to true).
+   with the same ``double`` pointer but a different size result in a crash
+   (unless :member:`Problem::Options::disable_all_safety_checks` is set to ``true``).
 
-   Repeated calls with the same double pointer and size but different
-   :class:`Manifold` is equivalent to calling ``SetManifold(manifold)``,
+   Repeated calls with the same ``double`` pointer and size but different
+   :class:`Manifold` are equivalent to calling ``SetManifold(manifold)``,
    i.e., any previously associated :class:`Manifold` object will be replaced
-   with the ``manifold``.
+   with ``manifold``.
 
 .. function:: void Problem::AddParameterBlock(double* values, int size)
 
-   Add a parameter block with appropriate size and parameterization to
-   the problem. Repeated calls with the same arguments are
-   ignored. Repeated calls with the same double pointer but a
-   different size results in undefined behavior.
+   Add a parameter block with appropriate size to the problem. Repeated
+   calls with the same arguments are ignored. Repeated calls with the
+   same ``double`` pointer but a different size result in undefined
+   behavior.
 
 .. function:: void Problem::RemoveResidualBlock(ResidualBlockId residual_block)
 
@@ -2140,7 +2140,7 @@ be constructed as
    Since residual blocks are allowed to share cost function and loss
    function objects, Ceres Solver uses a reference counting
    mechanism. So when a residual block is deleted, the reference count
-   for the corresponding cost function and loss function objects are
+   for the corresponding cost function and loss function objects is
    decreased and when this count reaches zero, they are deleted.
 
    If :member:`Problem::Options::enable_fast_removal` is ``true``, then the removal
@@ -2152,10 +2152,9 @@ be constructed as
 
    .. warning::
        Removing a residual or parameter block will destroy the implicit
-       ordering, rendering the jacobian or residuals returned from the solver
-       uninterpretable. If you depend on the evaluated jacobian, do not use
-       remove! This may change in a future release. Hold the indicated parameter
-       block constant during optimization.
+       ordering, rendering the Jacobian or residuals returned from the solver
+       uninterpretable. If you depend on the evaluated Jacobian, do not use
+       remove! This may change in a future release.
 
 .. function:: void Problem::RemoveParameterBlock(const double* values)
 
@@ -2172,9 +2171,10 @@ be constructed as
 
    .. warning::
        Removing a residual or parameter block will destroy the implicit
-       ordering, rendering the jacobian or residuals returned from the solver
-       uninterpretable. If you depend on the evaluated jacobian, do not use
-       remove! This may change in a future release.
+       ordering, rendering the Jacobian or residuals returned from the solver
+       uninterpretable. If you depend on the evaluated Jacobian, do not use
+       remove! This may change in a future release. Hold the indicated
+       parameter block constant during optimization instead.
 
 .. function:: void Problem::SetParameterBlockConstant(const double* values)
 
@@ -2182,14 +2182,14 @@ be constructed as
 
 .. function:: void Problem::SetParameterBlockVariable(double* values)
 
-   Allow the indicated parameter to vary during optimization.
+   Allow the indicated parameter block to vary during optimization.
 
 .. function:: bool Problem::IsParameterBlockConstant(const double* values) const
 
-   Returns ``true`` if a parameter block is set constant, and false
+   Returns ``true`` if a parameter block is set constant, and ``false``
    otherwise. A parameter block may be set constant in two ways:
    either by calling ``SetParameterBlockConstant`` or by associating a
-   :class:`Manifold` with a zero dimensional tangent space with it.
+   :class:`Manifold` with a zero-dimensional tangent space with it.
 
 .. function:: void Problem::SetManifold(double* values, Manifold* manifold)
 
@@ -2282,18 +2282,17 @@ be constructed as
 
    Fills the passed ``parameter_blocks`` vector with pointers to the
    parameter blocks currently in the problem. After this call,
-   ``parameter_block.size() == NumParameterBlocks``.
+   ``parameter_blocks->size() == NumParameterBlocks()``.
 
 .. function:: void Problem::GetResidualBlocks(std::vector<ResidualBlockId>* residual_blocks) const
 
    Fills the passed ``residual_blocks`` vector with pointers to the
    residual blocks currently in the problem. After this call,
-   ``residual_blocks.size() == NumResidualBlocks``.
+   ``residual_blocks->size() == NumResidualBlocks()``.
 
 .. function:: void Problem::GetParameterBlocksForResidualBlock(const ResidualBlockId residual_block, std::vector<double*>* parameter_blocks) const
 
-   Get all the parameter blocks that depend on the given residual
-   block.
+   Get all the parameter blocks that the given residual block depends on.
 
 .. function:: void Problem::GetResidualBlocksForParameterBlock(const double* values, std::vector<ResidualBlockId>* residual_blocks) const
 
@@ -2302,8 +2301,9 @@ be constructed as
 
    If :member:`Problem::Options::enable_fast_removal` is
    ``true``, then getting the residual blocks is fast and depends only
-   on the number of residual blocks. Otherwise, getting the residual
-   blocks for a parameter block will scan the entire problem.
+   on the number of residual blocks that depend on the parameter block.
+   Otherwise, getting the residual blocks for a parameter block will
+   scan the entire problem.
 
 .. function:: const CostFunction* Problem::GetCostFunctionForResidualBlock(const ResidualBlockId residual_block) const
 
@@ -2356,13 +2356,13 @@ be constructed as
     Same as :func:`Problem::EvaluateResidualBlock` except that if an
     :class:`EvaluationCallback` is associated with the problem, then
     its :func:`EvaluationCallback::PrepareForEvaluation` method will
-    be called every time this method is called with new_point = false.
+    be called every time this method is called with ``new_point = false``.
 
     This means, if an :class:`EvaluationCallback` is associated with
     the problem then it is the user's responsibility to call
     :func:`EvaluationCallback::PrepareForEvaluation` before calling
     this method if necessary, i.e. iff the parameter values have been
-    changed since the last call to evaluate / solve.'
+    changed since the last call to evaluate / solve.
 
     This is because, as the name implies, we assume that the parameter
     blocks did not change since the last time
@@ -2388,7 +2388,7 @@ be constructed as
 
         Problem problem;
         double x = 1;
-        problem.Add(new MyCostFunction, nullptr, &x);
+        problem.AddResidualBlock(new MyCostFunction, nullptr, &x);
 
         double cost = 0.0;
         problem.Evaluate(Problem::EvaluateOptions(), &cost, nullptr, nullptr, nullptr);
@@ -2405,9 +2405,9 @@ be constructed as
 
    .. NOTE::
 
-      If no :class:`Manifold` are used, then the size of the gradient vector is
+      If no :class:`Manifold` objects are used, then the size of the gradient vector is
       the sum of the sizes of all the parameter blocks. If a parameter block has
-      a manifold then it contributes "TangentSize" entries to the gradient
+      a manifold then it contributes :func:`Manifold::TangentSize` entries to the gradient
       vector.
 
    .. NOTE::
@@ -2419,9 +2419,9 @@ be constructed as
 
    .. NOTE::
 
-      If an EvaluationCallback is associated with the problem, then
-      its PrepareForEvaluation method will be called everytime this
-      method is called with ``new_point = true``.
+      If an :class:`EvaluationCallback` is associated with the problem, then
+      its :func:`EvaluationCallback::PrepareForEvaluation` method will be called
+      every time this method is called with ``new_point = true``.
 
 .. class:: Problem::EvaluateOptions
 
@@ -2439,7 +2439,7 @@ be constructed as
    problem and whether or not the user removed any parameter blocks.
 
    **NOTE** This vector should contain the same pointers as the ones
-   used to add parameter blocks to the Problem. These parameter block
+   used to add parameter blocks to the Problem. These parameter blocks
    should NOT point to new memory locations. Bad things will happen if
    you do.
 
@@ -2538,12 +2538,12 @@ be constructed as
 
 Many applications of Ceres Solver involve optimization problems where
 some of the variables correspond to rotations. To ease the pain of
-work with the various representations of rotations (angle-axis,
+working with the various representations of rotations (angle-axis,
 quaternion and matrix) we provide a handy set of templated
 functions. These functions are templated so that the user can use them
 within Ceres Solver's automatic differentiation framework.
 
-.. class:: template <typename T, int row_stride = 1, int col_stride = 1> MatrixAdapter
+.. class:: template <typename T, int row_stride, int col_stride> MatrixAdapter
 
 .. function:: template <typename T> void AngleAxisToQuaternion(T const* angle_axis, T* quaternion)
 
@@ -2600,9 +2600,9 @@ within Ceres Solver's automatic differentiation framework.
    .. math::
 
      I + 2 \begin{bmatrix} 0 & -c & b \\ c & 0 & -a\\ -b & a & 0
-           \end{bmatrix} + O(q^2)
+           \end{bmatrix} + O(\|(a, b, c)\|^2)
 
-   which corresponds to a Rodrigues approximation, the last matrix
+   which corresponds to a Rodrigues approximation, the second matrix
    being the cross-product matrix of :math:`\begin{bmatrix} a& b&
    c\end{bmatrix}`. Together with the property that :math:`R(q_1 \otimes q_2)
    = R(q_1) R(q_2)` this uniquely defines the mapping from :math:`q` to
@@ -2614,14 +2614,14 @@ within Ceres Solver's automatic differentiation framework.
 
    No normalization of the quaternion is performed, i.e.
    :math:`R = \|q\|^2  Q`, where :math:`Q` is an orthonormal matrix
-   such that :math:`\det(Q) = 1` and :math:`QQ' = I`.
+   such that :math:`\det(Q) = 1` and :math:`QQ^\top = I`.
 
 
 .. function:: template <typename T, int row_stride, int col_stride> void QuaternionToRotation(const T q[4], const MatrixAdapter<T, row_stride, col_stride>& R)
 .. function:: template <typename T> void QuaternionToRotation(const T q[4], T R[3 * 3])
 
-   Same as above except that the rotation matrix is normalized by the
-   Frobenius norm, so that :math:`R R' = I` (and :math:`\det(R) = 1`).
+   Same as above except that the rotation matrix is normalized by
+   :math:`\|q\|^2`, so that :math:`R R^\top = I` (and :math:`\det(R) = 1`).
 
 .. function:: template <typename T> void UnitQuaternionRotatePoint(const T q[4], const T pt[3], T result[3])
 
@@ -2630,7 +2630,7 @@ within Ceres Solver's automatic differentiation framework.
    .. math:: \text{result} = R(q)  \text{pt}
 
    Assumes the quaternion is unit norm. If you pass in a quaternion
-   with :math:`|q|^2 = 2` then you WILL NOT get back 2 times the
+   with :math:`\|q\|^2 = 2` then you WILL NOT get back 2 times the
    result you get for a unit quaternion.
 
 
@@ -2652,7 +2652,7 @@ within Ceres Solver's automatic differentiation framework.
 
 .. function:: template <typename T> void AngleAxisRotatePoint(const T angle_axis[3], const T pt[3], T result[3])
 
-   .. math:: y = R(\text{angle\_axis}) x
+   .. math:: \text{result} = R(\text{angle\_axis}) \text{pt}
 
 
 Cubic Interpolation
@@ -2673,32 +2673,32 @@ Spline, also known as the Catmull-Rom Spline. This produces a first
 order differentiable interpolating function. The two dimensional
 interpolation scheme is a generalization of the one dimensional scheme
 where the interpolating function is assumed to be separable in the two
-dimensions,
+dimensions.
 
-More details of the construction can be found `Linear Methods for
+More details of the construction can be found in `Linear Methods for
 Image Interpolation <https://www.ipol.im/pub/art/2011/g_lmii/>`_ by
 Pascal Getreuer.
 
 .. class:: CubicInterpolator
 
 Given as input an infinite one dimensional grid, which provides the
-following interface.
+following interface:
 
 .. code::
 
   struct Grid1D {
-    enum { DATA_DIMENSION = 2; };
+    enum { DATA_DIMENSION = 2 };
     void GetValue(int n, double* f) const;
   };
 
-Where, ``GetValue`` gives us the value of a function :math:`f`
+where ``GetValue`` gives us the value of a function :math:`f`
 (possibly vector valued) for any integer :math:`n` and the enum
 ``DATA_DIMENSION`` indicates the dimensionality of the function being
 interpolated. For example if you are interpolating rotations in
 axis-angle format over time, then ``DATA_DIMENSION = 3``.
 
 :class:`CubicInterpolator` uses Cubic Hermite splines to produce a
-smooth approximation to it that can be used to evaluate the
+smooth approximation to it that can be used to evaluate
 :math:`f(x)` and :math:`f'(x)` at any point on the real number
 line. For example, the following code interpolates an array of four
 numbers.
@@ -2735,7 +2735,7 @@ following interface:
     void GetValue(int row, int col, double* f) const;
   };
 
-Where, ``GetValue`` gives us the value of a function :math:`f`
+where ``GetValue`` gives us the value of a function :math:`f`
 (possibly vector valued) for any pair of integers :code:`row` and
 :code:`col` and the enum ``DATA_DIMENSION`` indicates the
 dimensionality of the function being interpolated. For example if you
@@ -2744,9 +2744,9 @@ Blue), then ``DATA_DIMENSION = 3``.
 
 :class:`BiCubicInterpolator` uses the cubic convolution interpolation
 algorithm of R. Keys [Keys]_, to produce a smooth approximation to it
-that can be used to evaluate the :math:`f(r,c)`, :math:`\frac{\partial
+that can be used to evaluate :math:`f(r,c)`, :math:`\frac{\partial
 f(r,c)}{\partial r}` and :math:`\frac{\partial f(r,c)}{\partial c}` at
-any any point in the real plane.
+any point in the real plane.
 
 For example the following code interpolates a two dimensional array.
 
