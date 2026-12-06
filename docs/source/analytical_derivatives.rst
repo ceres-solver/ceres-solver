@@ -15,12 +15,12 @@ data:
 .. math::
   y = \frac{b_1}{(1+e^{b_2-b_3x})^{1/b_4}}
 
-That is, given some data :math:`\{x_i, y_i\},\ \forall i=1,... ,n`,
+That is, given some data :math:`\{(x_i, y_i)\}_{i=1}^n`,
 determine parameters :math:`b_1, b_2, b_3` and :math:`b_4` that best
 fit this data.
 
-Which can be stated as the problem of finding the
-values of :math:`b_1, b_2, b_3` and :math:`b_4` are the ones that
+This can be stated as the problem of finding the
+values of :math:`b_1, b_2, b_3` and :math:`b_4` that
 minimize the following objective function [#f1]_:
 
 .. math::
@@ -172,8 +172,9 @@ When should you use analytical derivatives?
 
 
    with respect to :math:`x` and :math:`y`. This requires the use of
-   the `Inverse Function Theorem
-   <https://en.wikipedia.org/wiki/Inverse_function_theorem>`_
+   the `Implicit Function Theorem
+   <https://en.wikipedia.org/wiki/Implicit_function_theorem>`_
+   (see :ref:`chapter-inverse_function_theorem`).
 
 #. You love the chain rule and actually enjoy doing all the algebra by
    hand.

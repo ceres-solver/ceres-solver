@@ -179,7 +179,7 @@ Implementing Jets
 In order for the above to work in practice, we will need the ability
 to evaluate an arbitrary function :math:`f` not just on real numbers
 but also on dual numbers, but one does not usually evaluate functions
-by evaluating their Taylor expansions,
+by evaluating their Taylor expansions.
 
 This is where C++ templates and operator overloading comes into
 play. The following code fragment has a simple implementation of a
@@ -209,7 +209,7 @@ play. The following code fragment has a simple implementation of a
    }
 
    template <int N> Jet<N> exp(const Jet<N>& f) {
-     return Jet<T, N>(exp(f.a), exp(f.a) * f.v);
+     return Jet<N>(exp(f.a), exp(f.a) * f.v);
    }
 
    // This is a simple implementation for illustration purposes, the
@@ -218,7 +218,7 @@ play. The following code fragment has a simple implementation of a
    template <int N>  Jet<N> pow(const Jet<N>& f, const Jet<N>& g) {
      return Jet<N>(pow(f.a, g.a),
                    g.a * pow(f.a, g.a - 1.0) * f.v +
-                   pow(f.a, g.a) * log(f.a); * g.v);
+                   pow(f.a, g.a) * log(f.a) * g.v);
    }
 
 
@@ -299,6 +299,6 @@ to reason explicitly about the points where indeterminacy may occur
 and use alternate expressions using `L'Hôpital's rule
 <https://en.wikipedia.org/wiki/L'H%C3%B4pital's_rule>`_ (see for
 example some of the conversion routines in `rotation.h
-<https://github.com/ceres-solver/ceres-solver/blob/master/include/ceres/rotation.h>`_. In
+<https://github.com/ceres-solver/ceres-solver/blob/master/include/ceres/rotation.h>`_). In
 other cases, one may need to regularize the expressions to eliminate
 these points.

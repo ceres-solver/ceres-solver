@@ -58,7 +58,7 @@ Ceres Solver. This is done in two steps:
 
     const double x_;
     const double y_;
-  }
+  };
 
   CostFunction* cost_function =
     new NumericDiffCostFunction<Rat43CostFunctor, FORWARD, 1, 4>(x, y);
@@ -99,32 +99,32 @@ like the following:
 
   class Rat43NumericDiffForward : public SizedCostFunction<1,4> {
      public:
-       Rat43NumericDiffForward(const Rat43Functor* functor) : functor_(functor) {}
+       Rat43NumericDiffForward(const Rat43CostFunctor* functor) : functor_(functor) {}
        virtual ~Rat43NumericDiffForward() {}
        virtual bool Evaluate(double const* const* parameters,
                              double* residuals,
-			     double** jacobians) const {
- 	 functor_(parameters[0], residuals);
-	 if (!jacobians) return true;
-	 double* jacobian = jacobians[0];
-	 if (!jacobian) return true;
+                             double** jacobians) const {
+         (*functor_)(parameters[0], residuals);
+         if (!jacobians) return true;
+         double* jacobian = jacobians[0];
+         if (!jacobian) return true;
 
-	 const double f = residuals[0];
-	 double parameters_plus_h[4];
-	 for (int i = 0; i < 4; ++i) {
-	   std::copy(parameters, parameters + 4, parameters_plus_h);
-	   const double kRelativeStepSize = 1e-6;
-	   const double h = std::abs(parameters[i]) * kRelativeStepSize;
-	   parameters_plus_h[i] += h;
+         const double f = residuals[0];
+         double parameters_plus_h[4];
+         for (int i = 0; i < 4; ++i) {
+           std::copy(parameters[0], parameters[0] + 4, parameters_plus_h);
+           const double kRelativeStepSize = 1e-6;
+           const double h = std::abs(parameters[0][i]) * kRelativeStepSize;
+           parameters_plus_h[i] += h;
            double f_plus;
-  	   functor_(parameters_plus_h, &f_plus);
-	   jacobian[i] = (f_plus - f) / h;
+           (*functor_)(parameters_plus_h, &f_plus);
+           jacobian[i] = (f_plus - f) / h;
          }
-	 return true;
+         return true;
        }
 
      private:
-       std::unique_ptr<Rat43Functor> functor_;
+       std::unique_ptr<const Rat43CostFunctor> functor_;
    };
 
 
@@ -161,11 +161,11 @@ in the central difference formula:
   f(x + h) &= f(x) + h Df(x) + \frac{h^2}{2!}
   D^2f(x) + \frac{h^3}{3!} D^3f(x) + \frac{h^4}{4!} D^4f(x) + \cdots\\
     f(x - h) &= f(x) - h Df(x) + \frac{h^2}{2!}
-  D^2f(x) - \frac{h^3}{3!} D^3f(c_2) + \frac{h^4}{4!} D^4f(x) +
+  D^2f(x) - \frac{h^3}{3!} D^3f(x) + \frac{h^4}{4!} D^4f(x) -
   \cdots\\
-  Df(x) & =  \frac{f(x + h) - f(x - h)}{2h} + \frac{h^2}{3!}
+  Df(x) & =  \frac{f(x + h) - f(x - h)}{2h} - \left[\frac{h^2}{3!}
   D^3f(x) +  \frac{h^4}{5!}
-  D^5f(x) + \cdots \\
+  D^5f(x) + \cdots\right] \\
   Df(x) & =  \frac{f(x + h) - f(x - h)}{2h} + O(h^2)
    \end{align}
 
@@ -180,8 +180,7 @@ Solver is a simple matter of changing a template argument to
 .. code-block:: c++
 
   CostFunction* cost_function =
-    new NumericDiffCostFunction<Rat43CostFunctor, CENTRAL, 1, 4>(
-      new Rat43CostFunctor(x, y));
+    new NumericDiffCostFunction<Rat43CostFunctor, CENTRAL, 1, 4>(x, y);
 
 But what do these differences in the error mean in practice? To see
 this, consider the problem of evaluating the derivative of the
@@ -192,7 +191,7 @@ univariate function
 
 at :math:`x = 1.0`.
 
-It is easy to determine that :math:`Df(1.0) =
+It is easy to determine that :math:`Df(1.0) \approx
 140.73773557129658`. Using this value as reference, we can now compute
 the relative error in the forward and central difference formulae as a
 function of the absolute step size and plot them.
@@ -240,9 +239,9 @@ Let us recall, the error in the central differences formula.
 
 .. math::
    \begin{align}
-   Df(x) & =  \frac{f(x + h) - f(x - h)}{2h} + \frac{h^2}{3!}
+   Df(x) & =  \frac{f(x + h) - f(x - h)}{2h} - \left[\frac{h^2}{3!}
    D^3f(x) +  \frac{h^4}{5!}
-   D^5f(x) + \cdots\\
+   D^5f(x) + \cdots\right]\\
            & =  \frac{f(x + h) - f(x - h)}{2h} + K_2 h^2 + K_4 h^4 + \cdots
    \end{align}
 
@@ -297,18 +296,18 @@ structure the computation as the following tableau:
    \begin{array}{ccccc}
    A(1,1) & A(1, 2) & A(1, 3) & A(1, 4) & \cdots\\
           & A(2, 1) & A(2, 2) & A(2, 3) & \cdots\\
-	  &         & A(3, 1) & A(3, 2) & \cdots\\
-	  &         &         & A(4, 1) & \cdots \\
-	  &         &         &         & \ddots
+          &         & A(3, 1) & A(3, 2) & \cdots\\
+          &         &         & A(4, 1) & \cdots \\
+          &         &         &         & \ddots
    \end{array}
 
 So, to compute :math:`A(n, 1)` for increasing values of :math:`n` we
 move from the left to the right, computing one column at a
 time. Assuming that the primary cost here is the evaluation of the
 function :math:`f(x)`, the cost of computing a new column of the above
-tableau is two function evaluations. Since the cost of evaluating
-:math:`A(1, n)`, requires evaluating the central difference formula
-for step size of :math:`2^{1-n}h`
+tableau is two function evaluations, since evaluating
+:math:`A(1, n)` requires evaluating the central difference formula
+for a step size of :math:`2^{1-n}h`.
 
 Applying this method to :math:`f(x) = \frac{e^x}{\sin x - x^2}`
 starting with a fairly large step size :math:`h = 0.01`, we get:
@@ -334,18 +333,17 @@ desired precision is reached. Of course it is more expensive than the
 forward and central difference formulae, but is also significantly
 more robust and accurate.
 
-Using Ridder's method instead of forward or central differences in
+Using Ridders' method instead of forward or central differences in
 Ceres is again a simple matter of changing a template argument to
 :class:`NumericDiffCostFunction` as follows:
 
 .. code-block:: c++
 
   CostFunction* cost_function =
-    new NumericDiffCostFunction<Rat43CostFunctor, RIDDERS, 1, 4>(
-      new Rat43CostFunctor(x, y));
+    new NumericDiffCostFunction<Rat43CostFunctor, RIDDERS, 1, 4>(x, y);
 
 The following graph shows the relative error of the three methods as a
-function of the absolute step size. For Ridders's method we assume
+function of the absolute step size. For Ridders' method we assume
 that the step size for evaluating :math:`A(n,1)` is :math:`2^{1-n}h`.
 
 .. figure:: forward_central_ridders_error.png
@@ -394,9 +392,9 @@ Ridders' method is recommended.
 .. rubric:: Footnotes
 
 .. [#f2] `Numerical Differentiation
-	 <https://en.wikipedia.org/wiki/Numerical_differentiation#Practical_considerations_using_floating_point_arithmetic>`_
+         <https://en.wikipedia.org/wiki/Numerical_differentiation#Practical_considerations_using_floating_point_arithmetic>`_
 .. [#f3] [Press]_ Numerical Recipes, Section 5.7
 .. [#f4] In asymptotic error analysis, an error of :math:`O(h^k)`
-	 means that the absolute-value of the error is at most some
-	 constant times :math:`h^k` when :math:`h` is close enough to
-	 :math:`0`.
+         means that the absolute-value of the error is at most some
+         constant times :math:`h^k` when :math:`h` is close enough to
+         :math:`0`.

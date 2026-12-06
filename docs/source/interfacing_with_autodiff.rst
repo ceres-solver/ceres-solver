@@ -18,7 +18,7 @@ To do this, we will consider the problem of finding parameters
 form:
 
 .. math::
-   \min & \quad \sum_i \left \|y_i - f\left (\|q_{i}\|^2\right) q_i
+   \min_{\theta, t} & \quad \sum_i \left \|y_i - f\left (\|q_{i}\|^2\right) q_i
    \right \|^2\\
    \text{such that} & \quad q_i = R(\theta) x_i + t
 
@@ -148,7 +148,7 @@ An implementation of the above three steps looks as follows:
 A function that returns its value and derivative
 ------------------------------------------------
 
-Now suppose we are given a function :code:`ComputeDistortionValue`
+Now suppose we are given a function :code:`ComputeDistortionValueAndJacobian`
 that is able to compute its value and optionally its Jacobian on demand
 and has the following signature:
 
@@ -168,7 +168,7 @@ is a two step process:
 2. Wrap the resulting :code:`ComputeDistortionFunction` object using
    :class:`CostFunctionToFunctor`. The resulting object is a functor
    with a templated :code:`operator()` method, which pipes the
-   Jacobian computed by :class:`NumericDiffCostFunction` into the
+   Jacobian computed by :code:`ComputeDistortionFunction` into the
    appropriate :code:`Jet` objects.
 
 The resulting code will look as follows:
@@ -229,7 +229,7 @@ The third and final case we will consider is where the function
 
 .. code-block:: c++
 
-   vector<double> distortion_values;
+   std::vector<double> distortion_values;
 
 There are many ways of interpolating a table of values. Perhaps the
 simplest and most common method is linear interpolation. But it is not
@@ -288,7 +288,7 @@ The resulting code will look as follows:
 
 In the above example we used :class:`Grid1D` and
 :class:`CubicInterpolator` to interpolate a one dimensional table of
-values. :class:`Grid2D` combined with :class:`CubicInterpolator` lets
+values. :class:`Grid2D` combined with :class:`BiCubicInterpolator` lets
 the user to interpolate two dimensional tables of values. Note that
 neither :class:`Grid1D` or :class:`Grid2D` are limited to scalar
 valued functions, they also work with vector valued functions.
