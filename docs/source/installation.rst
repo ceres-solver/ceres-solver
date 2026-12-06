@@ -45,6 +45,23 @@ optional. For details on customizing the build process, see
   ``-DWITH_SUITESPARSE=ON`` to ``CMake`` to enable it (see
   ``WITH_SUITESPARSE`` in :ref:`options-controlling-ceres-configuration`).
 
+  If Ceres is built with oneMKL, SuiteSparse must use the same BLAS and
+  LAPACK integer interface, LP64 or ILP64, as oneMKL. A mismatch can link
+  successfully but fail at runtime, for example with ``Intel oneMKL ERROR:
+  Parameter 4 was incorrect on entry to DPOTRF``. During configuration, Ceres
+  compares ``SUITESPARSE_BLAS_INT`` with ``MKL_INTERFACE_FULL`` and runs a
+  small supernodal CHOLMOD factorization, which calls LAPACK. It disables
+  SuiteSparse if either check fails or if SuiteSparse does not define
+  ``SUITESPARSE_BLAS_INT``. When cross
+  compiling, the factorization runs only if ``CMAKE_CROSSCOMPILING_EMULATOR``
+  is set. Projects that change the BLAS or LAPACK libraries after Ceres is
+  configured must keep the interfaces consistent themselves. See the `oneMKL
+  documentation on LP64 and ILP64
+  <https://www.intel.com/content/www/us/en/docs/onemkl/developer-guide-linux/2026-0/using-the-ilp64-interface-vs-lp64-interface.html>`_.
+
+- `Intel oneMKL <https://www.intel.com/content/www/us/en/developer/tools/oneapi/onemkl.html>`_
+  (**Optional**). If enabled, oneMKL replaces the BLAS and LAPACK libraries.
+
 - `METIS <https://github.com/KarypisLab/METIS>`_ (**Optional**) Used
   by ``Eigen``'s sparse solvers for nested dissection ordering when
   ``WITH_EIGENMETIS=ON``. ``SuiteSparse`` 7 bundles its own internal
@@ -714,6 +731,23 @@ Sanitizers are enabled by a toolchain file instead of an option, as
    link dependencies independently. Direct LAPACK use is always disabled for
    iOS builds because Apple treats ``dsyrk_`` as a private API.
 
+#. ``WITH_MKL [Default: ON]``: Use Intel oneMKL if its CMake package
+   configuration ``MKLConfig.cmake`` is found. oneMKL provides it since
+   version 2021.3. Ceres then uses oneMKL for BLAS and LAPACK. If oneMKL is
+   not found, set ``MKL_DIR`` to the directory containing ``MKLConfig.cmake``
+   or add the oneMKL installation prefix to ``CMAKE_PREFIX_PATH``.
+
+   ``MKL_INTERFACE_FULL`` selects the integer interface. If it is not set,
+   oneMKL chooses its own default, which is ILP64 in oneMKL 2026.0. Set
+   ``MKL_INTERFACE_FULL=intel_lp64`` to keep using a SuiteSparse installation
+   built for LP64. Otherwise, Ceres disables SuiteSparse, which also changes
+   the default sparse linear algebra library.
+
+   Like other threaded BLAS libraries, oneMKL chooses the number of threads
+   of its BLAS and LAPACK routines itself, so
+   :member:`Solver::Options::num_threads` does not bound them. Set the
+   ``MKL_NUM_THREADS`` environment variable to bound them.
+
 #. ``WITH_SCHUR_SPECIALIZATIONS [Default: ON]``: If you are concerned about
    binary size or compilation time over some small performance gains in the
    ``SPARSE_SCHUR`` solver, you can disable some of the template
@@ -801,6 +835,9 @@ command to find all of its dependencies.
    ``<DEPENDENCY_NAME>_LIBRARY_DIR_HINTS`` variables from earlier versions of
    Ceres have been removed. Use ``CMAKE_PREFIX_PATH`` or ``<PackageName>_ROOT``
    instead.
+
+A Ceres package built with oneMKL finds oneMKL again for downstream projects
+using the integer interface Ceres was built with.
 
 Building Using Custom BLAS & LAPACK Installs
 --------------------------------------------
@@ -891,6 +928,8 @@ of its enabled components.
 The available Ceres components are:
 
 #. ``LAPACK``: Ceres built with direct LAPACK support (``WITH_LAPACK=ON``).
+
+#. ``MKL``: Ceres built with oneMKL.
 
 #. ``SuiteSparse``: Ceres built with SuiteSparse support (``WITH_SUITESPARSE=ON``).
 

@@ -1,5 +1,5 @@
 # Ceres Solver - A fast non-linear least squares minimizer
-# Copyright 2023 Google Inc. All rights reserved.
+# Copyright 2026 Google Inc. All rights reserved.
 # http://ceres-solver.org/
 #
 # Redistribution and use in source and binary forms, with or without
@@ -46,6 +46,9 @@ function(ceres_compile_options_to_components CURRENT_CERES_COMPILE_OPTIONS CERES
   endif()
   if (NOT CERES_NO_SUITESPARSE IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
     list(APPEND COMPONENTS SuiteSparse SparseLinearAlgebraLibrary)
+  endif()
+  if (NOT CERES_NO_MKL IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
+    list(APPEND COMPONENTS MKL)
   endif()
   if (NOT CERES_NO_ACCELERATE_SPARSE IN_LIST CURRENT_CERES_COMPILE_OPTIONS)
     list(APPEND COMPONENTS AccelerateSparse SparseLinearAlgebraLibrary)

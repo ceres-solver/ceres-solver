@@ -50,6 +50,9 @@ New Features
    fill reducing ordering algorithm based on the sparse linear algebra
    library, and make it the default. ``Solver::Summary`` reports the chosen
    algorithm. (Sergiu Deitsch)
+#. Added support for Intel oneMKL as the BLAS and LAPACK implementation.
+   SuiteSparse is disabled if its BLAS integer interface does not match the
+   one of oneMKL. (Sergiu Deitsch)
 
 
 Backward Incompatible API Changes

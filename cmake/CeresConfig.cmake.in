@@ -82,6 +82,54 @@ macro(ceres_set_not_found REASON_MSG)
   return()
 endmacro(ceres_set_not_found)
 
+# Reloads oneMKL with the integer interface Ceres was built with and provides
+# it as the BLAS and LAPACK implementation for SuiteSparse. A macro keeps the
+# early return of ceres_set_not_found effective for this file.
+macro(ceres_find_mkl_dependency INTERFACE_FULL)
+  # Ceres and its MKL dependency must use the same integer interface.
+  if (TARGET MKL::MKL AND DEFINED MKL_INTERFACE_FULL AND
+      NOT MKL_INTERFACE_FULL STREQUAL "${INTERFACE_FULL}")
+    ceres_set_not_found(
+      "Ceres was built with oneMKL interface ${INTERFACE_FULL}, "
+      "but the existing MKL::MKL target uses interface ${MKL_INTERFACE_FULL}.")
+  endif()
+  unset(_ceres_mkl_find_arguments)
+  if (Ceres_FIND_QUIETLY)
+    list(APPEND _ceres_mkl_find_arguments QUIET)
+  endif()
+  if (Ceres_FIND_REQUIRED)
+    list(APPEND _ceres_mkl_find_arguments REQUIRED)
+  endif()
+  # The block keeps the interface settings of the caller. find_dependency would
+  # return from this file out of the block if oneMKL is missing and lose the
+  # result.
+  block(SCOPE_FOR VARIABLES PROPAGATE MKL_FOUND)
+    set(MKL_INTERFACE "")
+    set(MKL_INTERFACE_FULL "${INTERFACE_FULL}")
+    find_package(MKL ${_ceres_mkl_find_arguments})
+  endblock()
+  unset(_ceres_mkl_find_arguments)
+  if (NOT MKL_FOUND)
+    ceres_set_not_found(
+      "Ceres could not be found because dependency MKL could not be found.")
+  endif()
+  set(BLAS_FOUND TRUE)
+  set(BLAS_LIBRARIES MKL::MKL)
+  set(LAPACK_FOUND TRUE)
+  set(LAPACK_LIBRARIES MKL::MKL)
+  # Use MKL for SuiteSparse BLAS dependencies.
+  if (NOT TARGET BLAS::BLAS)
+    add_library(BLAS::BLAS INTERFACE IMPORTED)
+    set_property(TARGET BLAS::BLAS
+      PROPERTY INTERFACE_LINK_LIBRARIES MKL::MKL)
+  endif()
+  if (NOT TARGET LAPACK::LAPACK)
+    add_library(LAPACK::LAPACK INTERFACE IMPORTED)
+    set_property(TARGET LAPACK::LAPACK
+      PROPERTY INTERFACE_LINK_LIBRARIES MKL::MKL)
+  endif()
+endmacro(ceres_find_mkl_dependency)
+
 # The list of (optional) components this version of Ceres was compiled with.
 set(CERES_COMPILED_COMPONENTS "@CERES_COMPILED_COMPONENTS@")
 
@@ -109,6 +157,7 @@ find_dependency(Threads)
 if ("@Ceres_LIBRARY_TYPE@" STREQUAL "STATIC_LIBRARY")
   @AccelerateSparse_DEPENDENCY@
   @METIS_DEPENDENCY@
+  @MKL_DEPENDENCY@
   @SuiteSparse_DEPENDENCY@
   @CUDAToolkit_DEPENDENCY@
   @cudss_DEPENDENCY@

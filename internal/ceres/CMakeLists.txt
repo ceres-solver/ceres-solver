@@ -123,6 +123,10 @@ if (_Ceres_FEATURE_SUITESPARSE)
   # environment. CHOLMOD and METIS are linked explicitly instead.
 endif (_Ceres_FEATURE_SUITESPARSE)
 
+if (_Ceres_FEATURE_MKL)
+  list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES MKL::MKL)
+endif (_Ceres_FEATURE_MKL)
+
 if (_Ceres_FEATURE_EIGEN_METIS OR
     (_Ceres_FEATURE_CHOLMOD_PARTITION AND
       SuiteSparse_CHOLMOD_NEEDS_EXTERNAL_METIS))
@@ -151,7 +155,7 @@ if (_Ceres_FEATURE_CUDA)
 endif (_Ceres_FEATURE_CUDA)
 
 if (_Ceres_FEATURE_LAPACK)
-  list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES ${LAPACK_LIBRARIES})
+  list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES ${CERES_LAPACK_LIBRARIES})
 endif ()
 
 # Source files that contain private symbols and live in the ceres::internal

@@ -35,10 +35,19 @@
 
 #ifndef CERES_NO_LAPACK
 
+#ifndef CERES_NO_MKL
+#include "mkl_types.h"
+#endif  // CERES_NO_MKL
+
 namespace ceres::internal {
 
-// The integer type of the LAPACK routines Ceres calls directly.
+// The integer type of the LAPACK routines Ceres calls directly. If oneMKL is
+// enabled, it also provides LAPACK, whose integer interface can be 64-bit.
+#ifndef CERES_NO_MKL
+using LapackInt = MKL_INT;
+#else
 using LapackInt = int;
+#endif  // CERES_NO_MKL
 
 }  // namespace ceres::internal
 
