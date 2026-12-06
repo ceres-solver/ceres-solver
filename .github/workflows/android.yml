@@ -24,6 +24,8 @@ jobs:
       CCACHE_COMPRESS: 1
       CCACHE_DIR: ${{github.workspace}}/ccache
       CCACHE_MAXSIZE: 500M
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CMAKE_GENERATOR: Ninja
       DEBIAN_FRONTEND: noninteractive
     strategy:
@@ -113,8 +115,6 @@ jobs:
                 -DCMAKE_ANDROID_ARCH_ABI=${{matrix.abi}} \
                 -DCMAKE_ANDROID_STL_TYPE=c++_shared \
                 -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
-                -DCMAKE_C_COMPILER_LAUNCHER=$(which ccache) \
-                -DCMAKE_CXX_COMPILER_LAUNCHER=$(which ccache) \
                 -DCMAKE_FIND_ROOT_PATH="${{github.workspace}}/eigen" \
                 -DCMAKE_SYSTEM_NAME=Android
 

@@ -24,6 +24,9 @@ jobs:
       CCACHE_COMPRESS: 1
       CCACHE_DIR: ${{github.workspace}}/ccache
       CCACHE_MAXSIZE: 500M
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CTEST_OUTPUT_ON_FAILURE: 1
     strategy:
       fail-fast: false
       matrix:
@@ -65,8 +68,6 @@ jobs:
         cmake -S . -B build_${{matrix.build_type}}/ \
               -DBUILD_SHARED_LIBS=${{matrix.lib == 'shared'}} \
               -DCMAKE_BUILD_TYPE=${{matrix.build_type}} \
-              -DCMAKE_C_COMPILER_LAUNCHER:FILEPATH=ccache \
-              -DCMAKE_CXX_COMPILER_LAUNCHER:FILEPATH=ccache \
               -DWITH_SUITESPARSE=ON \
               -G Ninja
 
@@ -79,7 +80,6 @@ jobs:
       run: |
         cd build_${{matrix.build_type}}/
         ctest --build-config ${{matrix.build_type}} \
-              --output-on-failure \
               -j$(nproc)
 
     - name: Install
