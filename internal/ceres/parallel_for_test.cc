@@ -34,12 +34,12 @@
 #include <cmath>
 #include <condition_variable>
 #include <mutex>
-#include <numeric>
 #include <random>
 #include <thread>
 #include <tuple>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 #include "absl/types/span.h"
@@ -222,7 +222,7 @@ TEST(GuidedParallelFor, MaxPartitionCostIsFeasible) {
   std::vector<int> costs, cumulative_costs, partition;
   costs = {1, 2, 3, 5, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0};
   cumulative_costs.resize(costs.size());
-  std::partial_sum(costs.begin(), costs.end(), cumulative_costs.begin());
+  absl::c_partial_sum(costs, cumulative_costs.begin());
   const auto dummy_getter = [](const int v) { return v; };
 
   // [1, 2, 3] [5], [0 ... 0, 7, 0, ... 0]
@@ -292,7 +292,7 @@ TEST(GuidedParallelFor, MaxPartitionCostIsFeasibleRandomized) {
     }
 
     cumulative_costs.resize(N);
-    std::partial_sum(costs.begin(), costs.end(), cumulative_costs.begin());
+    absl::c_partial_sum(costs, cumulative_costs.begin());
 
     std::uniform_int_distribution<int> rng_seg(0, N - 1);
     int start = rng_seg(rng);
@@ -364,7 +364,7 @@ TEST(GuidedParallelFor, PartitionRangeForParallelFor) {
     }
 
     cumulative_costs.resize(N);
-    std::partial_sum(costs.begin(), costs.end(), cumulative_costs.begin());
+    absl::c_partial_sum(costs, cumulative_costs.begin());
 
     std::uniform_int_distribution<int> rng_seg(0, N - 1);
     int start = rng_seg(rng);

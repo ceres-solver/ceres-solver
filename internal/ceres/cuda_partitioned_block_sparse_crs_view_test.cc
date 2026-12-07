@@ -30,6 +30,7 @@
 
 #include "ceres/cuda_partitioned_block_sparse_crs_view.h"
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "gtest/gtest.h"
 
@@ -81,7 +82,7 @@ std::unique_ptr<BlockSparseMatrix> CreateRandomPartitionedMatrix(
   for (int i = 0; i < options.num_row_blocks_e; ++i) {
     e_col_block_idx.emplace_back(col_e(rng));
   }
-  std::sort(e_col_block_idx.begin(), e_col_block_idx.end());
+  absl::c_sort(e_col_block_idx);
 
   // Prepare cell structure
   std::uniform_int_distribution<int> row_size(options.min_row_block_size,
@@ -112,10 +113,9 @@ std::unique_ptr<BlockSparseMatrix> CreateRandomPartitionedMatrix(
     if (row.cells.size() > cells_before + options.max_cells_f) {
       std::shuffle(row.cells.begin() + cells_before, row.cells.end(), rng);
       row.cells.resize(cells_before + options.max_cells_f);
-      std::sort(
-          row.cells.begin(), row.cells.end(), [](const auto& a, const auto& b) {
-            return a.block_id < b.block_id;
-          });
+      absl::c_sort(row.cells, [](const auto& a, const auto& b) {
+        return a.block_id < b.block_id;
+      });
     }
   }
 

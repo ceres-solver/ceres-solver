@@ -30,7 +30,6 @@
 
 #include "ceres/block_jacobian_writer.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -38,6 +37,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "ceres/block_evaluate_preparer.h"
@@ -146,13 +146,13 @@ bool BuildJacobianLayout(const Program& program,
       const int k = active_parameter_blocks.size();
       active_parameter_blocks.emplace_back(k, j);
     }
-    std::sort(active_parameter_blocks.begin(),
-              active_parameter_blocks.end(),
-              [&residual_block](const std::pair<int, int>& a,
-                                const std::pair<int, int>& b) {
-                return residual_block->parameter_blocks()[a.second]->index() <
-                       residual_block->parameter_blocks()[b.second]->index();
-              });
+    absl::c_sort(
+        active_parameter_blocks,
+        [&residual_block](const std::pair<int, int>& a,
+                          const std::pair<int, int>& b) {
+          return residual_block->parameter_blocks()[a.second]->index() <
+                 residual_block->parameter_blocks()[b.second]->index();
+        });
     // Cell positions for each active parameter block are filled in the order of
     // active parameter block indices sorted by columnd block index. This
     // guarantees that cells are laid out sequentially with increasing column
@@ -265,7 +265,7 @@ std::unique_ptr<SparseMatrix> BlockJacobianWriter::CreateJacobian() const {
       }
     }
 
-    std::sort(row->cells.begin(), row->cells.end(), CellLessThan);
+    absl::c_sort(row->cells, CellLessThan);
   }
 
   return std::make_unique<BlockSparseMatrix>(

@@ -39,6 +39,7 @@
 #include <vector>
 
 #include "Eigen/Dense"
+#include "absl/algorithm/container.h"
 #include "absl/container/btree_set.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
@@ -518,11 +519,8 @@ VisibilityBasedPreconditioner::CreateClusterGraph(
     for (int j = i + 1; j < num_clusters_; ++j) {
       std::vector<int> intersection;
       const absl::btree_set<int>& cluster_j = cluster_visibility[j];
-      std::set_intersection(cluster_i.begin(),
-                            cluster_i.end(),
-                            cluster_j.begin(),
-                            cluster_j.end(),
-                            std::back_inserter(intersection));
+      absl::c_set_intersection(
+          cluster_i, cluster_j, std::back_inserter(intersection));
 
       if (intersection.size() > 0) {
         // Clusters interact strongly when they share a large number

@@ -36,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/strings/str_format.h"
 #include "ceres/types.h"
 
@@ -73,14 +74,13 @@ void AppendArrayToString(const int64_t size,
 
 void MapValuesToContiguousRange(const int64_t size, int* array) {
   std::vector<int> unique_values(array, array + size);
-  std::sort(unique_values.begin(), unique_values.end());
+  absl::c_sort(unique_values);
   unique_values.erase(std::unique(unique_values.begin(), unique_values.end()),
                       unique_values.end());
 
   for (int64_t i = 0; i < size; ++i) {
     array[i] =
-        std::lower_bound(unique_values.begin(), unique_values.end(), array[i]) -
-        unique_values.begin();
+        absl::c_lower_bound(unique_values, array[i]) - unique_values.begin();
   }
 }
 

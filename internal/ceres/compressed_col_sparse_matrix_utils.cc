@@ -30,9 +30,9 @@
 
 #include "ceres/compressed_col_sparse_matrix_utils.h"
 
-#include <algorithm>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "ceres/internal/export.h"
 
@@ -62,12 +62,10 @@ void CompressedColumnScalarMatrixToBlockMatrix(
   for (int col_block = 0; col_block < num_col_blocks; ++col_block) {
     int column_size = 0;
     for (int idx = scalar_cols[c]; idx < scalar_cols[c + 1]; ++idx) {
-      auto it = std::lower_bound(row_blocks.begin(),
-                                 row_blocks.end(),
-                                 scalar_rows[idx],
-                                 [](const Block& block, double value) {
-                                   return block.position < value;
-                                 });
+      auto it = absl::c_lower_bound(
+          row_blocks, scalar_rows[idx], [](const Block& block, double value) {
+            return block.position < value;
+          });
       // Since we are using lower_bound, it will return the row id where the row
       // block starts. For everything but the first row of the block, where
       // these values will be the same, we can skip, as we only need the first

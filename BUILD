@@ -177,6 +177,7 @@ CERES_TESTS = [
 TEST_DEPS = [
     "//:ceres",
     "//:test_util",
+    "@abseil-cpp//absl/algorithm:container",
     "@eigen//:eigen",
     "@googletest//:gtest",
     "@googletest//:gtest_main",
@@ -251,6 +252,7 @@ BENCHMARK_COPTS = select({
 BENCHMARK_DEPS = [
     "//:ceres",
     "//:test_util",
+    "@abseil-cpp//absl/algorithm:container",
     "@eigen//:eigen",
     "@google_benchmark//:benchmark",
 ]

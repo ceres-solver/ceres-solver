@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "ceres/accurate_norm.h"
 #include "ceres/eigen.h"
@@ -134,13 +135,13 @@ SubsetManifold::SubsetManifold(const int size,
   }
 
   std::vector<int> constant = constant_parameters;
-  std::sort(constant.begin(), constant.end());
+  absl::c_sort(constant);
   CHECK_GE(constant.front(), 0) << "Indices indicating constant parameter must "
                                    "be greater than equal to zero.";
   CHECK_LT(constant.back(), size)
       << "Indices indicating constant parameter must be less than the size "
       << "of the parameter block.";
-  CHECK(std::adjacent_find(constant.begin(), constant.end()) == constant.end())
+  CHECK(absl::c_adjacent_find(constant) == constant.end())
       << "The set of constant parameters cannot contain duplicates";
 
   for (auto index : constant_parameters) {

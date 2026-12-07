@@ -30,13 +30,13 @@
 
 #include "ceres/reorder_program.h"
 
-#include <algorithm>
 #include <memory>
 #include <random>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/types/span.h"
 #include "ceres/internal/config.h"
 #include "ceres/ordered_groups.h"
@@ -201,7 +201,7 @@ TEST(ReorderProgram, ApplyOrderingPreservesOrderWithinGroups) {
   // We add them to the problem in a specific order, which
   // should be preserved within each group after ApplyOrdering.
   std::mt19937 rng(42);  // Fixed seed for reproducibility
-  std::shuffle(param_ptrs.begin(), param_ptrs.end(), rng);
+  absl::c_shuffle(param_ptrs, rng);
 
   ProblemImpl problem;
 
@@ -422,8 +422,7 @@ TEST(ReorderProgram, ReorderResidualBlocksbyPartition) {
       problem.program().residual_blocks();
   auto rng = std::mt19937{};
   for (int i = 1; i < 6; ++i) {
-    std::shuffle(
-        std::begin(residual_block_ids), std::end(residual_block_ids), rng);
+    absl::c_shuffle(residual_block_ids, rng);
     std::unordered_set<ResidualBlockId> bottom(residual_block_ids.begin(),
                                                residual_block_ids.begin() + i);
     const int start_bottom =

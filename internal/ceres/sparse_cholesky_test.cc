@@ -43,6 +43,7 @@
 #include "Eigen/Cholesky"
 #include "Eigen/Core"
 #include "Eigen/Dense"
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/compressed_row_sparse_matrix.h"
@@ -248,7 +249,7 @@ TEST_P(SparseCholeskyTest, FactorizeAfterNumericalFailure) {
 
   // Restore the SPD values and verify that the same SparseCholesky instance
   // can factorize and solve without error.
-  std::copy(spd_values.begin(), spd_values.end(), lhs->mutable_values());
+  absl::c_copy(spd_values, lhs->mutable_values());
   Vector actual(lhs->num_rows());
   ASSERT_EQ(
       sparse_cholesky->FactorAndSolve(lhs, rhs.data(), actual.data(), &message),

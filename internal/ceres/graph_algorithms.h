@@ -38,6 +38,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
 #include "absl/log/check.h"
@@ -118,9 +119,7 @@ int IndependentSetOrdering(const Graph<Vertex>& graph,
     vertex_queue.push_back(vertex);
   }
 
-  std::sort(vertex_queue.begin(),
-            vertex_queue.end(),
-            VertexTotalOrdering<Vertex>(graph));
+  absl::c_sort(vertex_queue, VertexTotalOrdering<Vertex>(graph));
 
   // Iterate over vertex_queue. Pick the first white vertex, add it
   // to the independent set. Mark it black and its neighbors grey.
@@ -178,9 +177,7 @@ int StableIndependentSetOrdering(const Graph<Vertex>& graph,
 
   std::vector<Vertex> vertex_queue(*ordering);
 
-  std::stable_sort(vertex_queue.begin(),
-                   vertex_queue.end(),
-                   VertexDegreeLessThan<Vertex>(graph));
+  absl::c_stable_sort(vertex_queue, VertexDegreeLessThan<Vertex>(graph));
 
   // Mark all vertices white.
   absl::flat_hash_map<Vertex, char> vertex_color;

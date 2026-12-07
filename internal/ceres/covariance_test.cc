@@ -38,6 +38,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/log.h"
 #include "absl/types/span.h"
 #include "ceres/autodiff_cost_function.h"
@@ -81,7 +82,7 @@ class UnaryCostFunction : public CostFunction {
     }
 
     if (jacobians[0] != nullptr) {
-      std::copy(jacobian_.begin(), jacobian_.end(), jacobians[0]);
+      absl::c_copy(jacobian_, jacobians[0]);
     }
 
     return true;
@@ -119,11 +120,11 @@ class BinaryCostFunction : public CostFunction {
     }
 
     if (jacobians[0] != nullptr) {
-      std::copy(jacobian1_.begin(), jacobian1_.end(), jacobians[0]);
+      absl::c_copy(jacobian1_, jacobians[0]);
     }
 
     if (jacobians[1] != nullptr) {
-      std::copy(jacobian2_.begin(), jacobian2_.end(), jacobians[1]);
+      absl::c_copy(jacobian2_, jacobians[1]);
     }
 
     return true;

@@ -32,8 +32,7 @@
 
 #ifndef CERES_NO_CUDA
 
-#include <numeric>
-
+#include "absl/algorithm/container.h"
 #include "ceres/cuda_streamed_buffer.h"
 #include "gtest/gtest.h"
 
@@ -51,7 +50,7 @@ TEST(CudaStreamedBufferTest, IntegerCopy) {
 
   std::vector<int> inputs(kInputSize);
   std::vector<int> outputs(kInputSize, -1);
-  std::iota(inputs.begin(), inputs.end(), 0);
+  absl::c_iota(inputs, 0);
 
   CudaStreamedBuffer<int> streamed_buffer(&context, kMaxTemporaryArraySize);
   streamed_buffer.CopyToGpu(inputs.data(),
@@ -80,7 +79,7 @@ TEST(CudaStreamedBufferTest, IntegerCopy) {
   }
 
   // Check if there is no overlap between batches
-  std::sort(batches.begin(), batches.end());
+  absl::c_sort(batches);
   const int num_batches = batches.size();
   for (int i = 0; i < num_batches; ++i) {
     const auto [begin, size] = batches[i];
@@ -145,7 +144,7 @@ TEST(CudaStreamedBufferTest, IntegerNoCopy) {
   }
 
   // Check if there is no overlap between batches
-  std::sort(batches.begin(), batches.end());
+  absl::c_sort(batches);
   const int num_batches = batches.size();
   for (int i = 0; i < num_batches; ++i) {
     const auto [begin, size] = batches[i];

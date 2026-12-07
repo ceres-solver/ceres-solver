@@ -33,10 +33,10 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
-#include <numeric>
 #include <random>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
@@ -214,7 +214,7 @@ CompressedRowSparseMatrix::FromTripletSparseMatrix(
 
   // Sort index such that the entries of m are ordered by row and ties
   // are broken by column.
-  std::sort(index.begin(), index.end(), RowColLessThan(rows, cols));
+  absl::c_sort(index, RowColLessThan(rows, cols));
 
   VLOG(1) << "# of rows: " << num_rows << " # of columns: " << num_cols
           << " num_nonzeros: " << input.num_nonzeros() << ". Allocating "
@@ -276,9 +276,7 @@ CompressedRowSparseMatrix::CompressedRowSparseMatrix(const double* diagonal,
 
 CompressedRowSparseMatrix::~CompressedRowSparseMatrix() = default;
 
-void CompressedRowSparseMatrix::SetZero() {
-  std::fill(values_.begin(), values_.end(), 0);
-}
+void CompressedRowSparseMatrix::SetZero() { absl::c_fill(values_, 0); }
 
 // TODO(sameeragarwal): Make RightMultiplyAndAccumulate and
 // LeftMultiplyAndAccumulate block-aware for higher performance.

@@ -28,7 +28,6 @@
 
 #include "ceres/test_util.h"
 
-#include <algorithm>
 #include <cfenv>
 #include <iterator>
 #include <limits>
@@ -38,6 +37,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "ceres/block_structure.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
@@ -496,11 +496,9 @@ std::unique_ptr<CompressedRowSparseMatrix> CreateSymmetricMatrix(
   const int upper_cols[] = {0, 1, 1};
   const int lower_cols[] = {0, 0, 1};
   const double values[] = {4.0, 2.0, 3.0};
-  std::copy(std::begin(rows), std::end(rows), m->mutable_rows());
-  std::copy(std::begin(upper ? upper_cols : lower_cols),
-            std::end(upper ? upper_cols : lower_cols),
-            m->mutable_cols());
-  std::copy(std::begin(values), std::end(values), m->mutable_values());
+  absl::c_copy(rows, m->mutable_rows());
+  absl::c_copy(upper ? upper_cols : lower_cols, m->mutable_cols());
+  absl::c_copy(values, m->mutable_values());
   return m;
 }
 
@@ -538,9 +536,9 @@ std::unique_ptr<CompressedRowSparseMatrix> CreateCompressedRowSparseMatrix() {
   const int rows[] = {0, 2, 3};
   const int cols[] = {0, 2, 1};
   const double values[] = {1.0, 2.0, 3.0};
-  std::copy(std::begin(rows), std::end(rows), m->mutable_rows());
-  std::copy(std::begin(cols), std::end(cols), m->mutable_cols());
-  std::copy(std::begin(values), std::end(values), m->mutable_values());
+  absl::c_copy(rows, m->mutable_rows());
+  absl::c_copy(cols, m->mutable_cols());
+  absl::c_copy(values, m->mutable_values());
   return m;
 }
 

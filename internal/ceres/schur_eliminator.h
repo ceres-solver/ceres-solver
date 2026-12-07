@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "Eigen/Dense"
+#include "absl/algorithm/container.h"
 #include "absl/container/btree_map.h"
 #include "absl/log/check.h"
 #include "ceres/block_random_access_matrix.h"
@@ -424,8 +425,7 @@ class CERES_NO_EXPORT SchurEliminatorForOneFBlock final
     const Chunk& last_chunk = chunks_.back();
     uneliminated_row_begins_ = last_chunk.start + last_chunk.num_rows;
     e_t_e_inverse_matrices_.resize(kEBlockSize * kEBlockSize * chunks_.size());
-    std::fill(
-        e_t_e_inverse_matrices_.begin(), e_t_e_inverse_matrices_.end(), 0.0);
+    absl::c_fill(e_t_e_inverse_matrices_, 0.0);
   }
 
   void Eliminate(const BlockSparseMatrixData& A,

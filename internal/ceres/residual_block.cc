@@ -31,10 +31,10 @@
 
 #include "ceres/residual_block.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/base/optimization.h"
 #include "absl/container/fixed_array.h"
 #include "absl/log/check.h"
@@ -63,9 +63,7 @@ ResidualBlock::ResidualBlock(
           new ParameterBlock*[cost_function->parameter_block_sizes().size()]),
       index_(index) {
   CHECK(cost_function_ != nullptr);
-  std::copy(parameter_blocks.begin(),
-            parameter_blocks.end(),
-            parameter_blocks_.get());
+  absl::c_copy(parameter_blocks, parameter_blocks_.get());
 }
 
 bool ResidualBlock::Evaluate(const bool apply_loss_function,

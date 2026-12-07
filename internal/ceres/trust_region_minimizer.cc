@@ -40,6 +40,7 @@
 #include <vector>
 
 #include "Eigen/Core"
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
@@ -142,8 +143,7 @@ void TrustRegionMinimizer::Init(const Minimizer::Options& options,
                                 double* parameters,
                                 Solver::Summary* solver_summary) {
   options_ = options;
-  std::sort(options_.trust_region_minimizer_iterations_to_dump.begin(),
-            options_.trust_region_minimizer_iterations_to_dump.end());
+  absl::c_sort(options_.trust_region_minimizer_iterations_to_dump);
 
   parameters_ = parameters;
 
@@ -383,10 +383,9 @@ bool TrustRegionMinimizer::ComputeTrustRegionStep() {
   iteration_summary_.step_is_valid = false;
   TrustRegionStrategy::PerSolveOptions per_solve_options;
   per_solve_options.eta = options_.eta;
-  if (std::find(options_.trust_region_minimizer_iterations_to_dump.begin(),
-                options_.trust_region_minimizer_iterations_to_dump.end(),
-                iteration_summary_.iteration) !=
-      options_.trust_region_minimizer_iterations_to_dump.end()) {
+  // trust_region_minimizer_iterations_to_dump is sorted in Init().
+  if (absl::c_binary_search(options_.trust_region_minimizer_iterations_to_dump,
+                            iteration_summary_.iteration)) {
     per_solve_options.dump_format_type =
         options_.trust_region_problem_dump_format_type;
     per_solve_options.dump_filename_base =

@@ -32,10 +32,10 @@
 
 #include <cstdint>
 #include <memory>
-#include <numeric>
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "ceres/autodiff_cost_function.h"
 #include "ceres/cost_function.h"
 #include "ceres/dynamic_autodiff_cost_function.h"
@@ -62,11 +62,10 @@ static void ExpectCostFunctionsAreEqual(
   const int num_residuals = cost_function.num_residuals();
   const std::vector<int32_t>& parameter_block_sizes =
       cost_function.parameter_block_sizes();
-  const int num_parameters = std::accumulate(
-      parameter_block_sizes.begin(), parameter_block_sizes.end(), 0);
+  const int num_parameters = absl::c_accumulate(parameter_block_sizes, 0);
 
   std::vector<double> parameters(num_parameters);
-  std::iota(parameters.begin(), parameters.end(), 1.0);
+  absl::c_iota(parameters, 1.0);
 
   std::vector<double> residuals(num_residuals);
   std::vector<double> jacobians(num_parameters * num_residuals);

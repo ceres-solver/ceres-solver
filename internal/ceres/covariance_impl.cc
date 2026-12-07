@@ -34,7 +34,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
-#include <numeric>
 #include <sstream>
 #include <utility>
 #include <vector>
@@ -45,6 +44,7 @@
 #include "Eigen/Sparse"
 #include "Eigen/SparseCore"
 #include "Eigen/SparseQR"
+#include "absl/algorithm/container.h"
 #include "absl/container/flat_hash_set.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
@@ -76,8 +76,8 @@ CovarianceImpl::~CovarianceImpl() = default;
 
 template <typename T>
 void CheckForDuplicates(std::vector<T> blocks) {
-  std::sort(blocks.begin(), blocks.end());
-  auto it = std::adjacent_find(blocks.begin(), blocks.end());
+  absl::c_sort(blocks);
+  auto it = absl::c_adjacent_find(blocks);
   if (it != blocks.end()) {
     // In case there are duplicates, we search for their location.
     std::map<T, std::vector<int>> blocks_map;
@@ -305,11 +305,8 @@ bool CovarianceImpl::GetCovarianceMatrixInTangentOrAmbientSpace(
       parameter_sizes.push_back(block->TangentSize());
     }
   }
-  std::partial_sum(parameter_sizes.begin(),
-                   parameter_sizes.end(),
-                   cum_parameter_size.begin() + 1);
-  const int max_covariance_block_size =
-      *std::max_element(parameter_sizes.begin(), parameter_sizes.end());
+  absl::c_partial_sum(parameter_sizes, cum_parameter_size.begin() + 1);
+  const int max_covariance_block_size = *absl::c_max_element(parameter_sizes);
   const int covariance_size = cum_parameter_size.back();
 
   // Assemble the blocks in the covariance matrix.
@@ -394,7 +391,7 @@ bool CovarianceImpl::ComputeCovarianceSparsity(
     }
   }
 
-  std::sort(active_parameter_blocks.begin(), active_parameter_blocks.end());
+  absl::c_sort(active_parameter_blocks);
 
   // Compute the number of rows.  Map each parameter block to the
   // first row corresponding to it in the covariance matrix using the
@@ -443,7 +440,7 @@ bool CovarianceImpl::ComputeCovarianceSparsity(
   // Sort the block pairs. As a consequence we get the covariance
   // blocks as they will occur in the CompressedRowSparseMatrix that
   // will store the covariance.
-  std::sort(covariance_blocks.begin(), covariance_blocks.end());
+  absl::c_sort(covariance_blocks);
 
   // Fill the sparsity pattern of the covariance matrix.
   covariance_matrix_ = std::make_unique<CompressedRowSparseMatrix>(

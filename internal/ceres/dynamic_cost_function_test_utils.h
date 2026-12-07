@@ -43,12 +43,11 @@
 #ifndef CERES_INTERNAL_DYNAMIC_COST_FUNCTION_TEST_UTILS_H_
 #define CERES_INTERNAL_DYNAMIC_COST_FUNCTION_TEST_UTILS_H_
 
-#include <algorithm>
 #include <cmath>
 #include <memory>
-#include <numeric>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/strings/str_format.h"
 #include "absl/types/span.h"
 #include "ceres/cost_function.h"
@@ -198,9 +197,8 @@ class DynamicCostFunctionTest : public ::testing::Test {
     }
 
     // Request no Jacobians at all if every parameter block is constant.
-    const bool has_variable_block =
-        std::find(is_variable.begin(), is_variable.end(), true) !=
-        is_variable.end();
+    // is_variable is a small unsorted mask, so a linear scan is appropriate.
+    const bool has_variable_block = absl::c_linear_search(is_variable, true);
     std::vector<double> residuals(num_residuals, kUnwrittenValue);
     ASSERT_TRUE(cost_function.Evaluate(
         parameter_blocks.data(),

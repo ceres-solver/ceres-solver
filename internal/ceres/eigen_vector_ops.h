@@ -31,8 +31,7 @@
 #ifndef CERES_INTERNAL_EIGEN_VECTOR_OPS_H_
 #define CERES_INTERNAL_EIGEN_VECTOR_OPS_H_
 
-#include <numeric>
-
+#include "absl/algorithm/container.h"
 #include "absl/container/fixed_array.h"
 #include "ceres/eigen.h"
 #include "ceres/parallel_for.h"
@@ -58,7 +57,7 @@ inline double Norm(const Eigen::DenseBase<Derived>& x,
         norms[thread_id] += x.segment(start, end - start).squaredNorm();
       },
       kMinBlockSizeParallelVectorOps);
-  return std::sqrt(std::accumulate(norms.begin(), norms.end(), 0.));
+  return std::sqrt(absl::c_accumulate(norms, 0.));
 }
 inline void SetZero(Vector& x, ContextImpl* context, int num_threads) {
   ParallelSetZero(context, num_threads, x);
@@ -91,7 +90,7 @@ inline double Dot(const VectorLikeX& x,
         dots[thread_id] += x_block.dot(y_block);
       },
       kMinBlockSizeParallelVectorOps);
-  return std::accumulate(dots.begin(), dots.end(), 0.);
+  return absl::c_accumulate(dots, 0.);
 }
 inline void Copy(const Vector& from,
                  Vector& to,

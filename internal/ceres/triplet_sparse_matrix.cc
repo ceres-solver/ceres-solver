@@ -34,6 +34,7 @@
 #include <memory>
 #include <random>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
@@ -79,9 +80,9 @@ TripletSparseMatrix::TripletSparseMatrix(const int num_rows,
   CHECK_EQ(rows.size(), cols.size());
   CHECK_EQ(rows.size(), values.size());
   AllocateMemory();
-  std::copy(rows.begin(), rows.end(), rows_.get());
-  std::copy(cols.begin(), cols.end(), cols_.get());
-  std::copy(values.begin(), values.end(), values_.get());
+  absl::c_copy(rows, rows_.get());
+  absl::c_copy(cols, cols_.get());
+  absl::c_copy(values, values_.get());
 }
 
 TripletSparseMatrix::TripletSparseMatrix(const TripletSparseMatrix& orig)

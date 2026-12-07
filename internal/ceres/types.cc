@@ -30,11 +30,10 @@
 
 #include "ceres/types.h"
 
-#include <algorithm>
-#include <cctype>
 #include <string>
 
 #include "absl/log/log.h"
+#include "absl/strings/ascii.h"
 #include "ceres/internal/config.h"
 
 namespace ceres {
@@ -46,9 +45,7 @@ namespace ceres {
 
 namespace {
 
-void UpperCase(std::string* input) {
-  std::transform(input->begin(), input->end(), input->begin(), ::toupper);
-}
+void UpperCase(std::string* input) { absl::AsciiStrToUpper(input); }
 
 }  // namespace
 

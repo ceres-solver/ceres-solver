@@ -33,13 +33,13 @@
 #include <algorithm>
 #include <map>
 #include <memory>
-#include <numeric>
 #include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "Eigen/SparseCore"
+#include "absl/algorithm/container.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/strings/str_format.h"
 #include "ceres/internal/config.h"
@@ -305,9 +305,7 @@ bool LexicographicallyOrderResidualBlocks(
   // each histogram bucket (where each bucket is for the residuals for that
   // E-block).
   std::vector<int> offsets(size_of_first_elimination_group + 1);
-  std::partial_sum(residual_blocks_per_e_block.begin(),
-                   residual_blocks_per_e_block.end(),
-                   offsets.begin());
+  absl::c_partial_sum(residual_blocks_per_e_block, offsets.begin());
   CHECK_EQ(offsets.back(), residual_blocks->size())
       << "Congratulations, you found a Ceres bug! Please report this error "
       << "to the developers.";
@@ -631,11 +629,10 @@ int ReorderResidualBlocksByPartition(
     const std::unordered_set<ResidualBlockId>& bottom_residual_blocks,
     Program* program) {
   auto residual_blocks = program->mutable_residual_blocks();
-  auto it = std::partition(residual_blocks->begin(),
-                           residual_blocks->end(),
-                           [&bottom_residual_blocks](ResidualBlock* r) {
-                             return bottom_residual_blocks.count(r) == 0;
-                           });
+  auto it = absl::c_partition(*residual_blocks,
+                              [&bottom_residual_blocks](ResidualBlock* r) {
+                                return bottom_residual_blocks.count(r) == 0;
+                              });
   return it - residual_blocks->begin();
 }
 

@@ -30,9 +30,9 @@
 
 #include "ceres/inner_product_computer.h"
 
-#include <algorithm>
 #include <memory>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "ceres/small_blas.h"
 
@@ -69,7 +69,7 @@ int InnerProductComputer::ComputeNonzeros(
   const std::vector<Block>& blocks = bs->cols;
 
   row_nnz->resize(blocks.size());
-  std::fill(row_nnz->begin(), row_nnz->end(), 0);
+  absl::c_fill(*row_nnz, 0);
 
   if (product_terms.empty()) {
     return 0;
@@ -173,7 +173,7 @@ void InnerProductComputer::Init(
     }
   }
 
-  std::sort(product_terms.begin(), product_terms.end());
+  absl::c_sort(product_terms);
   ComputeOffsetsAndCreateResultMatrix(product_storage_type, product_terms);
 }
 

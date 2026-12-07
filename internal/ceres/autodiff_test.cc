@@ -30,10 +30,10 @@
 
 #include "ceres/internal/autodiff.h"
 
-#include <algorithm>
 #include <iterator>
 #include <random>
 
+#include "absl/algorithm/container.h"
 #include "absl/container/fixed_array.h"
 #include "absl/strings/str_format.h"
 #include "ceres/eigen.h"
@@ -184,9 +184,7 @@ TEST(AutoDiff, ProjectiveCameraModel) {
 
   // Make random P and X, in a single vector.
   double PX[12 + 4];
-  std::generate(std::begin(PX), std::end(PX), [&prng, &uniform01] {
-    return uniform01(prng);
-  });
+  absl::c_generate(PX, [&prng, &uniform01] { return uniform01(prng); });
 
   // Handy names for the P and X parts.
   double* P = PX + 0;
@@ -295,9 +293,7 @@ TEST(AutoDiff, Metric) {
   std::mt19937 prng;
   std::uniform_real_distribution<double> uniform01(0.0, 1.0);
 
-  std::generate(std::begin(qcX), std::end(qcX), [&prng, &uniform01] {
-    return uniform01(prng);
-  });
+  absl::c_generate(qcX, [&prng, &uniform01] { return uniform01(prng); });
 
   // Handy names.
   double* q = qcX;

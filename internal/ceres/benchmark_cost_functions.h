@@ -38,12 +38,10 @@
 #ifndef CERES_INTERNAL_BENCHMARK_COST_FUNCTIONS_H_
 #define CERES_INTERNAL_BENCHMARK_COST_FUNCTIONS_H_
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <memory>
-#include <numeric>
 #include <random>
 #include <tuple>
 #include <type_traits>
@@ -53,6 +51,7 @@
 #include "Eigen/Core"
 #include "Eigen/Dense"
 #include "Eigen/Geometry"
+#include "absl/algorithm/container.h"
 #include "ceres/ceres.h"
 #include "ceres/constants.h"
 #include "ceres/cubic_interpolation.h"
@@ -206,7 +205,7 @@ struct ConstantCostFunction : BenchmarkCostFunctor<1, kParameterBlockSize> {
 
   static ParameterBlocks MakeParameters() {
     std::array<double, kParameterBlockSize> x{};
-    std::iota(x.begin(), x.end(), 0.0);
+    absl::c_iota(x, 0.0);
     return ParameterBlocks(x);
   }
 
@@ -223,7 +222,7 @@ struct LinearCostFunction : BenchmarkCostFunctor<kDimension, kDimension> {
 
   static ParameterBlocks MakeParameters() {
     std::array<double, kDimension> x{};
-    std::iota(x.begin(), x.end(), 1.0);
+    absl::c_iota(x, 1.0);
     return ParameterBlocks(x);
   }
 

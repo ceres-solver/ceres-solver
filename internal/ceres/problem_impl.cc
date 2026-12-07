@@ -40,6 +40,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/container/btree_map.h"
 #include "absl/container/fixed_array.h"
 #include "absl/log/check.h"
@@ -285,10 +286,9 @@ ResidualBlockId ProblemImpl::AddResidualBlock(
     // Check for duplicate parameter blocks.
     std::vector<double*> sorted_parameter_blocks(
         parameter_blocks, parameter_blocks + num_parameter_blocks);
-    std::sort(sorted_parameter_blocks.begin(), sorted_parameter_blocks.end());
+    absl::c_sort(sorted_parameter_blocks);
     const bool has_duplicate_items =
-        (std::adjacent_find(sorted_parameter_blocks.begin(),
-                            sorted_parameter_blocks.end()) !=
+        (absl::c_adjacent_find(sorted_parameter_blocks) !=
          sorted_parameter_blocks.end());
     if (has_duplicate_items) {
       std::string blocks;
@@ -644,14 +644,11 @@ bool ProblemImpl::Evaluate(const Problem::EvaluateOptions& evaluate_options,
         program.parameter_blocks());
 
     std::vector<ParameterBlock*> excluded_parameter_blocks;
-    std::sort(all_parameter_blocks.begin(), all_parameter_blocks.end());
-    std::sort(included_parameter_blocks.begin(),
-              included_parameter_blocks.end());
-    set_difference(all_parameter_blocks.begin(),
-                   all_parameter_blocks.end(),
-                   included_parameter_blocks.begin(),
-                   included_parameter_blocks.end(),
-                   back_inserter(excluded_parameter_blocks));
+    absl::c_sort(all_parameter_blocks);
+    absl::c_sort(included_parameter_blocks);
+    absl::c_set_difference(all_parameter_blocks,
+                           included_parameter_blocks,
+                           back_inserter(excluded_parameter_blocks));
 
     variable_parameter_blocks.reserve(excluded_parameter_blocks.size());
     for (auto* parameter_block : excluded_parameter_blocks) {

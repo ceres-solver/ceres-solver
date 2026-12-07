@@ -39,6 +39,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "ceres/casts.h"
@@ -85,8 +86,7 @@ void CompressedRowJacobianWriter::GetOrderedParameterBlocks(
       evaluated_jacobian_blocks->emplace_back(parameter_block->index(), j);
     }
   }
-  std::sort(evaluated_jacobian_blocks->begin(),
-            evaluated_jacobian_blocks->end());
+  absl::c_sort(*evaluated_jacobian_blocks);
 }
 
 std::unique_ptr<SparseMatrix> CompressedRowJacobianWriter::CreateJacobian()
@@ -151,10 +151,8 @@ std::unique_ptr<SparseMatrix> CompressedRowJacobianWriter::CreateJacobian()
     }
 
     // Sort the parameters by their position in the state vector.
-    std::sort(parameter_indices.begin(), parameter_indices.end());
-    if (std::adjacent_find(parameter_indices.begin(),
-                           parameter_indices.end()) !=
-        parameter_indices.end()) {
+    absl::c_sort(parameter_indices);
+    if (absl::c_adjacent_find(parameter_indices) != parameter_indices.end()) {
       std::string parameter_block_description;
       for (int j = 0; j < num_parameter_blocks; ++j) {
         auto parameter_block = residual_block->parameter_blocks()[j];

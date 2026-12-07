@@ -38,6 +38,7 @@
 
 #include "Eigen/Dense"
 #include "Eigen/SparseCore"
+#include "absl/algorithm/container.h"
 #include "absl/container/btree_set.h"
 #include "absl/log/check.h"
 #include "ceres/block_random_access_dense_matrix.h"
@@ -259,7 +260,7 @@ void SparseSchurComplementSolver::InitStorage(
       }
     }
 
-    std::sort(f_blocks.begin(), f_blocks.end());
+    absl::c_sort(f_blocks);
     f_blocks.erase(std::unique(f_blocks.begin(), f_blocks.end()),
                    f_blocks.end());
     for (int i = 0; i < f_blocks.size(); ++i) {
