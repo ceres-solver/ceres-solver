@@ -178,6 +178,7 @@ TEST_DEPS = [
     "//:ceres",
     "//:test_util",
     "@abseil-cpp//absl/algorithm:container",
+    "@abseil-cpp//absl/base",
     "@eigen//:eigen",
     "@googletest//:gtest",
     "@googletest//:gtest_main",
