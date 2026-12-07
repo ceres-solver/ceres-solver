@@ -1269,13 +1269,12 @@ EIGEN_STRONG_INLINE Jet<T, N> lerp(const Jet<T, N>& a,
 //   midpoint(a + da, b + db) ~= midpoint(a, b) + (da + db) / 2 .
 template <typename T, int N>
 EIGEN_STRONG_INLINE Jet<T, N> midpoint(const Jet<T, N>& a, const Jet<T, N>& b) {
-  Jet<T, N> result{midpoint(a.a, b.a)};
   // To avoid overflow in the differential, compute
   // (da + db) / 2 using midpoint.
-  for (int i = 0; i < N; ++i) {
-    result.v[i] = midpoint(a.v[i], b.v[i]);
-  }
-  return result;
+  return Jet<T, N>(midpoint(a.a, b.a),
+                   a.v.binaryExpr(b.v, [](const T& x, const T& y) {
+                     return midpoint(x, y);
+                   }));
 }
 #endif  // defined(CERES_HAS_CPP20)
 
