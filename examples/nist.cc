@@ -741,8 +741,8 @@ void SolveNISTProblems() {
 }  // namespace ceres::examples
 
 int main(int argc, char** argv) {
-  absl::InitializeLog();
   absl::ParseCommandLine(argc, argv);
+  absl::InitializeLog();
   ceres::examples::SolveNISTProblems();
   return 0;
 }

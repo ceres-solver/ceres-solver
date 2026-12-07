@@ -592,8 +592,8 @@ bool Solve(bool is_constrained, int trial) {
 }  // namespace ceres::examples
 
 int main(int argc, char** argv) {
-  absl::InitializeLog();
   absl::ParseCommandLine(argc, argv);
+  absl::InitializeLog();
   using ceres::examples::Solve;
 
   int unconstrained_problems = 0;

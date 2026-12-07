@@ -795,8 +795,8 @@ void EuclideanBundleCommonIntrinsics(const std::vector<Marker>& all_markers,
 }  // namespace
 
 int main(int argc, char** argv) {
-  absl::InitializeLog();
   absl::ParseCommandLine(argc, argv);
+  absl::InitializeLog();
 
   if (absl::GetFlag(FLAGS_input).empty()) {
     LOG(ERROR) << "Usage: libmv_bundle_adjuster --input=blender_problem";

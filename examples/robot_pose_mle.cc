@@ -291,8 +291,8 @@ void PrintState(const std::vector<double>& odometry_readings,
 }  // namespace
 
 int main(int argc, char** argv) {
-  absl::InitializeLog();
   absl::ParseCommandLine(argc, argv);
+  absl::InitializeLog();
   // Make sure that the arguments parsed are all positive.
   CHECK_GT(absl::GetFlag(FLAGS_corridor_length), 0.0);
   CHECK_GT(absl::GetFlag(FLAGS_pose_separation), 0.0);

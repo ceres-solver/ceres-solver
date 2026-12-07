@@ -95,8 +95,8 @@ ABSL_FLAG(std::string,
           "Minimizer type to use, choices are: line_search & trust_region");
 
 int main(int argc, char** argv) {
-  absl::InitializeLog();
   absl::ParseCommandLine(argc, argv);
+  absl::InitializeLog();
   double x1 = 3.0;
   double x2 = -1.0;
   double x3 = 0.0;

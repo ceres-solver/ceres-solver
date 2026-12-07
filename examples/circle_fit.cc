@@ -105,8 +105,8 @@ class DistanceFromCircleCost {
 };
 
 int main(int argc, char** argv) {
-  absl::InitializeLog();
   absl::ParseCommandLine(argc, argv);
+  absl::InitializeLog();
 
   double x, y, r;
   if (scanf("%lg %lg %lg", &x, &y, &r) != 3) {

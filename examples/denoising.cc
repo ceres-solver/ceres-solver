@@ -274,8 +274,8 @@ void SolveProblem(Problem* problem, PGMImage<double>* solution) {
 
 int main(int argc, char** argv) {
   using namespace ceres::examples;
-  absl::InitializeLog();
   absl::ParseCommandLine(argc, argv);
+  absl::InitializeLog();
 
   if (absl::GetFlag(FLAGS_input).empty()) {
     std::cerr << "Please provide an image file name using -input.\n";

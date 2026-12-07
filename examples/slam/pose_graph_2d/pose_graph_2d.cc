@@ -150,8 +150,8 @@ bool OutputPoses(const std::string& filename,
 }  // namespace ceres::examples
 
 int main(int argc, char** argv) {
-  absl::InitializeLog();
   absl::ParseCommandLine(argc, argv);
+  absl::InitializeLog();
 
   if (absl::GetFlag(FLAGS_input).empty()) {
     LOG(ERROR) << "Usage pose_graph_3d --input=<filename>";
