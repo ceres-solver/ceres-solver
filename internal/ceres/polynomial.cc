@@ -52,8 +52,6 @@ namespace {
 void BalanceCompanionMatrix(Matrix* companion_matrix_ptr) {
   CHECK(companion_matrix_ptr != nullptr);
   Matrix& companion_matrix = *companion_matrix_ptr;
-  Matrix companion_matrix_offdiagonal = companion_matrix;
-  companion_matrix_offdiagonal.diagonal().setZero();
 
   const int degree = companion_matrix.rows();
 
@@ -70,11 +68,13 @@ void BalanceCompanionMatrix(Matrix* companion_matrix_ptr) {
     scaling_has_changed = false;
 
     for (int i = 0; i < degree; ++i) {
-      const double col_norm = companion_matrix_offdiagonal.col(i).lpNorm<1>();
+      const double diag = companion_matrix(i, i);
+      companion_matrix(i, i) = 0.0;
+      const double col_norm = companion_matrix.col(i).lpNorm<1>();
 
       // Avoid division by zero
       if (std::fpclassify(col_norm) != FP_ZERO) {
-        const double row_norm = companion_matrix_offdiagonal.row(i).lpNorm<1>();
+        const double row_norm = companion_matrix.row(i).lpNorm<1>();
         // Decompose row_norm/col_norm into mantissa * 2^exponent,
         // where 0.5 <= mantissa < 1. Discard mantissa (return value
         // of frexp), as only the exponent is needed.
@@ -91,16 +91,15 @@ void BalanceCompanionMatrix(Matrix* companion_matrix_ptr) {
             // introduce rounding errors (ignoring non-normalized numbers and
             // over- or underflow))
             scaling_has_changed = true;
-            companion_matrix_offdiagonal.row(i) *= std::ldexp(1.0, -exponent);
-            companion_matrix_offdiagonal.col(i) *= std::ldexp(1.0, exponent);
+            companion_matrix.row(i) *= std::ldexp(1.0, -exponent);
+            companion_matrix.col(i) *= std::ldexp(1.0, exponent);
           }
         }
       }
+      companion_matrix(i, i) = diag;
     }
   } while (scaling_has_changed);
 
-  companion_matrix_offdiagonal.diagonal() = companion_matrix.diagonal();
-  companion_matrix = companion_matrix_offdiagonal;
   VLOG(3) << "Balanced companion matrix is\n" << companion_matrix;
 }
 
