@@ -36,6 +36,7 @@
 
 #include "absl/container/fixed_array.h"
 #include "ceres/types.h"
+#include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
 namespace ceres::internal {
@@ -77,19 +78,13 @@ TEST(ArraySelector, HeapFixedArray) {
 
 TEST(ArraySelector, FillConstructor) {
   ArraySelector<int, DYNAMIC, 20> array1(10, 42);
-  for (int v : array1) {
-    EXPECT_EQ(v, 42);
-  }
+  EXPECT_THAT(array1, ::testing::Each(42));
 
   ArraySelector<int, 10, 20> array2(10, -7);
-  for (int v : array2) {
-    EXPECT_EQ(v, -7);
-  }
+  EXPECT_THAT(array2, ::testing::Each(-7));
 
   ArraySelector<int, 20, 10> array3(20, 99);
-  for (int v : array3) {
-    EXPECT_EQ(v, 99);
-  }
+  EXPECT_THAT(array3, ::testing::Each(99));
 }
 
 }  // namespace ceres::internal

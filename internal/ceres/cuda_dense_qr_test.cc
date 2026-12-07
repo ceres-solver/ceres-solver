@@ -43,7 +43,7 @@ TEST(CUDADenseQR, InvalidOptionOnCreate) {
   ContextImpl context;
   options.context = &context;
   std::string error;
-  EXPECT_TRUE(context.InitCuda(&error)) << error;
+  ASSERT_TRUE(context.InitCuda(&error)) << error;
   auto dense_cuda_solver = CUDADenseQR::Create(options);
   EXPECT_EQ(dense_cuda_solver, nullptr);
 }
@@ -62,7 +62,7 @@ TEST(CUDADenseQR, QR4x4Matrix) {
   ContextImpl context;
   options.context = &context;
   std::string error;
-  EXPECT_TRUE(context.InitCuda(&error)) << error;
+  ASSERT_TRUE(context.InitCuda(&error)) << error;
   options.dense_linear_algebra_library_type = CUDA;
   auto dense_cuda_solver = CUDADenseQR::Create(options);
   ASSERT_NE(dense_cuda_solver, nullptr);
@@ -94,7 +94,7 @@ TEST(CUDADenseQR, QR4x2Matrix) {
   ContextImpl context;
   options.context = &context;
   std::string error;
-  EXPECT_TRUE(context.InitCuda(&error)) << error;
+  ASSERT_TRUE(context.InitCuda(&error)) << error;
   options.dense_linear_algebra_library_type = CUDA;
   auto dense_cuda_solver = CUDADenseQR::Create(options);
   ASSERT_NE(dense_cuda_solver, nullptr);
@@ -119,7 +119,7 @@ TEST(CUDADenseQR, MustFactorizeBeforeSolve) {
   ContextImpl context;
   options.context = &context;
   std::string error;
-  EXPECT_TRUE(context.InitCuda(&error)) << error;
+  ASSERT_TRUE(context.InitCuda(&error)) << error;
   options.dense_linear_algebra_library_type = CUDA;
   auto dense_cuda_solver = CUDADenseQR::Create(options);
   ASSERT_NE(dense_cuda_solver, nullptr);
@@ -139,7 +139,7 @@ TEST(CUDADenseQR, Randomized1600x100Tests) {
   ContextImpl context;
   options.context = &context;
   std::string error;
-  EXPECT_TRUE(context.InitCuda(&error)) << error;
+  ASSERT_TRUE(context.InitCuda(&error)) << error;
   options.dense_linear_algebra_library_type = ceres::CUDA;
   std::unique_ptr<DenseQR> dense_qr = CUDADenseQR::Create(options);
 

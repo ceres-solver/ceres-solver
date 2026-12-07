@@ -108,7 +108,7 @@ class SubsetPreconditionerTest : public ::testing::TestWithParam<Param> {
   std::mt19937 prng_;
 };
 
-TEST_P(SubsetPreconditionerTest, foo) {
+TEST_P(SubsetPreconditionerTest, MatchesDenseCholesky) {
   Param param = GetParam();
   Preconditioner::Options options;
   options.subset_preconditioner_start_row_block = start_row_block_;
@@ -169,5 +169,7 @@ INSTANTIATE_TEST_SUITE_P(SubsetPreconditionerWithEigenSparse,
                                             ::testing::Values(true, false)),
                          ParamInfoToString);
 #endif
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SubsetPreconditionerTest);
 
 }  // namespace ceres::internal

@@ -181,12 +181,22 @@ TEST(TinySolver, ParametersAndResidualsDynamic) {
   TestHelper(f, x0);
 }
 
+namespace {
+
+class ScopedDisallowEigenMalloc {
+ public:
+  ScopedDisallowEigenMalloc() { Eigen::internal::set_is_malloc_allowed(false); }
+  ~ScopedDisallowEigenMalloc() { Eigen::internal::set_is_malloc_allowed(true); }
+};
+
+}  // namespace
+
 // A test case for when the number of parameters and residuals is dynamically
 // sized, but the maximum number of parameters and residuals is statically
 // sized.
 TEST(TinySolver, AllDynamicWithMaxNumResidualsAndParameters) {
   // Enable assertions for memory allocation in Eigen.
-  Eigen::internal::set_is_malloc_allowed(false);
+  ScopedDisallowEigenMalloc disallow_malloc;
 
   Eigen::Matrix<double, Eigen::Dynamic, 1, 0, 5, 1> x0(3);
   x0 << 0.76026643, -30.01799744, 0.55192142;
@@ -194,9 +204,6 @@ TEST(TinySolver, AllDynamicWithMaxNumResidualsAndParameters) {
   ExampleAllDynamic f;
 
   TestHelper<ExampleAllDynamic, decltype(x0), 5, 5>(f, x0);
-
-  // Re-enable dynamic memory allocation in Eigen.
-  Eigen::internal::set_is_malloc_allowed(true);
 }
 
 // A test case to make sure dynamic memory allocation assertions can be enabled
@@ -205,13 +212,10 @@ TEST(TinySolver, AllDynamicWithMaxNumResidualsAndParameters) {
 #if !defined(EIGEN_NO_DEBUG)
 TEST(TinySolver, EigenMallocAssertions) {
   // Enable assertions for memory allocation in Eigen.
-  Eigen::internal::set_is_malloc_allowed(false);
+  ScopedDisallowEigenMalloc disallow_malloc;
 
   // Make sure dynamic memory allocation is not allowed.
-  ASSERT_DEATH(VecX x0(10), "EIGEN_RUNTIME_NO_MALLOC is defined");
-
-  // Re-enable dynamic memory allocation in Eigen.
-  Eigen::internal::set_is_malloc_allowed(true);
+  EXPECT_DEATH_IF_SUPPORTED(VecX x0(10), "EIGEN_RUNTIME_NO_MALLOC is defined");
 }
 
 // A test case for when the number of parameters and residuals is
@@ -223,12 +227,10 @@ TEST(TinySolver, ParametersAndResidualsDynamicNeedsDynamicAllocation) {
   ExampleAllDynamic f;
 
   // Enable assertions for memory allocation in Eigen.
-  Eigen::internal::set_is_malloc_allowed(false);
+  ScopedDisallowEigenMalloc disallow_malloc;
 
-  ASSERT_DEATH(TestHelper(f, x0), "EIGEN_RUNTIME_NO_MALLOC is defined");
-
-  // Re-enable dynamic memory allocation in Eigen.
-  Eigen::internal::set_is_malloc_allowed(true);
+  EXPECT_DEATH_IF_SUPPORTED(TestHelper(f, x0),
+                            "EIGEN_RUNTIME_NO_MALLOC is defined");
 }
 
 #endif  // !defined(EIGEN_NO_DEBUG)

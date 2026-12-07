@@ -324,6 +324,8 @@ INSTANTIATE_TEST_SUITE_P(
     ParamInfoToString);
 #endif  // CERES_NO_CUDSS
 
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SparseCholeskyTest);
+
 class MockSparseCholesky : public SparseCholesky {
  public:
   MOCK_METHOD(CompressedRowSparseMatrix::StorageType,

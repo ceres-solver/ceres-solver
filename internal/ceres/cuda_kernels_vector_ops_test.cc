@@ -50,7 +50,7 @@ namespace internal {
 TEST(CudaFP64ToFP32, SimpleConversions) {
   ContextImpl context;
   std::string cuda_error;
-  EXPECT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
+  ASSERT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
   std::vector<double> fp64_cpu = {1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0};
   CudaDeviceBuffer<double> fp64_gpu(&context);
   fp64_gpu.CopyFromCpuVector(fp64_cpu);
@@ -70,7 +70,7 @@ TEST(CudaFP64ToFP32, SimpleConversions) {
 TEST(CudaFP64ToFP32, NumericallyExtremeValues) {
   ContextImpl context;
   std::string cuda_error;
-  EXPECT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
+  ASSERT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
   std::vector<double> fp64_cpu = {
       DBL_MIN, 10.0 * DBL_MIN, DBL_MAX, 0.1 * DBL_MAX};
   // First just make sure that the compiler has represented these values
@@ -98,7 +98,7 @@ TEST(CudaFP64ToFP32, NumericallyExtremeValues) {
 TEST(CudaFP32ToFP64, SimpleConversions) {
   ContextImpl context;
   std::string cuda_error;
-  EXPECT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
+  ASSERT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
   std::vector<float> fp32_cpu = {1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0};
   CudaDeviceBuffer<float> fp32_gpu(&context);
   fp32_gpu.CopyFromCpuVector(fp32_cpu);
@@ -118,7 +118,7 @@ TEST(CudaFP32ToFP64, SimpleConversions) {
 TEST(CudaSetZeroFP32, NonZeroInput) {
   ContextImpl context;
   std::string cuda_error;
-  EXPECT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
+  ASSERT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
   std::vector<float> fp32_cpu = {1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0};
   CudaDeviceBuffer<float> fp32_gpu(&context);
   fp32_gpu.CopyFromCpuVector(fp32_cpu);
@@ -133,7 +133,7 @@ TEST(CudaSetZeroFP32, NonZeroInput) {
 TEST(CudaSetZeroFP64, NonZeroInput) {
   ContextImpl context;
   std::string cuda_error;
-  EXPECT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
+  ASSERT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
   std::vector<double> fp64_cpu = {1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0};
   CudaDeviceBuffer<double> fp64_gpu(&context);
   fp64_gpu.CopyFromCpuVector(fp64_cpu);
@@ -148,7 +148,7 @@ TEST(CudaSetZeroFP64, NonZeroInput) {
 TEST(CudaDsxpy, DoubleValues) {
   ContextImpl context;
   std::string cuda_error;
-  EXPECT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
+  ASSERT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
   std::vector<float> fp32_cpu_a = {1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0};
   std::vector<double> fp64_cpu_b = {
       1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0};
@@ -169,7 +169,7 @@ TEST(CudaDsxpy, DoubleValues) {
 TEST(CudaDtDxpy, ComputeFourItems) {
   ContextImpl context;
   std::string cuda_error;
-  EXPECT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
+  ASSERT_TRUE(context.InitCuda(&cuda_error)) << cuda_error;
   std::vector<double> x_cpu = {1, 2, 3, 4};
   std::vector<double> y_cpu = {4, 3, 2, 1};
   std::vector<double> d_cpu = {10, 20, 30, 40};

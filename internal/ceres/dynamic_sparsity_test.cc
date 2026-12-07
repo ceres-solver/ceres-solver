@@ -370,7 +370,7 @@ TEST(DynamicSparsity, StaticAndDynamicSparsityProduceSameSolution) {
   // supports dynamic sparsity.
   if (!IsSparseLinearAlgebraLibraryTypeAvailable(SUITE_SPARSE) &&
       !IsSparseLinearAlgebraLibraryTypeAvailable(EIGEN_SPARSE)) {
-    return;
+    GTEST_SKIP() << "Neither SuiteSparse nor EigenSparse is available.";
   }
 
   // Problem configuration.
