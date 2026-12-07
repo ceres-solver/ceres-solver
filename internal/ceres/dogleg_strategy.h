@@ -152,8 +152,10 @@ class CERES_NO_EXPORT DoglegStrategy final : public TrustRegionStrategy {
 
   // If the type is SUBSPACE_DOGLEG, the two-dimensional
   // model 1/2 x^T B x + g^T x has to be computed and stored.
+  using SubspaceMatrix =
+      Eigen::Matrix<double, Eigen::Dynamic, 2, Eigen::ColMajor>;
   bool subspace_is_one_dimensional_;
-  Matrix subspace_basis_;
+  SubspaceMatrix subspace_basis_;
   Vector2d subspace_g_;
   Matrix2d subspace_B_;
 };

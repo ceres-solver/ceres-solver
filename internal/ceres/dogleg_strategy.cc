@@ -121,11 +121,8 @@ TrustRegionStrategy::Summary DoglegStrategy::ComputeStep(
   //   || D * step || <= radius_ .
   //
   jacobian->SquaredColumnNorm(diagonal_.data());
-  for (int i = 0; i < n; ++i) {
-    diagonal_[i] =
-        std::min(std::max(diagonal_[i], min_diagonal_), max_diagonal_);
-  }
-  diagonal_ = diagonal_.array().sqrt();
+  diagonal_ =
+      diagonal_.cwiseMax(min_diagonal_).cwiseMin(max_diagonal_).cwiseSqrt();
 
   ComputeGradient(jacobian, residuals);
   ComputeCauchyPoint(jacobian);
@@ -647,10 +644,10 @@ double DoglegStrategy::Radius() const { return radius_; }
 
 bool DoglegStrategy::ComputeSubspaceModel(SparseMatrix* jacobian) {
   // Compute an orthogonal basis for the subspace using QR decomposition.
-  Matrix basis_vectors(jacobian->num_cols(), 2);
+  SubspaceMatrix basis_vectors(jacobian->num_cols(), 2);
   basis_vectors.col(0) = gradient_;
   basis_vectors.col(1) = gauss_newton_step_;
-  Eigen::ColPivHouseholderQR<Matrix> basis_qr(basis_vectors);
+  Eigen::ColPivHouseholderQR<SubspaceMatrix> basis_qr(basis_vectors);
 
   switch (basis_qr.rank()) {
     case 0:
@@ -696,22 +693,22 @@ bool DoglegStrategy::ComputeSubspaceModel(SparseMatrix* jacobian) {
   //   subspace_B_ = ((U^T D^-1) J^T) (J (D^-1 U))
   //               = (J (D^-1 U))^T (J (D^-1 U))
 
-  subspace_basis_ =
-      basis_qr.householderQ() * Matrix::Identity(jacobian->num_cols(), 2);
+  subspace_basis_.setIdentity(jacobian->num_cols(), 2);
+  subspace_basis_.applyOnTheLeft(basis_qr.householderQ());
 
-  subspace_g_ = subspace_basis_.transpose() * gradient_;
+  subspace_g_.noalias() = subspace_basis_.transpose() * gradient_;
 
   Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor> Jb(
       2, jacobian->num_rows());
   Jb.setZero();
 
-  Vector tmp;
-  tmp = (subspace_basis_.col(0).array() / diagonal_.array()).matrix();
+  Vector tmp(jacobian->num_cols());
+  tmp = subspace_basis_.col(0).cwiseQuotient(diagonal_);
   jacobian->RightMultiplyAndAccumulate(tmp.data(), Jb.row(0).data());
-  tmp = (subspace_basis_.col(1).array() / diagonal_.array()).matrix();
+  tmp = subspace_basis_.col(1).cwiseQuotient(diagonal_);
   jacobian->RightMultiplyAndAccumulate(tmp.data(), Jb.row(1).data());
 
-  subspace_B_ = Jb * Jb.transpose();
+  subspace_B_.noalias() = Jb * Jb.transpose();
 
   return true;
 }
