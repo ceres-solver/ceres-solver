@@ -1567,28 +1567,12 @@ struct NumTraits<ceres::Jet<T, N>> {
   enum {
     IsComplex = 0,
     IsInteger = 0,
-    IsSigned,
+    IsSigned = NumTraits<T>::IsSigned,
     ReadCost = 1,
     AddCost = 1,
     // For Jet types, multiplication is more expensive than addition.
     MulCost = 3,
-    HasFloatingPoint = 1,
     RequireInitialization = 1
-  };
-
-  template <bool Vectorized>
-  struct Div {
-    enum {
-#if defined(EIGEN_VECTORIZE_AVX)
-      AVX = true,
-#else
-      AVX = false,
-#endif
-
-      // Assuming that for Jets, division is as expensive as
-      // multiplication.
-      Cost = 3
-    };
   };
 
   static inline Real highest() { return Real((std::numeric_limits<T>::max)()); }
