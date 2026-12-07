@@ -84,6 +84,19 @@ TEST(Graph, DieOnNonExistentVertex) {
   EXPECT_DEATH_IF_SUPPORTED(graph.Neighbors(2), "key not found");
 }
 
+TEST(Graph, RemoveVertexWithSelfEdge) {
+  Graph<int> graph;
+  graph.AddVertex(0);
+  graph.AddVertex(1);
+  graph.AddEdge(0, 0);
+  graph.AddEdge(0, 1);
+
+  EXPECT_TRUE(graph.RemoveVertex(0));
+  EXPECT_FALSE(graph.RemoveVertex(0));
+  EXPECT_THAT(graph.vertices(), UnorderedElementsAre(1));
+  EXPECT_THAT(graph.Neighbors(1), IsEmpty());
+}
+
 TEST(WeightedGraph, EmptyGraph) {
   WeightedGraph<int> graph;
   EXPECT_THAT(graph.vertices(), IsEmpty());
@@ -148,6 +161,21 @@ TEST(WeightedGraph, NonExistentEdge) {
 
   // Default value for non-existent edges is 0.
   EXPECT_EQ(graph.EdgeWeight(2, 3), 0);
+}
+
+TEST(WeightedGraph, RemoveVertexWithSelfEdge) {
+  WeightedGraph<int> graph;
+  graph.AddVertex(0, 1.0);
+  graph.AddVertex(1, 2.0);
+  graph.AddEdge(0, 0, 1.0);
+  graph.AddEdge(0, 1, 0.5);
+
+  EXPECT_TRUE(graph.RemoveVertex(0));
+  EXPECT_FALSE(graph.RemoveVertex(0));
+  EXPECT_THAT(graph.vertices(), UnorderedElementsAre(1));
+  EXPECT_THAT(graph.Neighbors(1), IsEmpty());
+  EXPECT_EQ(graph.EdgeWeight(0, 0), 0.0);
+  EXPECT_EQ(graph.EdgeWeight(0, 1), 0.0);
 }
 
 }  // namespace ceres::internal

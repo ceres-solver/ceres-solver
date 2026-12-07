@@ -31,6 +31,7 @@
 #ifndef CERES_INTERNAL_GRAPH_H_
 #define CERES_INTERNAL_GRAPH_H_
 
+#include <algorithm>
 #include <limits>
 #include <utility>
 
@@ -56,17 +57,22 @@ class CERES_NO_EXPORT Graph {
   }
 
   bool RemoveVertex(const Vertex& vertex) {
-    if (vertices_.find(vertex) == vertices_.end()) {
+    if (vertices_.erase(vertex) == 0) {
       return false;
     }
 
-    vertices_.erase(vertex);
-    const absl::flat_hash_set<Vertex>& sinks = edges_[vertex];
-    for (const Vertex& s : sinks) {
-      edges_[s].erase(vertex);
+    const auto it = edges_.find(vertex);
+    if (it == edges_.end()) {
+      return true;
     }
 
-    edges_.erase(vertex);
+    for (const Vertex& neighbor : it->second) {
+      // Skip self-edges to avoid mutating it->second while iterating.
+      if (neighbor != vertex) {
+        edges_.at(neighbor).erase(vertex);
+      }
+    }
+    edges_.erase(it);
     return true;
   }
 
@@ -77,8 +83,8 @@ class CERES_NO_EXPORT Graph {
   // It is legal to call this method repeatedly for the same set of
   // vertices.
   void AddEdge(const Vertex& vertex1, const Vertex& vertex2) {
-    DCHECK(vertices_.find(vertex1) != vertices_.end());
-    DCHECK(vertices_.find(vertex2) != vertices_.end());
+    DCHECK(vertices_.contains(vertex1));
+    DCHECK(vertices_.contains(vertex2));
 
     if (edges_[vertex1].insert(vertex2).second) {
       edges_[vertex2].insert(vertex1);
@@ -106,8 +112,7 @@ class WeightedGraph {
   // Add a weighted vertex. If the vertex already exists in the graph,
   // its weight is set to the new weight.
   void AddVertex(const Vertex& vertex, double weight) {
-    if (vertices_.find(vertex) == vertices_.end()) {
-      vertices_.insert(vertex);
+    if (vertices_.insert(vertex).second) {
       edges_[vertex] = absl::flat_hash_set<Vertex>();
     }
     vertex_weights_[vertex] = weight;
@@ -118,23 +123,24 @@ class WeightedGraph {
   void AddVertex(const Vertex& vertex) { AddVertex(vertex, 1.0); }
 
   bool RemoveVertex(const Vertex& vertex) {
-    if (vertices_.find(vertex) == vertices_.end()) {
+    if (vertices_.erase(vertex) == 0) {
       return false;
     }
 
-    vertices_.erase(vertex);
     vertex_weights_.erase(vertex);
-    const absl::flat_hash_set<Vertex>& sinks = edges_[vertex];
-    for (const Vertex& s : sinks) {
-      if (vertex < s) {
-        edge_weights_.erase(std::make_pair(vertex, s));
-      } else {
-        edge_weights_.erase(std::make_pair(s, vertex));
-      }
-      edges_[s].erase(vertex);
+    const auto it = edges_.find(vertex);
+    if (it == edges_.end()) {
+      return true;
     }
 
-    edges_.erase(vertex);
+    for (const Vertex& neighbor : it->second) {
+      edge_weights_.erase(std::minmax(vertex, neighbor));
+      // Skip self-edges to avoid mutating it->second while iterating.
+      if (neighbor != vertex) {
+        edges_.at(neighbor).erase(vertex);
+      }
+    }
+    edges_.erase(it);
     return true;
   }
 
@@ -145,8 +151,8 @@ class WeightedGraph {
   // It is legal to call this method repeatedly for the same set of
   // vertices.
   void AddEdge(const Vertex& vertex1, const Vertex& vertex2, double weight) {
-    DCHECK(vertices_.find(vertex1) != vertices_.end());
-    DCHECK(vertices_.find(vertex2) != vertices_.end());
+    DCHECK(vertices_.contains(vertex1));
+    DCHECK(vertices_.contains(vertex2));
 
     if (edges_[vertex1].insert(vertex2).second) {
       edges_[vertex2].insert(vertex1);
