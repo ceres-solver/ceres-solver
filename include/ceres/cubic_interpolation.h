@@ -36,7 +36,7 @@
 #include <type_traits>
 
 #include "Eigen/Core"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/internal/export.h"
 
 namespace ceres {
@@ -131,7 +131,7 @@ class CubicInterpolator {
     // The + casts the enum into an int before doing the
     // comparison. It is needed to prevent
     // "-Wunnamed-type-template-args" related errors.
-    CHECK_GE(+Grid::DATA_DIMENSION, 1);
+    ABSL_CHECK_GE(+Grid::DATA_DIMENSION, 1);
   }
 
   void Evaluate(double x, double* f, double* dfdx) const {
@@ -190,7 +190,7 @@ struct Grid1D {
 
   Grid1D(const T* data, const int begin, const int end)
       : data_(data), begin_(begin), end_(end), num_values_(end - begin) {
-    CHECK_LT(begin, end);
+    ABSL_CHECK_LT(begin, end);
   }
 
   template <typename U>
@@ -261,7 +261,7 @@ class BiCubicInterpolator {
     // The + casts the enum into an int before doing the
     // comparison. It is needed to prevent
     // "-Wunnamed-type-template-args" related errors.
-    CHECK_GE(+Grid::DATA_DIMENSION, 1);
+    ABSL_CHECK_GE(+Grid::DATA_DIMENSION, 1);
   }
 
   // Evaluates the interpolated function value and/or its
@@ -400,9 +400,9 @@ struct Grid2D {
         num_rows_(row_end - row_begin),
         num_cols_(col_end - col_begin),
         num_values_(num_rows_ * num_cols_) {
-    CHECK_GE(kDataDimension, 1);
-    CHECK_LT(row_begin, row_end);
-    CHECK_LT(col_begin, col_end);
+    ABSL_CHECK_GE(kDataDimension, 1);
+    ABSL_CHECK_LT(row_begin, row_end);
+    ABSL_CHECK_LT(col_begin, col_end);
   }
 
   template <typename U>

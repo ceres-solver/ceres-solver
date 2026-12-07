@@ -44,7 +44,7 @@
 #include <vector>
 
 #include "absl/container/fixed_array.h"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/dynamic_cost_function.h"
 #include "ceres/internal/numeric_diff.h"
 #include "ceres/internal/parameter_dims.h"
@@ -129,12 +129,12 @@ class DynamicNumericDiffCostFunction final : public DynamicCostFunction {
                 double* residuals,
                 double** jacobians) const override {
     using internal::NumericDiff;
-    CHECK_GT(num_residuals(), 0)
+    ABSL_CHECK_GT(num_residuals(), 0)
         << "You must call DynamicNumericDiffCostFunction::SetNumResiduals() "
         << "before DynamicNumericDiffCostFunction::Evaluate().";
 
     const std::vector<int32_t>& block_sizes = parameter_block_sizes();
-    CHECK(!block_sizes.empty())
+    ABSL_CHECK(!block_sizes.empty())
         << "You must call DynamicNumericDiffCostFunction::AddParameterBlock() "
         << "before DynamicNumericDiffCostFunction::Evaluate().";
 

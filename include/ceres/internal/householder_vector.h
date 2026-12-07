@@ -37,7 +37,7 @@
 #include <limits>
 
 #include "Eigen/Core"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/accurate_norm.h"
 
 namespace ceres::internal {
@@ -61,10 +61,10 @@ template <typename XVectorType, typename Scalar, int N>
 void ComputeHouseholderVector(const XVectorType& x,
                               Eigen::Matrix<Scalar, N, 1>* v,
                               Scalar* beta) {
-  CHECK(beta != nullptr);
-  CHECK(v != nullptr);
-  CHECK_GT(x.rows(), 1);
-  CHECK_EQ(x.rows(), v->rows());
+  ABSL_CHECK(beta != nullptr);
+  ABSL_CHECK(v != nullptr);
+  ABSL_CHECK_GT(x.rows(), 1);
+  ABSL_CHECK_EQ(x.rows(), v->rows());
 
   using std::fpclassify;
 

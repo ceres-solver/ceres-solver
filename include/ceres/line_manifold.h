@@ -34,7 +34,7 @@
 
 #include <Eigen/Core>
 
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
 #include "ceres/internal/householder_vector.h"
@@ -125,11 +125,11 @@ LineManifold<AmbientSpaceDimension>::LineManifold()
 template <int AmbientSpaceDimension>
 LineManifold<AmbientSpaceDimension>::LineManifold(int size) : size_{size} {
   if (AmbientSpaceDimension != Eigen::Dynamic) {
-    CHECK_EQ(AmbientSpaceDimension, size)
+    ABSL_CHECK_EQ(AmbientSpaceDimension, size)
         << "Specified size by template parameter differs from the supplied "
            "one.";
   } else {
-    CHECK_GT(size_, 1)
+    ABSL_CHECK_GT(size_, 1)
         << "The size of the manifold needs to be greater than 1.";
   }
 }

@@ -93,7 +93,7 @@
 #include <utility>
 #include <vector>
 
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/cost_function.h"
 #include "ceres/dynamic_cost_function_to_functor.h"
 #include "ceres/internal/parameter_dims.h"
@@ -111,26 +111,28 @@ class CostFunctionToFunctor {
   // Takes ownership of cost_function.
   explicit CostFunctionToFunctor(std::unique_ptr<CostFunction> cost_function)
       : cost_functor_(std::move(cost_function)) {
-    CHECK(cost_functor_.function() != nullptr);
-    CHECK(kNumResiduals > 0 || kNumResiduals == DYNAMIC);
+    ABSL_CHECK(cost_functor_.function() != nullptr);
+    ABSL_CHECK(kNumResiduals > 0 || kNumResiduals == DYNAMIC);
 
     const std::vector<int32_t>& parameter_block_sizes =
         cost_functor_.function()->parameter_block_sizes();
     const int num_parameter_blocks = ParameterDims::kNumParameterBlocks;
-    CHECK_EQ(static_cast<int>(parameter_block_sizes.size()),
-             num_parameter_blocks);
+    ABSL_CHECK_EQ(static_cast<int>(parameter_block_sizes.size()),
+                  num_parameter_blocks);
 
     if (parameter_block_sizes.size() == num_parameter_blocks) {
       for (int block = 0; block < num_parameter_blocks; ++block) {
-        CHECK_EQ(ParameterDims::GetDim(block), parameter_block_sizes[block])
+        ABSL_CHECK_EQ(ParameterDims::GetDim(block),
+                      parameter_block_sizes[block])
             << "Parameter block size mismatch. The specified static parameter "
                "block dimension does not match the one from the cost function.";
       }
     }
 
-    CHECK_EQ(accumulate(
-                 parameter_block_sizes.begin(), parameter_block_sizes.end(), 0),
-             ParameterDims::kNumParameters);
+    ABSL_CHECK_EQ(
+        accumulate(
+            parameter_block_sizes.begin(), parameter_block_sizes.end(), 0),
+        ParameterDims::kNumParameters);
   }
 
   template <typename T, typename... Ts>

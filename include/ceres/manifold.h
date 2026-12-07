@@ -35,7 +35,7 @@
 #include <algorithm>
 #include <vector>
 
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
 #include "ceres/types.h"
@@ -244,11 +244,11 @@ class EuclideanManifold final : public Manifold {
 
   explicit EuclideanManifold(int size = Size) : size_(size) {
     if constexpr (Size != ceres::DYNAMIC) {
-      CHECK_EQ(Size, size)
+      ABSL_CHECK_EQ(Size, size)
           << "Specified size by template parameter differs from the supplied "
              "one.";
     } else {
-      CHECK_GE(size_, 0)
+      ABSL_CHECK_GE(size_, 0)
           << "The size of the manifold needs to be non-negative.";
     }
   }

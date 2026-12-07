@@ -49,7 +49,7 @@
 #include <cmath>
 #include <type_traits>
 
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/accurate_norm.h"
 #include "ceres/constants.h"
 #include "ceres/internal/euler_angles.h"  // IWYU pragma: export
@@ -799,7 +799,7 @@ template <typename Order, typename T>
 inline void UnitQuaternionRotatePoint(const T q[4],
                                       const T pt[3],
                                       T result[3]) {
-  DCHECK_NE(pt, result) << "Inplace rotation is not supported.";
+  ABSL_DCHECK_NE(pt, result) << "Inplace rotation is not supported.";
 
   // clang-format off
   T uv0 = q[Order::kY] * pt[2] - q[Order::kZ] * pt[1];
@@ -819,7 +819,7 @@ inline void UnitQuaternionRotatePoint(const T q[4],
 
 template <typename Order, typename T>
 inline void QuaternionRotatePoint(const T q[4], const T pt[3], T result[3]) {
-  DCHECK_NE(pt, result) << "Inplace rotation is not supported.";
+  ABSL_DCHECK_NE(pt, result) << "Inplace rotation is not supported.";
 
   // 'scale' is 1 / norm(q).
   const T scale =
@@ -836,8 +836,8 @@ inline void QuaternionRotatePoint(const T q[4], const T pt[3], T result[3]) {
 
 template <typename Order, typename T>
 inline void QuaternionProduct(const T z[4], const T w[4], T zw[4]) {
-  DCHECK_NE(z, zw) << "Inplace quaternion product is not supported.";
-  DCHECK_NE(w, zw) << "Inplace quaternion product is not supported.";
+  ABSL_DCHECK_NE(z, zw) << "Inplace quaternion product is not supported.";
+  ABSL_DCHECK_NE(w, zw) << "Inplace quaternion product is not supported.";
 
   // clang-format off
   zw[Order::kW] = z[Order::kW] * w[Order::kW] - z[Order::kX] * w[Order::kX] - z[Order::kY] * w[Order::kY] - z[Order::kZ] * w[Order::kZ];
@@ -858,8 +858,8 @@ inline void QuaternionConjugate(const T q[4], T z[4]) {
 // xy = x cross y;
 template <typename T>
 inline void CrossProduct(const T x[3], const T y[3], T x_cross_y[3]) {
-  DCHECK_NE(x, x_cross_y) << "Inplace cross product is not supported.";
-  DCHECK_NE(y, x_cross_y) << "Inplace cross product is not supported.";
+  ABSL_DCHECK_NE(x, x_cross_y) << "Inplace cross product is not supported.";
+  ABSL_DCHECK_NE(y, x_cross_y) << "Inplace cross product is not supported.";
 
   x_cross_y[0] = x[1] * y[2] - x[2] * y[1];
   x_cross_y[1] = x[2] * y[0] - x[0] * y[2];

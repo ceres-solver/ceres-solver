@@ -132,7 +132,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/internal/autodiff.h"
 #include "ceres/internal/variadic_evaluate.h"
 #include "ceres/sized_cost_function.h"
@@ -262,7 +262,7 @@ class AutoDiffCostFunction final
     if constexpr (kNumResiduals == DYNAMIC) {
       this->set_num_residuals(num_residuals);
     } else {
-      DCHECK_EQ(num_residuals, kNumResiduals);
+      ABSL_DCHECK_EQ(num_residuals, kNumResiduals);
     }
   }
 

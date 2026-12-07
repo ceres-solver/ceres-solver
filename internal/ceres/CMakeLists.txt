@@ -46,6 +46,7 @@ endif()
 unset(_Ceres_ABSL_LOG_FLAGS_TYPE)
 
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::algorithm_container)
+list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::check)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::core_headers)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::strings)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::str_format)
@@ -56,8 +57,8 @@ list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::flat_hash_set)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::inlined_vector)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::btree)
 
+list(APPEND CERES_LIBRARY_PUBLIC_DEPENDENCIES absl::absl_check)
 list(APPEND CERES_LIBRARY_PUBLIC_DEPENDENCIES absl::log)
-list(APPEND CERES_LIBRARY_PUBLIC_DEPENDENCIES absl::check)
 list(APPEND CERES_LIBRARY_PUBLIC_DEPENDENCIES absl::fixed_array)
 
 # Source files that contain public symbols and live in the ceres namespaces.

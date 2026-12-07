@@ -36,7 +36,7 @@
 #include <utility>
 
 #include "Eigen/Core"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/dynamic_autodiff_cost_function.h"
 #include "ceres/eigen.h"
 #include "ceres/first_order_function.h"
@@ -259,14 +259,14 @@ class AutoDiffFirstOrderFunction final : public FirstOrderFunction {
                   "parameters is differentiated in a single pass. Omit Stride "
                   "or use DYNAMIC.");
     if constexpr (kNumParameters == DYNAMIC) {
-      CHECK_GT(num_parameters, 0);
+      ABSL_CHECK_GT(num_parameters, 0);
       // The adapter refers to the functor on the heap, which moving this
       // object keeps in place.
       cost_function_ = std::make_unique<DynamicCostFunction>(*functor_);
       cost_function_->AddParameterBlock(num_parameters);
       cost_function_->SetNumResiduals(1);
     } else {
-      CHECK_EQ(num_parameters, kNumParameters);
+      ABSL_CHECK_EQ(num_parameters, kNumParameters);
     }
   }
 

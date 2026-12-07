@@ -46,7 +46,7 @@
 
 #include "Eigen/Dense"
 #include "absl/container/fixed_array.h"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/cost_function.h"
 #include "ceres/internal/variadic_evaluate.h"
 #include "ceres/numeric_diff_options.h"
@@ -79,7 +79,7 @@ struct NumericDiff {
     using Eigen::Matrix;
     using Eigen::RowMajor;
 
-    DCHECK(jacobian);
+    ABSL_DCHECK(jacobian);
 
     const int num_residuals_internal =
         (kNumResiduals != ceres::DYNAMIC ? kNumResiduals : num_residuals);

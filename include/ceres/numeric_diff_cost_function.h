@@ -167,7 +167,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/internal/array_selector.h"
 #include "ceres/internal/autodiff.h"
 #include "ceres/internal/numeric_diff.h"
@@ -196,7 +196,7 @@ class NumericDiffCostFunction final
                                 num_residuals,
                                 options) {
     if constexpr (kNumResiduals != DYNAMIC) {
-      DCHECK_EQ(num_residuals, kNumResiduals);
+      ABSL_DCHECK_EQ(num_residuals, kNumResiduals);
     }
   }
 
@@ -207,7 +207,7 @@ class NumericDiffCostFunction final
       : NumericDiffCostFunction(
             std::move(functor), TAKE_OWNERSHIP, num_residuals, options) {
     if constexpr (kNumResiduals != DYNAMIC) {
-      DCHECK_EQ(num_residuals, kNumResiduals);
+      ABSL_DCHECK_EQ(num_residuals, kNumResiduals);
     }
   }
 
@@ -294,7 +294,7 @@ class NumericDiffCostFunction final
     if constexpr (kNumResiduals == DYNAMIC) {
       this->set_num_residuals(num_residuals);
     } else {
-      DCHECK_EQ(num_residuals, kNumResiduals);
+      ABSL_DCHECK_EQ(num_residuals, kNumResiduals);
     }
   }
 

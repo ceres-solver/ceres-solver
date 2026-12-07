@@ -38,7 +38,7 @@
 
 #include "Eigen/Core"
 #include "absl/container/fixed_array.h"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/types.h"
 
 namespace ceres::internal {
@@ -64,10 +64,10 @@ template <typename T,
                num_elements <= max_num_elements_on_stack)>
 struct ArraySelector : std::array<T, num_elements> {
   EIGEN_STRONG_INLINE explicit ArraySelector(int s) {
-    DCHECK_EQ(s, num_elements);
+    ABSL_DCHECK_EQ(s, num_elements);
   }
   EIGEN_STRONG_INLINE ArraySelector(int s, const T& init) {
-    DCHECK_EQ(s, num_elements);
+    ABSL_DCHECK_EQ(s, num_elements);
     this->fill(init);
   }
 };
@@ -82,10 +82,10 @@ struct ArraySelector<T, num_elements, max_num_elements_on_stack, false>
       num_elements == DYNAMIC ? max_num_elements_on_stack : 0>;
 
   EIGEN_STRONG_INLINE explicit ArraySelector(int s) : Base(s) {
-    DCHECK(num_elements == DYNAMIC || s == num_elements);
+    ABSL_DCHECK(num_elements == DYNAMIC || s == num_elements);
   }
   EIGEN_STRONG_INLINE ArraySelector(int s, const T& init) : Base(s, init) {
-    DCHECK(num_elements == DYNAMIC || s == num_elements);
+    ABSL_DCHECK(num_elements == DYNAMIC || s == num_elements);
   }
 };
 

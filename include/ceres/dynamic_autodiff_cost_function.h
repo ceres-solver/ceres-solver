@@ -40,7 +40,7 @@
 #include <vector>
 
 #include "absl/container/fixed_array.h"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/dynamic_cost_function.h"
 #include "ceres/jet.h"
 #include "ceres/types.h"
@@ -129,7 +129,7 @@ class DynamicAutoDiffCostFunction final : public DynamicCostFunction {
   bool Evaluate(double const* const* parameters,
                 double* residuals,
                 double** jacobians) const override {
-    CHECK_GT(num_residuals(), 0)
+    ABSL_CHECK_GT(num_residuals(), 0)
         << "You must call DynamicAutoDiffCostFunction::SetNumResiduals() "
         << "before DynamicAutoDiffCostFunction::Evaluate().";
 

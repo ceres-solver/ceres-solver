@@ -36,7 +36,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/internal/export.h"
 
 namespace ceres {
@@ -174,7 +174,7 @@ class OrderedGroups {
   // there are no groups with one or more elements will result in a
   // crash.
   int MinNonZeroGroup() const {
-    CHECK_NE(NumGroups(), 0);
+    ABSL_CHECK_NE(NumGroups(), 0);
     return group_to_elements_.begin()->first;
   }
 

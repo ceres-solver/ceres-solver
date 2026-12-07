@@ -60,9 +60,11 @@ Backward Incompatible API Changes
 ---------------------------------
 
 #. ``glog``, ``gflags``, and ``MINIGLOG`` have been removed and replaced by
-   `Abseil <https://abseil.io/>`_ (version ``20260817.0`` or later).
-   `GoogleTest <https://github.com/google/googletest>`_ (version ``1.14.0`` or
-   later) is now required when ``BUILD_TESTING=ON``. (Sameer Agarwal, Reinhold
+   `Abseil <https://abseil.io/>`_ (version ``20260817.0`` or later). Public
+   headers use ``ABSL_CHECK*``/``ABSL_DCHECK*`` macros so they do not define
+   unprefixed ``CHECK``/``DCHECK`` macros in downstream code. `GoogleTest
+   <https://github.com/google/googletest>`_ (version ``1.14.0`` or later) is
+   now required when ``BUILD_TESTING=ON``. (Sameer Agarwal, Reinhold
    Gschweicher & Sergiu Deitsch)
 #. :class:`GradientProblem` and related classes now exclusively use
    ``std::unique_ptr`` instead of raw pointers for ownership transfer. (Sameer

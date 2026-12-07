@@ -147,7 +147,7 @@
 #include <utility>
 
 #include "Eigen/Core"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/internal/array_selector.h"
 #include "ceres/internal/integer_sequence_algorithm.h"
 #include "ceres/internal/variadic_evaluate.h"
@@ -184,10 +184,10 @@ namespace ceres::internal {
 // on entry (as guaranteed by Jet's default constructor).
 template <int N, int Offset, typename T, typename JetT>
 EIGEN_STRONG_INLINE void Make1stOrderPerturbation(const T* src, JetT* dst) {
-  DCHECK(src);
-  DCHECK(dst);
+  ABSL_DCHECK(src);
+  ABSL_DCHECK(dst);
   for (int i = 0; i < N; ++i) {
-    DCHECK(dst[i].v.isZero());
+    ABSL_DCHECK(dst[i].v.isZero());
     dst[i].a = src[i];
     dst[i].v[i + Offset] = T(1.0);
   }
@@ -213,7 +213,7 @@ EIGEN_STRONG_INLINE void Make1stOrderPerturbationsImpl(
 // dst. This is used to pick out the "vector" part of the extended y.
 template <typename JetT, typename T>
 EIGEN_STRONG_INLINE void Take0thOrderPart(int M, const JetT* src, T* dst) {
-  DCHECK(src);
+  ABSL_DCHECK(src);
   for (int i = 0; i < M; ++i) {
     dst[i] = src[i].a;
   }
@@ -225,8 +225,8 @@ template <int N0, int N, typename JetT, typename T>
 EIGEN_STRONG_INLINE void Take1stOrderPart(const int M,
                                           const JetT* src,
                                           T* dst) {
-  DCHECK(src);
-  DCHECK(dst);
+  ABSL_DCHECK(src);
+  ABSL_DCHECK(dst);
   for (int i = 0; i < M; ++i) {
     Eigen::Map<Eigen::Matrix<T, N, 1>>(dst + N * i, N) =
         src[i].v.template segment<N>(N0);
@@ -266,7 +266,7 @@ EIGEN_STRONG_INLINE bool AutoDifferentiate(const Functor& functor,
   using Parameters = typename ParameterDims::Parameters;
 
   if constexpr (kNumResiduals != DYNAMIC) {
-    DCHECK_EQ(kNumResiduals, dynamic_num_outputs);
+    ABSL_DCHECK_EQ(kNumResiduals, dynamic_num_outputs);
   }
 
   ArraySelector<JetT,
@@ -284,7 +284,7 @@ EIGEN_STRONG_INLINE bool AutoDifferentiate(const Functor& functor,
   // a compile-time constant for functors with fixed residuals.
   const int num_outputs =
       kNumResiduals == DYNAMIC ? dynamic_num_outputs : kNumResiduals;
-  DCHECK_GT(num_outputs, 0);
+  ABSL_DCHECK_GT(num_outputs, 0);
 
   ArraySelector<JetT, kNumResiduals, CERES_AUTODIFF_MAX_RESIDUALS_ON_STACK>
       residuals_as_jets(

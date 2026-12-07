@@ -36,7 +36,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/first_order_function.h"
 #include "ceres/internal/array_selector.h"
 #include "ceres/internal/autodiff.h"
@@ -166,7 +166,7 @@ class NumericDiffFirstOrderFunction final : public FirstOrderFunction {
       : NumericDiffFirstOrderFunction(
             std::move(functor), ownership, num_parameters, options) {
     if constexpr (kNumParameters != DYNAMIC) {
-      DCHECK_EQ(num_parameters, kNumParameters);
+      ABSL_DCHECK_EQ(num_parameters, kNumParameters);
     }
   }
 
@@ -243,9 +243,9 @@ class NumericDiffFirstOrderFunction final : public FirstOrderFunction {
         ownership_(ownership),
         options_(options) {
     if constexpr (kNumParameters == DYNAMIC) {
-      DCHECK_GT(num_parameters, 0);
+      ABSL_DCHECK_GT(num_parameters, 0);
     } else {
-      DCHECK_EQ(num_parameters, kNumParameters);
+      ABSL_DCHECK_EQ(num_parameters, kNumParameters);
     }
   }
 

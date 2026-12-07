@@ -34,7 +34,7 @@
 #include <vector>
 
 #include "Eigen/Core"
-#include "absl/log/check.h"
+#include "absl/log/absl_check.h"
 #include "ceres/cost_function.h"
 
 namespace ceres {
@@ -99,16 +99,16 @@ class TinySolverCostFunctionAdapter {
 
   explicit TinySolverCostFunctionAdapter(const CostFunction& cost_function)
       : cost_function_(cost_function) {
-    CHECK_EQ(cost_function_.parameter_block_sizes().size(), 1)
+    ABSL_CHECK_EQ(cost_function_.parameter_block_sizes().size(), 1)
         << "Only CostFunctions with exactly one parameter block are allowed.";
 
     const int parameter_block_size = cost_function_.parameter_block_sizes()[0];
     if (NUM_PARAMETERS == Eigen::Dynamic || NUM_RESIDUALS == Eigen::Dynamic) {
       if (NUM_RESIDUALS != Eigen::Dynamic) {
-        CHECK_EQ(cost_function_.num_residuals(), NUM_RESIDUALS);
+        ABSL_CHECK_EQ(cost_function_.num_residuals(), NUM_RESIDUALS);
       }
       if (NUM_PARAMETERS != Eigen::Dynamic) {
-        CHECK_EQ(parameter_block_size, NUM_PARAMETERS);
+        ABSL_CHECK_EQ(parameter_block_size, NUM_PARAMETERS);
       }
 
       row_major_jacobian_.resize(cost_function_.num_residuals(),
