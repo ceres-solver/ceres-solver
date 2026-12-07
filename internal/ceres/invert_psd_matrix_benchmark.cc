@@ -76,11 +76,7 @@ static void BenchmarkDynamicallyInvertPSDMatrix(benchmark::State& state) {
   }
 }
 
-BENCHMARK(BenchmarkDynamicallyInvertPSDMatrix)->Apply([](auto* benchmark) {
-  for (int i = 1; i < 13; ++i) {
-    benchmark->Args({i});
-  }
-});
+BENCHMARK(BenchmarkDynamicallyInvertPSDMatrix)->DenseRange(1, 12);
 
 }  // namespace ceres::internal
 

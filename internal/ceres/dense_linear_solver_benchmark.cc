@@ -54,6 +54,10 @@ static void BM_DenseSolver(benchmark::State& state) {
   ContextImpl context;
   options.context = &context;
   auto solver = LinearSolver::Create(options);
+  if (solver == nullptr) {
+    state.SkipWithError("LinearSolver::Create returned nullptr.");
+    return;
+  }
 
   LinearSolver::PerSolveOptions per_solve_options;
   Eigen::VectorXd diagonal = Eigen::VectorXd::Ones(num_cols) * 100;
@@ -84,23 +88,25 @@ const auto MatrixSizes = [](auto* b) {
   b->Args({800, 25});
 };
 
-BENCHMARK_TEMPLATE2(BM_DenseSolver, ceres::EIGEN, ceres::DENSE_QR)
+BENCHMARK_TEMPLATE(BM_DenseSolver, ceres::EIGEN, ceres::DENSE_QR)
     ->Apply(MatrixSizes);
-BENCHMARK_TEMPLATE2(BM_DenseSolver, ceres::EIGEN, ceres::DENSE_NORMAL_CHOLESKY)
+BENCHMARK_TEMPLATE(BM_DenseSolver, ceres::EIGEN, ceres::DENSE_NORMAL_CHOLESKY)
     ->Apply(MatrixSizes);
 
 #ifndef CERES_NO_LAPACK
-BENCHMARK_TEMPLATE2(BM_DenseSolver, ceres::LAPACK, ceres::DENSE_QR)
+BENCHMARK_TEMPLATE(BM_DenseSolver, ceres::LAPACK, ceres::DENSE_QR)
     ->Apply(MatrixSizes);
-BENCHMARK_TEMPLATE2(BM_DenseSolver, ceres::LAPACK, ceres::DENSE_NORMAL_CHOLESKY)
+BENCHMARK_TEMPLATE(BM_DenseSolver, ceres::LAPACK, ceres::DENSE_NORMAL_CHOLESKY)
     ->Apply(MatrixSizes);
 #endif  // CERES_NO_LAPACK
 
 #ifndef CERES_NO_CUDA
-BENCHMARK_TEMPLATE2(BM_DenseSolver, ceres::CUDA, ceres::DENSE_NORMAL_CHOLESKY)
-    ->Apply(MatrixSizes);
-BENCHMARK_TEMPLATE2(BM_DenseSolver, ceres::CUDA, ceres::DENSE_QR)
-    ->Apply(MatrixSizes);
+BENCHMARK_TEMPLATE(BM_DenseSolver, ceres::CUDA, ceres::DENSE_NORMAL_CHOLESKY)
+    ->Apply(MatrixSizes)
+    ->UseRealTime();
+BENCHMARK_TEMPLATE(BM_DenseSolver, ceres::CUDA, ceres::DENSE_QR)
+    ->Apply(MatrixSizes)
+    ->UseRealTime();
 #endif  // CERES_NO_CUDA
 
 }  // namespace ceres::internal

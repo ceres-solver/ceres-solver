@@ -78,21 +78,20 @@ static void BM_BlockSparseRightMultiplyAndAccumulateBA(
   Vector y(jacobian->num_rows());
   x.setRandom();
   y.setRandom();
-  double sum = 0;
   for (auto _ : state) {
     jacobian->RightMultiplyAndAccumulate(
         x.data(), y.data(), &context, num_threads);
-    sum += y.norm();
+    // Prevent dead-code elimination without paying for an in-loop O(N) norm.
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(y.norm(), 0.0);
 }
 
 BENCHMARK(BM_BlockSparseRightMultiplyAndAccumulateBA)
-    ->Arg(1)
-    ->Arg(2)
-    ->Arg(4)
-    ->Arg(8)
-    ->Arg(16);
+    ->RangeMultiplier(2)
+    ->Range(1, 16)
+    ->UseRealTime();
 
 static void BM_BlockSparseRightMultiplyAndAccumulateUnstructured(
     benchmark::State& state) {
@@ -116,21 +115,20 @@ static void BM_BlockSparseRightMultiplyAndAccumulateUnstructured(
   Vector y(jacobian->num_rows());
   x.setRandom();
   y.setRandom();
-  double sum = 0;
   for (auto _ : state) {
     jacobian->RightMultiplyAndAccumulate(
         x.data(), y.data(), &context, num_threads);
-    sum += y.norm();
+    // Prevent dead-code elimination without paying for an in-loop O(N) norm.
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(y.norm(), 0.0);
 }
 
 BENCHMARK(BM_BlockSparseRightMultiplyAndAccumulateUnstructured)
-    ->Arg(1)
-    ->Arg(2)
-    ->Arg(4)
-    ->Arg(8)
-    ->Arg(16);
+    ->RangeMultiplier(2)
+    ->Range(1, 16)
+    ->UseRealTime();
 
 static void BM_BlockSparseLeftMultiplyAndAccumulateBA(benchmark::State& state) {
   std::mt19937 prng;
@@ -140,12 +138,12 @@ static void BM_BlockSparseLeftMultiplyAndAccumulateBA(benchmark::State& state) {
   Vector y(jacobian->num_cols());
   x.setRandom();
   y.setRandom();
-  double sum = 0;
   for (auto _ : state) {
     jacobian->LeftMultiplyAndAccumulate(x.data(), y.data());
-    sum += y.norm();
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(y.norm(), 0.0);
 }
 
 BENCHMARK(BM_BlockSparseLeftMultiplyAndAccumulateBA);
@@ -167,12 +165,12 @@ static void BM_BlockSparseLeftMultiplyAndAccumulateUnstructured(
   Vector y(jacobian->num_cols());
   x.setRandom();
   y.setRandom();
-  double sum = 0;
   for (auto _ : state) {
     jacobian->LeftMultiplyAndAccumulate(x.data(), y.data());
-    sum += y.norm();
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(y.norm(), 0.0);
 }
 
 BENCHMARK(BM_BlockSparseLeftMultiplyAndAccumulateUnstructured);
@@ -192,21 +190,20 @@ static void BM_CRSRightMultiplyAndAccumulateBA(benchmark::State& state) {
   Vector y(jacobian->num_rows());
   x.setRandom();
   y.setRandom();
-  double sum = 0;
   for (auto _ : state) {
     jacobian->RightMultiplyAndAccumulate(
         x.data(), y.data(), &context, num_threads);
-    sum += y.norm();
+    // Prevent dead-code elimination without paying for an in-loop O(N) norm.
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(y.norm(), 0.0);
 }
 
 BENCHMARK(BM_CRSRightMultiplyAndAccumulateBA)
-    ->Arg(1)
-    ->Arg(2)
-    ->Arg(4)
-    ->Arg(8)
-    ->Arg(16);
+    ->RangeMultiplier(2)
+    ->Range(1, 16)
+    ->UseRealTime();
 
 static void BM_CRSRightMultiplyAndAccumulateUnstructured(
     benchmark::State& state) {
@@ -231,21 +228,20 @@ static void BM_CRSRightMultiplyAndAccumulateUnstructured(
   Vector y(jacobian->num_rows());
   x.setRandom();
   y.setRandom();
-  double sum = 0;
   for (auto _ : state) {
     jacobian->RightMultiplyAndAccumulate(
         x.data(), y.data(), &context, num_threads);
-    sum += y.norm();
+    // Prevent dead-code elimination without paying for an in-loop O(N) norm.
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(y.norm(), 0.0);
 }
 
 BENCHMARK(BM_CRSRightMultiplyAndAccumulateUnstructured)
-    ->Arg(1)
-    ->Arg(2)
-    ->Arg(4)
-    ->Arg(8)
-    ->Arg(16);
+    ->RangeMultiplier(2)
+    ->Range(1, 16)
+    ->UseRealTime();
 
 static void BM_CRSLeftMultiplyAndAccumulateBA(benchmark::State& state) {
   std::mt19937 prng;
@@ -258,13 +254,13 @@ static void BM_CRSLeftMultiplyAndAccumulateBA(benchmark::State& state) {
   Vector y(jacobian->num_cols());
   x.setRandom();
   y.setRandom();
-  double sum = 0;
   for (auto _ : state) {
     // This code gets timed
     jacobian->LeftMultiplyAndAccumulate(x.data(), y.data());
-    sum += y.norm();
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(y.norm(), 0.0);
 }
 
 BENCHMARK(BM_CRSLeftMultiplyAndAccumulateBA);
@@ -288,13 +284,13 @@ static void BM_CRSLeftMultiplyAndAccumulateUnstructured(
   Vector y(jacobian->num_cols());
   x.setRandom();
   y.setRandom();
-  double sum = 0;
   for (auto _ : state) {
     // This code gets timed
     jacobian->LeftMultiplyAndAccumulate(x.data(), y.data());
-    sum += y.norm();
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(y.norm(), 0.0);
 }
 
 BENCHMARK(BM_CRSLeftMultiplyAndAccumulateUnstructured);
@@ -306,7 +302,10 @@ static void BM_CudaRightMultiplyAndAccumulateBA(benchmark::State& state) {
       kNumCameras, kNumPoints, kCameraSize, kPointSize, kVisibility, prng);
   ContextImpl context;
   std::string message;
-  context.InitCuda(&message);
+  if (!context.InitCuda(&message)) {
+    state.SkipWithError(message);
+    return;
+  }
   auto jacobian_crs = jacobian->ToCompressedRowSparseMatrix();
   CudaSparseMatrix cuda_jacobian(&context, *jacobian_crs);
   CudaVector cuda_x(&context, 0);
@@ -319,16 +318,14 @@ static void BM_CudaRightMultiplyAndAccumulateBA(benchmark::State& state) {
 
   cuda_x.CopyFromCpu(x);
   cuda_y.CopyFromCpu(y);
-  double sum = 0;
   for (auto _ : state) {
     cuda_jacobian.RightMultiplyAndAccumulate(cuda_x, &cuda_y);
-    sum += cuda_y.Norm();
     CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(cuda_y.Norm(), 0.0);
 }
 
-BENCHMARK(BM_CudaRightMultiplyAndAccumulateBA);
+BENCHMARK(BM_CudaRightMultiplyAndAccumulateBA)->UseRealTime();
 
 static void BM_CudaRightMultiplyAndAccumulateUnstructured(
     benchmark::State& state) {
@@ -345,7 +342,10 @@ static void BM_CudaRightMultiplyAndAccumulateUnstructured(
   auto jacobian = BlockSparseMatrix::CreateRandomMatrix(options, prng);
   ContextImpl context;
   std::string message;
-  context.InitCuda(&message);
+  if (!context.InitCuda(&message)) {
+    state.SkipWithError(message);
+    return;
+  }
   auto jacobian_crs = jacobian->ToCompressedRowSparseMatrix();
   CudaSparseMatrix cuda_jacobian(&context, *jacobian_crs);
   CudaVector cuda_x(&context, 0);
@@ -358,16 +358,14 @@ static void BM_CudaRightMultiplyAndAccumulateUnstructured(
 
   cuda_x.CopyFromCpu(x);
   cuda_y.CopyFromCpu(y);
-  double sum = 0;
   for (auto _ : state) {
     cuda_jacobian.RightMultiplyAndAccumulate(cuda_x, &cuda_y);
-    sum += cuda_y.Norm();
     CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(cuda_y.Norm(), 0.0);
 }
 
-BENCHMARK(BM_CudaRightMultiplyAndAccumulateUnstructured);
+BENCHMARK(BM_CudaRightMultiplyAndAccumulateUnstructured)->UseRealTime();
 
 static void BM_CudaLeftMultiplyAndAccumulateBA(benchmark::State& state) {
   std::mt19937 prng;
@@ -375,7 +373,10 @@ static void BM_CudaLeftMultiplyAndAccumulateBA(benchmark::State& state) {
       kNumCameras, kNumPoints, kCameraSize, kPointSize, kVisibility, prng);
   ContextImpl context;
   std::string message;
-  context.InitCuda(&message);
+  if (!context.InitCuda(&message)) {
+    state.SkipWithError(message);
+    return;
+  }
   auto jacobian_crs = jacobian->ToCompressedRowSparseMatrix();
   CudaSparseMatrix cuda_jacobian(&context, *jacobian_crs);
   CudaVector cuda_x(&context, 0);
@@ -388,16 +389,14 @@ static void BM_CudaLeftMultiplyAndAccumulateBA(benchmark::State& state) {
 
   cuda_x.CopyFromCpu(x);
   cuda_y.CopyFromCpu(y);
-  double sum = 0;
   for (auto _ : state) {
     cuda_jacobian.LeftMultiplyAndAccumulate(cuda_x, &cuda_y);
-    sum += cuda_y.Norm();
     CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(cuda_y.Norm(), 0.0);
 }
 
-BENCHMARK(BM_CudaLeftMultiplyAndAccumulateBA);
+BENCHMARK(BM_CudaLeftMultiplyAndAccumulateBA)->UseRealTime();
 
 static void BM_CudaLeftMultiplyAndAccumulateUnstructured(
     benchmark::State& state) {
@@ -414,7 +413,10 @@ static void BM_CudaLeftMultiplyAndAccumulateUnstructured(
   auto jacobian = BlockSparseMatrix::CreateRandomMatrix(options, prng);
   ContextImpl context;
   std::string message;
-  context.InitCuda(&message);
+  if (!context.InitCuda(&message)) {
+    state.SkipWithError(message);
+    return;
+  }
   auto jacobian_crs = jacobian->ToCompressedRowSparseMatrix();
   CudaSparseMatrix cuda_jacobian(&context, *jacobian_crs);
   CudaVector cuda_x(&context, 0);
@@ -427,16 +429,14 @@ static void BM_CudaLeftMultiplyAndAccumulateUnstructured(
 
   cuda_x.CopyFromCpu(x);
   cuda_y.CopyFromCpu(y);
-  double sum = 0;
   for (auto _ : state) {
     cuda_jacobian.LeftMultiplyAndAccumulate(cuda_x, &cuda_y);
-    sum += cuda_y.Norm();
     CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(cuda_y.Norm(), 0.0);
 }
 
-BENCHMARK(BM_CudaLeftMultiplyAndAccumulateUnstructured);
+BENCHMARK(BM_CudaLeftMultiplyAndAccumulateUnstructured)->UseRealTime();
 
 #endif
 

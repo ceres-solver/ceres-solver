@@ -116,12 +116,14 @@ static void JetBenchmarkHelper(benchmark::State& state, const Function& func) {
   JetType out{};
   const int iterations = static_cast<int>(state.range(0));
   for (auto _ : state) {
+    out = JetType{};
     for (int i = 0; i < iterations; i++) {
       func(data, out);
       data.advance();
     }
+    benchmark::DoNotOptimize(out);
   }
-  benchmark::DoNotOptimize(out);
+  state.SetItemsProcessed(state.iterations() * iterations);
 }
 
 #define CERES_REGISTER_JET_BENCHMARK(Name) \

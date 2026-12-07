@@ -44,6 +44,11 @@ static void SetZero(benchmark::State& state) {
   Vector x = Vector::Random(kVectorSize);
   for (auto _ : state) {
     x.setZero();
+    // DoNotOptimize pins the pointer; ClobberMemory acts as a zero-instruction
+    // compiler barrier on the pointed-to buffer so repeated writes cannot be
+    // sunk or dead-code eliminated across iterations.
+    benchmark::DoNotOptimize(x.data());
+    benchmark::ClobberMemory();
   }
   CHECK_EQ(x.squaredNorm(), 0.);
 }
@@ -63,7 +68,8 @@ static void SetZeroParallel(benchmark::State& state) {
 }
 BENCHMARK(SetZeroParallel)
     ->RangeMultiplier(2)
-    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}})
+    ->UseRealTime();
 
 static void Negate(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -72,6 +78,8 @@ static void Negate(benchmark::State& state) {
 
   for (auto _ : state) {
     x = -x;
+    benchmark::DoNotOptimize(x.data());
+    benchmark::ClobberMemory();
   }
   CHECK((x - x_init).squaredNorm() == 0. || (x + x_init).squaredNorm() == 0);
 }
@@ -93,7 +101,8 @@ static void NegateParallel(benchmark::State& state) {
 }
 BENCHMARK(NegateParallel)
     ->RangeMultiplier(2)
-    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}})
+    ->UseRealTime();
 
 static void Assign(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -101,6 +110,8 @@ static void Assign(benchmark::State& state) {
   Vector y = Vector(kVectorSize);
   for (auto _ : state) {
     y.block(0, 0, kVectorSize, 1) = x.block(0, 0, kVectorSize, 1);
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
   CHECK_EQ((y - x).squaredNorm(), 0.);
 }
@@ -122,7 +133,8 @@ static void AssignParallel(benchmark::State& state) {
 }
 BENCHMARK(AssignParallel)
     ->RangeMultiplier(2)
-    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}})
+    ->UseRealTime();
 
 static void D2X(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -131,6 +143,8 @@ static void D2X(benchmark::State& state) {
   Vector y = Vector::Zero(kVectorSize);
   for (auto _ : state) {
     y = D.array().square() * x.array();
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
   }
   CHECK_GT(y.squaredNorm(), 0.);
 }
@@ -153,7 +167,8 @@ static void D2XParallel(benchmark::State& state) {
 }
 BENCHMARK(D2XParallel)
     ->RangeMultiplier(2)
-    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}})
+    ->UseRealTime();
 
 static void DivideSqrt(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -161,6 +176,8 @@ static void DivideSqrt(benchmark::State& state) {
   const double radius = 0.5;
   for (auto _ : state) {
     diagonal = (diagonal / radius).array().sqrt();
+    benchmark::DoNotOptimize(diagonal.data());
+    benchmark::ClobberMemory();
   }
   CHECK_GT(diagonal.squaredNorm(), 0.);
 }
@@ -182,7 +199,8 @@ static void DivideSqrtParallel(benchmark::State& state) {
 }
 BENCHMARK(DivideSqrtParallel)
     ->RangeMultiplier(2)
-    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}})
+    ->UseRealTime();
 
 static void Clamp(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -193,6 +211,8 @@ static void Clamp(benchmark::State& state) {
     for (int i = 0; i < kVectorSize; ++i) {
       diagonal[i] = std::min(std::max(diagonal[i], min), max);
     }
+    benchmark::DoNotOptimize(diagonal.data());
+    benchmark::ClobberMemory();
   }
   CHECK_LE(diagonal.maxCoeff(), 0.5);
   CHECK_GE(diagonal.minCoeff(), -0.5);
@@ -217,7 +237,8 @@ static void ClampParallel(benchmark::State& state) {
 }
 BENCHMARK(ClampParallel)
     ->RangeMultiplier(2)
-    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}})
+    ->UseRealTime();
 
 static void Norm(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -225,7 +246,12 @@ static void Norm(benchmark::State& state) {
 
   double total = 0.;
   for (auto _ : state) {
+    // ClobberMemory prevents the compiler from hoisting the read-only norm out
+    // of the timed loop.
+    benchmark::DoNotOptimize(x.data());
+    benchmark::ClobberMemory();
     total += x.norm();
+    benchmark::DoNotOptimize(total);
   }
   CHECK_GT(total, 0.);
 }
@@ -247,7 +273,8 @@ static void NormParallel(benchmark::State& state) {
 }
 BENCHMARK(NormParallel)
     ->RangeMultiplier(2)
-    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}})
+    ->UseRealTime();
 
 static void Dot(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -256,7 +283,13 @@ static void Dot(benchmark::State& state) {
 
   double total = 0.;
   for (auto _ : state) {
+    // ClobberMemory prevents the compiler from hoisting the read-only dot
+    // product out of the timed loop.
+    benchmark::DoNotOptimize(x.data());
+    benchmark::DoNotOptimize(y.data());
+    benchmark::ClobberMemory();
     total += x.dot(y);
+    benchmark::DoNotOptimize(total);
   }
   CHECK_NE(total, 0.);
 }
@@ -279,7 +312,8 @@ static void DotParallel(benchmark::State& state) {
 }
 BENCHMARK(DotParallel)
     ->RangeMultiplier(2)
-    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}})
+    ->UseRealTime();
 
 static void Axpby(benchmark::State& state) {
   const int kVectorSize = static_cast<int>(state.range(0));
@@ -291,6 +325,8 @@ static void Axpby(benchmark::State& state) {
 
   for (auto _ : state) {
     z = a * x + b * y;
+    benchmark::DoNotOptimize(z.data());
+    benchmark::ClobberMemory();
   }
   CHECK_GT(z.squaredNorm(), 0.);
 }
@@ -315,7 +351,8 @@ static void AxpbyParallel(benchmark::State& state) {
 }
 BENCHMARK(AxpbyParallel)
     ->RangeMultiplier(2)
-    ->Ranges({{1 << 7, 1 << 23}, {1, 16}});
+    ->Ranges({{1 << 7, 1 << 23}, {1, 16}})
+    ->UseRealTime();
 }  // namespace
 }  // namespace ceres::internal
 

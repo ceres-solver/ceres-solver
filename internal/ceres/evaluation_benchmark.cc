@@ -546,6 +546,9 @@ static void PMVRightMultiplyAndAccumulateFCuda(benchmark::State& state,
   auto matrix = view.matrix_f();
   for (auto _ : state) {
     matrix->RightMultiplyAndAccumulate(cuda_x, &cuda_y);
+    // Synchronize inside the timed loop so we measure GPU execution rather
+    // than asynchronous kernel-launch overhead.
+    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
   CHECK_GT(cuda_y.Norm(), 0.);
 }
@@ -572,6 +575,7 @@ static void PMVLeftMultiplyAndAccumulateFCuda(benchmark::State& state,
   auto matrix = view.matrix_f();
   for (auto _ : state) {
     matrix->LeftMultiplyAndAccumulate(cuda_x, &cuda_y);
+    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
   CHECK_GT(cuda_y.Norm(), 0.);
 }
@@ -598,6 +602,9 @@ static void PMVRightMultiplyAndAccumulateECuda(benchmark::State& state,
   auto matrix = view.matrix_e();
   for (auto _ : state) {
     matrix->RightMultiplyAndAccumulate(cuda_x, &cuda_y);
+    // Synchronize inside the timed loop so we measure GPU execution rather
+    // than asynchronous kernel-launch overhead.
+    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
   CHECK_GT(cuda_y.Norm(), 0.);
 }
@@ -624,6 +631,7 @@ static void PMVLeftMultiplyAndAccumulateECuda(benchmark::State& state,
   auto matrix = view.matrix_e();
   for (auto _ : state) {
     matrix->LeftMultiplyAndAccumulate(cuda_x, &cuda_y);
+    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
   CHECK_GT(cuda_y.Norm(), 0.);
 }
@@ -665,6 +673,7 @@ static void JacobianToCRSViewUpdate(benchmark::State& state,
   auto matrix = CudaBlockSparseCRSView(*jacobian, context);
   for (auto _ : state) {
     matrix.UpdateValues(*jacobian);
+    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
 }
 static void JacobianToCRSMatrixUpdate(benchmark::State& state,
@@ -764,13 +773,11 @@ static void JacobianRightMultiplyAndAccumulateCuda(benchmark::State& state,
 
   cuda_x.CopyFromCpu(x);
   cuda_y.CopyFromCpu(y);
-  double sum = 0;
   for (auto _ : state) {
     cuda_jacobian.RightMultiplyAndAccumulate(cuda_x, &cuda_y);
-    sum += cuda_y.Norm();
     CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(cuda_y.Norm(), 0.0);
 }
 
 static void JacobianLeftMultiplyAndAccumulateCuda(benchmark::State& state,
@@ -788,13 +795,11 @@ static void JacobianLeftMultiplyAndAccumulateCuda(benchmark::State& state,
 
   cuda_x.CopyFromCpu(x);
   cuda_y.CopyFromCpu(y);
-  double sum = 0;
   for (auto _ : state) {
     cuda_jacobian.LeftMultiplyAndAccumulate(cuda_x, &cuda_y);
-    sum += cuda_y.Norm();
     CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
   }
-  CHECK_NE(sum, 0.0);
+  CHECK_NE(cuda_y.Norm(), 0.0);
 }
 #endif
 
@@ -827,22 +832,18 @@ int main(int argc, char** argv) {
     const std::string name_residuals = "Residuals<" + path + ">";
     ::benchmark::RegisterBenchmark(
         name_residuals.c_str(), ceres::internal::Residuals, data, &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_jacobians = "ResidualsAndJacobian<" + path + ">";
     ::benchmark::RegisterBenchmark(name_jacobians.c_str(),
                                    ceres::internal::ResidualsAndJacobian,
                                    data,
                                    &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_jacobians_crs =
         "ResidualsAndJacobianCRS<" + path + ">";
@@ -850,11 +851,9 @@ int main(int argc, char** argv) {
                                    ceres::internal::ResidualsAndJacobianCRS,
                                    data,
                                    &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_gradient_and_jacobians =
         "ResidualsGradientAndJacobian<" + path + ">";
@@ -863,20 +862,16 @@ int main(int argc, char** argv) {
         ceres::internal::ResidualsGradientAndJacobian,
         data,
         &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_plus = "Plus<" + path + ">";
     ::benchmark::RegisterBenchmark(
         name_plus.c_str(), ceres::internal::Plus, data, &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_right_product =
         "JacobianRightMultiplyAndAccumulate<" + path + ">";
@@ -885,11 +880,9 @@ int main(int argc, char** argv) {
         ceres::internal::JacobianRightMultiplyAndAccumulate,
         data,
         &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_right_product_partitioned_f =
         "PMVRightMultiplyAndAccumulateF<" + path + ">";
@@ -898,11 +891,9 @@ int main(int argc, char** argv) {
         ceres::internal::PMVRightMultiplyAndAccumulateF,
         data,
         &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
 #ifndef CERES_NO_CUDA
     const std::string name_right_product_partitioned_f_cuda =
@@ -911,7 +902,8 @@ int main(int argc, char** argv) {
         name_right_product_partitioned_f_cuda.c_str(),
         ceres::internal::PMVRightMultiplyAndAccumulateFCuda,
         data,
-        &context);
+        &context)
+        ->UseRealTime();
 #endif
 
     const std::string name_right_product_partitioned_e =
@@ -921,11 +913,9 @@ int main(int argc, char** argv) {
         ceres::internal::PMVRightMultiplyAndAccumulateE,
         data,
         &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
 #ifndef CERES_NO_CUDA
     const std::string name_right_product_partitioned_e_cuda =
@@ -934,7 +924,8 @@ int main(int argc, char** argv) {
         name_right_product_partitioned_e_cuda.c_str(),
         ceres::internal::PMVRightMultiplyAndAccumulateECuda,
         data,
-        &context);
+        &context)
+        ->UseRealTime();
 #endif
 
     const std::string name_update_block_diagonal_ftf =
@@ -943,21 +934,17 @@ int main(int argc, char** argv) {
                                    ceres::internal::PMVUpdateBlockDiagonalFtF,
                                    data,
                                    &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_pse =
         "PSEPreconditionerRightMultiplyAndAccumulate<" + path + ">";
     ::benchmark::RegisterBenchmark(
         name_pse.c_str(), ceres::internal::PSEPreconditioner, data, &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_isc_no_diag =
         "ISCRightMultiplyAndAccumulate<" + path + ">";
@@ -965,11 +952,9 @@ int main(int argc, char** argv) {
                                    ceres::internal::ISCRightMultiplyNoDiag,
                                    data,
                                    &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_update_block_diagonal_ete =
         "PMVUpdateBlockDiagonalEtE<" + path + ">";
@@ -977,22 +962,18 @@ int main(int argc, char** argv) {
                                    ceres::internal::PMVUpdateBlockDiagonalEtE,
                                    data,
                                    &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
     const std::string name_isc_diag =
         "ISCRightMultiplyAndAccumulateDiag<" + path + ">";
     ::benchmark::RegisterBenchmark(name_isc_diag.c_str(),
                                    ceres::internal::ISCRightMultiplyDiag,
                                    data,
                                    &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
 #ifndef CERES_NO_CUDA
     const std::string name_right_product_cuda =
@@ -1002,7 +983,7 @@ int main(int argc, char** argv) {
         ceres::internal::JacobianRightMultiplyAndAccumulateCuda,
         data,
         &context)
-        ->Arg(1);
+        ->UseRealTime();
 #endif
 
     const std::string name_left_product =
@@ -1012,11 +993,9 @@ int main(int argc, char** argv) {
         ceres::internal::JacobianLeftMultiplyAndAccumulate,
         data,
         &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_left_product_partitioned_f =
         "PMVLeftMultiplyAndAccumulateF<" + path + ">";
@@ -1025,11 +1004,9 @@ int main(int argc, char** argv) {
         ceres::internal::PMVLeftMultiplyAndAccumulateF,
         data,
         &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
 #ifndef CERES_NO_CUDA
     const std::string name_left_product_partitioned_f_cuda =
@@ -1038,7 +1015,8 @@ int main(int argc, char** argv) {
         name_left_product_partitioned_f_cuda.c_str(),
         ceres::internal::PMVLeftMultiplyAndAccumulateFCuda,
         data,
-        &context);
+        &context)
+        ->UseRealTime();
 #endif
 
     const std::string name_left_product_partitioned_e =
@@ -1048,11 +1026,9 @@ int main(int argc, char** argv) {
         ceres::internal::PMVLeftMultiplyAndAccumulateE,
         data,
         &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
 #ifndef CERES_NO_CUDA
     const std::string name_left_product_partitioned_e_cuda =
@@ -1061,7 +1037,8 @@ int main(int argc, char** argv) {
         name_left_product_partitioned_e_cuda.c_str(),
         ceres::internal::PMVLeftMultiplyAndAccumulateECuda,
         data,
-        &context);
+        &context)
+        ->UseRealTime();
 #endif
 
 #ifndef CERES_NO_CUDA
@@ -1072,7 +1049,7 @@ int main(int argc, char** argv) {
         ceres::internal::JacobianLeftMultiplyAndAccumulateCuda,
         data,
         &context)
-        ->Arg(1);
+        ->UseRealTime();
 #endif
 
     const std::string name_squared_column_norm =
@@ -1081,22 +1058,18 @@ int main(int argc, char** argv) {
                                    ceres::internal::JacobianSquaredColumnNorm,
                                    data,
                                    &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_scale_columns = "JacobianScaleColumns<" + path + ">";
     ::benchmark::RegisterBenchmark(name_scale_columns.c_str(),
                                    ceres::internal::JacobianScaleColumns,
                                    data,
                                    &context)
-        ->Arg(1)
-        ->Arg(2)
-        ->Arg(4)
-        ->Arg(8)
-        ->Arg(16);
+        ->RangeMultiplier(2)
+        ->Range(1, 16)
+        ->UseRealTime();
 
     const std::string name_to_crs = "JacobianToCRS<" + path + ">";
     ::benchmark::RegisterBenchmark(
@@ -1106,24 +1079,28 @@ int main(int argc, char** argv) {
     ::benchmark::RegisterBenchmark(name_to_crs_view.c_str(),
                                    ceres::internal::JacobianToCRSView,
                                    data,
-                                   &context);
+                                   &context)
+        ->UseRealTime();
     const std::string name_to_crs_matrix = "JacobianToCRSMatrix<" + path + ">";
     ::benchmark::RegisterBenchmark(name_to_crs_matrix.c_str(),
                                    ceres::internal::JacobianToCRSMatrix,
                                    data,
-                                   &context);
+                                   &context)
+        ->UseRealTime();
     const std::string name_to_crs_view_update =
         "JacobianToCRSViewUpdate<" + path + ">";
     ::benchmark::RegisterBenchmark(name_to_crs_view_update.c_str(),
                                    ceres::internal::JacobianToCRSViewUpdate,
                                    data,
-                                   &context);
+                                   &context)
+        ->UseRealTime();
     const std::string name_to_crs_matrix_update =
         "JacobianToCRSMatrixUpdate<" + path + ">";
     ::benchmark::RegisterBenchmark(name_to_crs_matrix_update.c_str(),
                                    ceres::internal::JacobianToCRSMatrixUpdate,
                                    data,
-                                   &context);
+                                   &context)
+        ->UseRealTime();
 #endif
   }
   ::benchmark::RunSpecifiedBenchmarks();

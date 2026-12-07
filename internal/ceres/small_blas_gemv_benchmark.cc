@@ -66,20 +66,7 @@ class MatrixVectorMultiplyData {
   std::vector<double> c_;
 };
 
-// Helper function to generate the various matrix sizes for which we
-// run the benchmark.
-const auto MatrixSizeArguments = [](auto* benchmark) {
-  std::vector<int> rows = {1, 2, 3, 4, 6, 8};
-  std::vector<int> cols = {1, 2, 3, 4, 8, 12, 15};
-  for (int r : rows) {
-    for (int c : cols) {
-      benchmark->Args({r, c});
-    }
-  }
-};
-
-static void
-BM_MatrixVectorMultiply(benchmark::State & state) {
+static void BM_MatrixVectorMultiply(benchmark::State& state) {
   const int rows = state.range(0);
   const int cols = state.range(1);
   MatrixVectorMultiplyData data(rows, cols);
@@ -87,13 +74,17 @@ BM_MatrixVectorMultiply(benchmark::State & state) {
   int iter = 0;
   for (auto _ : state) {
     // A += B * C;
+    double* a = data.GetA(iter);
     internal::MatrixVectorMultiply<Eigen::Dynamic, Eigen::Dynamic, 1>(
-        data.GetB(iter), rows, cols, data.GetC(iter), data.GetA(iter));
+        data.GetB(iter), rows, cols, data.GetC(iter), a);
+    benchmark::DoNotOptimize(a);
+    benchmark::ClobberMemory();
     iter = (iter + 1) % num_elements;
   }
 }
 
-BENCHMARK(BM_MatrixVectorMultiply)->Apply(MatrixSizeArguments);
+BENCHMARK(BM_MatrixVectorMultiply)
+    ->ArgsProduct({{1, 2, 3, 4, 6, 8}, {1, 2, 3, 4, 8, 12, 15}});
 
 static void BM_MatrixTransposeVectorMultiply(benchmark::State& state) {
   const int rows = state.range(0);
@@ -102,13 +93,17 @@ static void BM_MatrixTransposeVectorMultiply(benchmark::State& state) {
   const int num_elements = data.num_elements();
   int iter = 0;
   for (auto _ : state) {
+    double* a = data.GetA(iter);
     internal::MatrixTransposeVectorMultiply<Eigen::Dynamic, Eigen::Dynamic, 1>(
-        data.GetB(iter), rows, cols, data.GetC(iter), data.GetA(iter));
+        data.GetB(iter), rows, cols, data.GetC(iter), a);
+    benchmark::DoNotOptimize(a);
+    benchmark::ClobberMemory();
     iter = (iter + 1) % num_elements;
   }
 }
 
-BENCHMARK(BM_MatrixTransposeVectorMultiply)->Apply(MatrixSizeArguments);
+BENCHMARK(BM_MatrixTransposeVectorMultiply)
+    ->ArgsProduct({{1, 2, 3, 4, 6, 8}, {1, 2, 3, 4, 8, 12, 15}});
 
 }  // namespace ceres
 

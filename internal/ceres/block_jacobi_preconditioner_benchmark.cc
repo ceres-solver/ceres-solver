@@ -74,11 +74,9 @@ static void BM_BlockSparseJacobiPreconditionerBA(benchmark::State& state) {
 }
 
 BENCHMARK(BM_BlockSparseJacobiPreconditionerBA)
-    ->Arg(1)
-    ->Arg(2)
-    ->Arg(4)
-    ->Arg(8)
-    ->Arg(16);
+    ->RangeMultiplier(2)
+    ->Range(1, 16)
+    ->UseRealTime();
 
 static void BM_BlockCRSJacobiPreconditionerBA(benchmark::State& state) {
   std::mt19937 prng;
@@ -100,11 +98,9 @@ static void BM_BlockCRSJacobiPreconditionerBA(benchmark::State& state) {
 }
 
 BENCHMARK(BM_BlockCRSJacobiPreconditionerBA)
-    ->Arg(1)
-    ->Arg(2)
-    ->Arg(4)
-    ->Arg(8)
-    ->Arg(16);
+    ->RangeMultiplier(2)
+    ->Range(1, 16)
+    ->UseRealTime();
 
 static void BM_BlockSparseJacobiPreconditionerUnstructured(
     benchmark::State& state) {
@@ -133,11 +129,9 @@ static void BM_BlockSparseJacobiPreconditionerUnstructured(
 }
 
 BENCHMARK(BM_BlockSparseJacobiPreconditionerUnstructured)
-    ->Arg(1)
-    ->Arg(2)
-    ->Arg(4)
-    ->Arg(8)
-    ->Arg(16);
+    ->RangeMultiplier(2)
+    ->Range(1, 16)
+    ->UseRealTime();
 
 static void BM_BlockCRSJacobiPreconditionerUnstructured(
     benchmark::State& state) {
@@ -166,11 +160,9 @@ static void BM_BlockCRSJacobiPreconditionerUnstructured(
   }
 }
 BENCHMARK(BM_BlockCRSJacobiPreconditionerUnstructured)
-    ->Arg(1)
-    ->Arg(2)
-    ->Arg(4)
-    ->Arg(8)
-    ->Arg(16);
+    ->RangeMultiplier(2)
+    ->Range(1, 16)
+    ->UseRealTime();
 
 }  // namespace ceres::internal
 

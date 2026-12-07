@@ -243,7 +243,8 @@ cc_test(
 # Build the benchmarks.
 BENCHMARK_COPTS = select({
     "@rules_cc//cc/compiler:clang": [
-        "-mllvm -inlinehint-threshold=1000000",
+        "-mllvm",
+        "-inlinehint-threshold=1000000",
         "-mno-outline",
     ],
     "//conditions:default": [],
@@ -251,7 +252,6 @@ BENCHMARK_COPTS = select({
 
 BENCHMARK_DEPS = [
     "//:ceres",
-    "//:test_util",
     "@abseil-cpp//absl/algorithm:container",
     "@eigen//:eigen",
     "@google_benchmark//:benchmark",
@@ -266,7 +266,6 @@ BENCHMARK_DEPS = [
     "autodiff_manifold_benchmark",
     "block_jacobi_preconditioner_benchmark",
     "dense_linear_solver_benchmark",
-    "evaluation_benchmark",
     "first_order_function_differentiation_benchmark",
     "invert_psd_matrix_benchmark",
     "jet_operator_benchmark",
@@ -277,6 +276,13 @@ BENCHMARK_DEPS = [
     "small_blas_gemv_benchmark",
     "spmv_benchmark",
 ]]
+
+cc_binary(
+    name = "evaluation_benchmark",
+    srcs = ["internal/ceres/evaluation_benchmark.cc"],
+    copts = BENCHMARK_COPTS,
+    deps = BENCHMARK_DEPS + ["//:test_util"],
+)
 
 cc_binary(
     name = "cost_function_differentiation_benchmark",

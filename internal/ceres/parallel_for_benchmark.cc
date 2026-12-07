@@ -50,7 +50,8 @@ static void SchedulerBenchmark(benchmark::State& state) {
   CHECK_EQ(x.squaredNorm(), 0.);
 }
 BENCHMARK(SchedulerBenchmark)
-    ->ArgsProduct({{128, 256, 1024, 4096}, {1, 2, 4, 8, 16}});
+    ->ArgsProduct({{128, 256, 1024, 4096}, {1, 2, 4, 8, 16}})
+    ->UseRealTime();
 
 }  // namespace ceres::internal
 
