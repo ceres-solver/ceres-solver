@@ -39,6 +39,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/container/flat_hash_map.h"
 #include "absl/log/check.h"
 #include "absl/strings/str_format.h"
 #include "ceres/evaluator.h"
@@ -75,10 +76,9 @@ bool CoordinateDescentMinimizer::Init(
   // Serialize the OrderedGroups into a vector of parameter block
   // offsets for parallel access.
 
-  // TODO(sameeragarwal): Investigate if parameter_block_index should be an
-  // ordered or an unordered container.
-  std::map<ParameterBlock*, int> parameter_block_index;
-  std::map<int, std::set<double*>> group_to_elements =
+  absl::flat_hash_map<ParameterBlock*, int> parameter_block_index;
+  parameter_block_index.reserve(ordering.NumElements());
+  const std::map<int, std::set<double*>>& group_to_elements =
       ordering.group_to_elements();
   for (const auto& g_t_e : group_to_elements) {
     const auto& elements = g_t_e.second;

@@ -39,7 +39,6 @@
 #include "ceres/event_logger.h"
 #include "ceres/graph.h"
 #include "ceres/graph_algorithms.h"
-#include "ceres/map_util.h"
 #include "ceres/parameter_block.h"
 #include "ceres/program.h"
 #include "ceres/residual_block.h"
@@ -58,7 +57,7 @@ int ComputeStableSchurOrdering(const Program& program,
       program.parameter_blocks();
   const auto& vertices = graph->vertices();
   for (auto* parameter_block : parameter_blocks) {
-    if (vertices.count(parameter_block) > 0) {
+    if (vertices.contains(parameter_block)) {
       ordering->push_back(parameter_block);
     }
   }

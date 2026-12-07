@@ -31,7 +31,6 @@
 
 #include "ceres/canonical_views_clustering.h"
 
-#include <ctime>
 #include <limits>
 #include <vector>
 
@@ -39,6 +38,8 @@
 #include "absl/container/flat_hash_set.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
 #include "ceres/graph.h"
 #include "ceres/internal/export.h"
 #include "ceres/map_util.h"
@@ -85,11 +86,11 @@ void ComputeCanonicalViewsClustering(
     const WeightedGraph<int>& graph,
     std::vector<int>* centers,
     IntMap* membership) {
-  time_t start_time = time(nullptr);
+  const absl::Time start_time = absl::Now();
   CanonicalViewsClustering cv;
   cv.ComputeClustering(options, graph, centers, membership);
   VLOG(2) << "Canonical views clustering time (secs): "
-          << time(nullptr) - start_time;
+          << absl::ToDoubleSeconds(absl::Now() - start_time);
 }
 
 // Implementation of CanonicalViewsClustering
@@ -142,6 +143,7 @@ void CanonicalViewsClustering::ComputeClustering(
 // weights.
 void CanonicalViewsClustering::FindValidViews(IntSet* valid_views) const {
   const IntSet& views = graph_->vertices();
+  valid_views->reserve(views.size());
   for (const auto& view : views) {
     if (graph_->VertexWeight(view) != WeightedGraph<int>::InvalidWeight()) {
       valid_views->insert(view);
@@ -205,6 +207,7 @@ void CanonicalViewsClustering::ComputeClusterMembership(
 
   // The i^th cluster has cluster id i.
   IntMap center_to_cluster_id;
+  center_to_cluster_id.reserve(centers.size());
   for (int i = 0; i < centers.size(); ++i) {
     center_to_cluster_id[centers[i]] = i;
   }
@@ -212,6 +215,7 @@ void CanonicalViewsClustering::ComputeClusterMembership(
   static constexpr int kInvalidClusterId = -1;
 
   const IntSet& views = graph_->vertices();
+  membership->reserve(views.size());
   for (const auto& view : views) {
     auto it = view_to_canonical_view_.find(view);
     int cluster_id = kInvalidClusterId;
@@ -219,7 +223,8 @@ void CanonicalViewsClustering::ComputeClusterMembership(
       cluster_id = FindOrDie(center_to_cluster_id, it->second);
     }
 
-    InsertOrDie(membership, view, cluster_id);
+    CHECK(membership->emplace(view, cluster_id).second)
+        << "duplicate key: " << view;
   }
 }
 

@@ -44,6 +44,8 @@
 #include "absl/container/flat_hash_set.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
 #include "ceres/block_random_access_sparse_matrix.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/canonical_views_clustering.h"
@@ -81,7 +83,7 @@ VisibilityBasedPreconditioner::VisibilityBasedPreconditioner(
   // Vector of camera block sizes
   blocks_ = Tail(bs.cols, bs.cols.size() - options_.elimination_groups[0]);
 
-  const time_t start_time = time(nullptr);
+  const absl::Time start_time = absl::Now();
   switch (options_.type) {
     case CLUSTER_JACOBI:
       ComputeClusterJacobiSparsity(bs);
@@ -92,11 +94,11 @@ VisibilityBasedPreconditioner::VisibilityBasedPreconditioner(
     default:
       LOG(FATAL) << "Unknown preconditioner type";
   }
-  const time_t structure_time = time(nullptr);
+  const absl::Time structure_time = absl::Now();
   InitStorage(bs);
-  const time_t storage_time = time(nullptr);
+  const absl::Time storage_time = absl::Now();
   InitEliminator(bs);
-  const time_t eliminator_time = time(nullptr);
+  const absl::Time eliminator_time = absl::Now();
 
   LinearSolver::Options sparse_cholesky_options;
   sparse_cholesky_options.sparse_linear_algebra_library_type =
@@ -106,11 +108,14 @@ VisibilityBasedPreconditioner::VisibilityBasedPreconditioner(
 
   sparse_cholesky_ = SparseCholesky::Create(sparse_cholesky_options);
 
-  const time_t init_time = time(nullptr);
-  VLOG(2) << "init time: " << init_time - start_time
-          << " structure time: " << structure_time - start_time
-          << " storage time:" << storage_time - structure_time
-          << " eliminator time: " << eliminator_time - storage_time;
+  const absl::Time init_time = absl::Now();
+  VLOG(2) << "init time: " << absl::ToDoubleSeconds(init_time - start_time)
+          << " structure time: "
+          << absl::ToDoubleSeconds(structure_time - start_time)
+          << " storage time:"
+          << absl::ToDoubleSeconds(storage_time - structure_time)
+          << " eliminator time: "
+          << absl::ToDoubleSeconds(eliminator_time - storage_time);
 }
 
 VisibilityBasedPreconditioner::~VisibilityBasedPreconditioner() = default;
@@ -126,6 +131,7 @@ void VisibilityBasedPreconditioner::ComputeClusterJacobiSparsity(
   CHECK_EQ(num_blocks_, visibility.size());
   ClusterCameras(visibility);
   cluster_pairs_.clear();
+  cluster_pairs_.reserve(num_clusters_);
   for (int i = 0; i < num_clusters_; ++i) {
     cluster_pairs_.insert(std::make_pair(i, i));
   }
@@ -321,7 +327,7 @@ void VisibilityBasedPreconditioner::InitEliminator(
 // Update the values of the preconditioner matrix and factorize it.
 bool VisibilityBasedPreconditioner::UpdateImpl(const BlockSparseMatrix& A,
                                                const double* D) {
-  const time_t start_time = time(nullptr);
+  const absl::Time start_time = absl::Now();
   const int num_rows = m_->num_rows();
   CHECK_GT(num_rows, 0);
 
@@ -360,7 +366,8 @@ bool VisibilityBasedPreconditioner::UpdateImpl(const BlockSparseMatrix& A,
     status = Factorize();
   }
 
-  VLOG(2) << "Compute time: " << time(nullptr) - start_time;
+  VLOG(2) << "Compute time: "
+          << absl::ToDoubleSeconds(absl::Now() - start_time);
   return (status == LinearSolverTerminationType::SUCCESS);
 }
 
@@ -446,7 +453,7 @@ bool VisibilityBasedPreconditioner::IsBlockPairInPreconditioner(
   if (cluster1 > cluster2) {
     std::swap(cluster1, cluster2);
   }
-  return (cluster_pairs_.count(std::make_pair(cluster1, cluster2)) > 0);
+  return cluster_pairs_.contains(std::make_pair(cluster1, cluster2));
 }
 
 bool VisibilityBasedPreconditioner::IsBlockPairOffDiagonal(
@@ -461,6 +468,7 @@ void VisibilityBasedPreconditioner::ForestToClusterPairs(
     absl::flat_hash_set<std::pair<int, int>>* cluster_pairs) const {
   CHECK(cluster_pairs != nullptr);
   cluster_pairs->clear();
+  cluster_pairs->reserve(2 * num_clusters_);
   const absl::flat_hash_set<int>& vertices = forest.vertices();
   CHECK_EQ(vertices.size(), num_clusters_);
 
@@ -545,6 +553,7 @@ void VisibilityBasedPreconditioner::FlattenMembershipMap(
   membership_vector->resize(num_blocks_, -1);
 
   absl::flat_hash_map<int, int> cluster_id_to_index;
+  cluster_id_to_index.reserve(num_clusters_);
   // Iterate over the cluster membership map and update the
   // cluster_membership_ vector assigning arbitrary cluster ids to
   // the few cameras that have not been clustered.
@@ -563,12 +572,11 @@ void VisibilityBasedPreconditioner::FlattenMembershipMap(
       cluster_id = camera_id % num_clusters_;
     }
 
-    const int index = FindWithDefault(
-        cluster_id_to_index, cluster_id, cluster_id_to_index.size());
-
-    if (index == cluster_id_to_index.size()) {
-      cluster_id_to_index[cluster_id] = index;
-    }
+    const int index =
+        cluster_id_to_index
+            .try_emplace(cluster_id,
+                         static_cast<int>(cluster_id_to_index.size()))
+            .first->second;
 
     CHECK_LT(index, num_clusters_);
     membership_vector->at(camera_id) = index;

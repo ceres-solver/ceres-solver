@@ -40,6 +40,7 @@
 #include <vector>
 
 #include "Eigen/SparseCore"
+#include "absl/container/flat_hash_map.h"
 #include "absl/strings/str_format.h"
 #include "ceres/internal/config.h"
 #include "ceres/internal/export.h"
@@ -253,7 +254,8 @@ bool ApplyOrdering(const ProblemImpl::ParameterMap& parameter_map,
       program->mutable_parameter_blocks();
   const std::map<int, std::set<double*>>& group_to_elements =
       ordering.group_to_elements();
-  std::map<int, int> group_to_index;
+  absl::flat_hash_map<int, int> group_to_index;
+  group_to_index.reserve(group_to_elements.size());
   int group_cursor = 0;
   for (const auto& p : group_to_elements) {
     group_to_index[p.first] = group_cursor;

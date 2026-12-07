@@ -110,7 +110,9 @@ int IndependentSetOrdering(const Graph<Vertex>& graph,
 
   // Mark all vertices white.
   absl::flat_hash_map<Vertex, char> vertex_color;
+  vertex_color.reserve(num_vertices);
   std::vector<Vertex> vertex_queue;
+  vertex_queue.reserve(num_vertices);
   for (const Vertex& vertex : vertices) {
     vertex_color[vertex] = kWhite;
     vertex_queue.push_back(vertex);
@@ -182,6 +184,7 @@ int StableIndependentSetOrdering(const Graph<Vertex>& graph,
 
   // Mark all vertices white.
   absl::flat_hash_map<Vertex, char> vertex_color;
+  vertex_color.reserve(num_vertices);
   for (const Vertex& vertex : vertices) {
     vertex_color[vertex] = kWhite;
   }
@@ -265,13 +268,14 @@ std::unique_ptr<WeightedGraph<Vertex>> Degree2MaximumSpanningForest(
 
   // Disjoint-set to keep track of the connected components in the
   // maximum spanning tree.
+  const absl::flat_hash_set<Vertex>& vertices = graph.vertices();
   absl::flat_hash_map<Vertex, Vertex> disjoint_set;
+  disjoint_set.reserve(vertices.size());
 
   // Sort of the edges in the graph in decreasing order of their
   // weight. Also add the vertices of the graph to the Maximum
   // Spanning Tree graph and set each vertex to be its own connected
   // component in the disjoint_set structure.
-  const absl::flat_hash_set<Vertex>& vertices = graph.vertices();
   for (const Vertex& vertex1 : vertices) {
     forest->AddVertex(vertex1, graph.VertexWeight(vertex1));
     disjoint_set[vertex1] = vertex1;

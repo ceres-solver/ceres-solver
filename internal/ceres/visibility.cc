@@ -32,7 +32,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <ctime>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -41,6 +40,8 @@
 #include "absl/container/flat_hash_map.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/time/clock.h"
+#include "absl/time/time.h"
 #include "ceres/block_structure.h"
 #include "ceres/graph.h"
 
@@ -75,7 +76,7 @@ void ComputeVisibility(const CompressedRowBlockStructure& block_structure,
 
 std::unique_ptr<WeightedGraph<int>> CreateSchurComplementGraph(
     const std::vector<absl::btree_set<int>>& visibility) {
-  const time_t start_time = time(nullptr);
+  const absl::Time start_time = absl::Now();
   // Compute the number of e_blocks/point blocks. Since the visibility
   // set for each e_block/camera contains the set of e_blocks/points
   // visible to it, we find the maximum across all visibility sets.
@@ -140,7 +141,8 @@ std::unique_ptr<WeightedGraph<int>> CreateSchurComplementGraph(
     graph->AddEdge(camera1, camera2, weight);
   }
 
-  VLOG(2) << "Schur complement graph time: " << (time(nullptr) - start_time);
+  VLOG(2) << "Schur complement graph time: "
+          << absl::ToDoubleSeconds(absl::Now() - start_time);
   return graph;
 }
 

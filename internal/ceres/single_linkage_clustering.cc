@@ -47,6 +47,7 @@ int ComputeSingleLinkageClustering(
 
   // Initially each vertex is in its own cluster.
   const absl::flat_hash_set<int>& vertices = graph.vertices();
+  membership->reserve(vertices.size());
   for (const int v : vertices) {
     (*membership)[v] = v;
   }

@@ -93,39 +93,6 @@ bool InsertIfNotPresent(
   return ret.second;
 }
 
-// Perform a lookup in a map or hash_map.
-// Same as above but the returned pointer is not const and can be used to change
-// the stored value.
-template <class Collection>
-typename Collection::value_type::second_type* FindOrNull(
-    Collection& collection,  // NOLINT
-    const typename Collection::value_type::first_type& key) {
-  typename Collection::iterator it = collection.find(key);
-  if (it == collection.end()) {
-    return 0;
-  }
-  return &it->second;
-}
-
-// Test to see if a set, map, hash_set or hash_map contains a particular key.
-// Returns true if the key is in the collection.
-template <class Collection, class Key>
-bool ContainsKey(const Collection& collection, const Key& key) {
-  typename Collection::const_iterator it = collection.find(key);
-  return it != collection.end();
-}
-
-// Inserts a new key/value into a map or hash_map.
-// Dies if the key is already present.
-template <class Collection>
-void InsertOrDie(Collection* const collection,
-                 const typename Collection::value_type::first_type& key,
-                 const typename Collection::value_type::second_type& data) {
-  using value_type = typename Collection::value_type;
-  CHECK(collection->insert(value_type(key, data)).second)
-      << "duplicate key: " << key;
-}
-
 }  // namespace ceres
 
 #endif  // CERES_INTERNAL_MAP_UTIL_H_
