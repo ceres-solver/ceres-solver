@@ -48,7 +48,9 @@ unset(_Ceres_ABSL_LOG_FLAGS_TYPE)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::algorithm_container)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::core_headers)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::strings)
+list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::str_format)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::time)
+list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::vlog_is_on)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::flat_hash_map)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::flat_hash_set)
 list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES absl::inlined_vector)
@@ -385,19 +387,29 @@ if (BUILD_TESTING)
               test_util.cc)
 
   target_include_directories(test_util PUBLIC ${Ceres_SOURCE_DIR}/internal)
-  target_link_libraries (test_util PUBLIC GTest::gmock absl::str_format
-    absl::span ceres_static)
+  target_link_libraries (test_util PUBLIC GTest::gmock absl::base
+    absl::str_format absl::span ceres_static)
   target_compile_definitions(test_util PUBLIC CERES_HAS_GTEST)
   target_compile_definitions(test_util PRIVATE
     CERES_TEST_DATA_DIR="${Ceres_SOURCE_DIR}/data")
 
   # GoogleTest built as part of Ceres provides the definition only to consumers
-  # of its installed package. Imported targets already provide it.
-  get_target_property(_Ceres_GTEST_TYPE GTest::gtest TYPE)
-  if (_Ceres_GTEST_TYPE STREQUAL SHARED_LIBRARY)
-    target_compile_definitions(test_util PUBLIC GTEST_LINKED_AS_SHARED_LIBRARY=1)
-  endif (_Ceres_GTEST_TYPE STREQUAL SHARED_LIBRARY)
-  unset(_Ceres_GTEST_TYPE)
+  # of its installed package. Imported targets already provide it. On MSVC,
+  # gmock and gmock_main compile gtest-all.cc directly without linking gtest,
+  # so propagate the definition on every non-imported shared GoogleTest target.
+  foreach (_Ceres_GTEST_TARGET IN ITEMS gtest gtest_main gmock gmock_main)
+    if (TARGET ${_Ceres_GTEST_TARGET})
+      get_target_property(_Ceres_GTEST_TYPE ${_Ceres_GTEST_TARGET} TYPE)
+      get_target_property(_Ceres_GTEST_IMPORTED ${_Ceres_GTEST_TARGET} IMPORTED)
+      if (_Ceres_GTEST_TYPE STREQUAL SHARED_LIBRARY AND NOT _Ceres_GTEST_IMPORTED)
+        target_compile_definitions(${_Ceres_GTEST_TARGET} INTERFACE
+          $<BUILD_INTERFACE:GTEST_LINKED_AS_SHARED_LIBRARY=1>)
+      endif()
+      unset(_Ceres_GTEST_TYPE)
+      unset(_Ceres_GTEST_IMPORTED)
+    endif()
+  endforeach()
+  unset(_Ceres_GTEST_TARGET)
 
   function (CERES_TEST NAME)
     add_executable(${NAME}_test ${NAME}_test.cc)

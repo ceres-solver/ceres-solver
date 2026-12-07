@@ -175,7 +175,7 @@ if (NOT Eigen3_FOUND)
 endif (NOT Eigen3_FOUND)
 unset (_Ceres_Eigen3_DIR)
 
-if (NOT EXISTS "${Ceres_SOURCE_DIR}/third_party/googletest/CMakeLists.txt")
+if (BUILD_TESTING AND NOT EXISTS "${Ceres_SOURCE_DIR}/third_party/googletest/CMakeLists.txt")
   find_package(GTest 1.14.0)
 endif()
 
@@ -216,8 +216,17 @@ if (EXISTS "${Ceres_SOURCE_DIR}/third_party/abseil-cpp/CMakeLists.txt")
   unset(version_param)
   # In the normal course of things, we would not need the following constraint.
   # However, if we do not set the standard, then std::basic_string_view is not
-  # available, which absl depends on and linking the test fails.
-  set(CMAKE_CXX_STANDARD 17)
+  # available, which absl depends on and linking the test fails. Preserve any
+  # user-specified standard >= 17 so Abseil's options.h matches downstream C++20+
+  # targets.
+  set(_Ceres_OVERRIDE_CXX_STANDARD FALSE)
+  if (NOT CMAKE_CXX_STANDARD OR CMAKE_CXX_STANDARD EQUAL 98 OR CMAKE_CXX_STANDARD LESS 17)
+    set(_Ceres_OVERRIDE_CXX_STANDARD TRUE)
+    if (DEFINED CMAKE_CXX_STANDARD)
+      set(_Ceres_PREV_CXX_STANDARD "${CMAKE_CXX_STANDARD}")
+    endif()
+    set(CMAKE_CXX_STANDARD 17)
+  endif()
   # Abseil does not handle symbol visibility correctly. As a workaround, we let it
   # expose all the symbols to avoid linker errors.
   set(CMAKE_CXX_VISIBILITY_PRESET default)
@@ -240,7 +249,15 @@ if (EXISTS "${Ceres_SOURCE_DIR}/third_party/abseil-cpp/CMakeLists.txt")
   set(absl_FOUND TRUE)
   ceres_register_found_package(absl)
 
-  unset(CMAKE_CXX_STANDARD)
+  if (_Ceres_OVERRIDE_CXX_STANDARD)
+    if (DEFINED _Ceres_PREV_CXX_STANDARD)
+      set(CMAKE_CXX_STANDARD "${_Ceres_PREV_CXX_STANDARD}")
+      unset(_Ceres_PREV_CXX_STANDARD)
+    else()
+      unset(CMAKE_CXX_STANDARD)
+    endif()
+  endif()
+  unset(_Ceres_OVERRIDE_CXX_STANDARD)
   unset(CMAKE_CXX_VISIBILITY_PRESET)
 
   set(CERES_USE_SYSTEM_ABSL NO)
