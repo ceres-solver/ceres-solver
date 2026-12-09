@@ -87,8 +87,7 @@ class ImplicitSchurComplementTest : public ::testing::Test {
     std::unique_ptr<SchurEliminatorBase> eliminator =
         SchurEliminatorBase::Create(options);
     ASSERT_NE(eliminator, nullptr);
-    const bool kFullRankETE = true;
-    eliminator->Init(num_eliminate_blocks_, kFullRankETE, bs);
+    eliminator->Init(num_eliminate_blocks_, bs);
 
     lhs->resize(num_schur_rows, num_schur_rows);
     rhs->resize(num_schur_rows);

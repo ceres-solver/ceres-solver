@@ -149,7 +149,7 @@ static void BM_SchurEliminatorEliminate(benchmark::State& state) {
   std::unique_ptr<SchurEliminatorBase> eliminator(
       SchurEliminatorBase::Create(linear_solver_options));
 
-  eliminator->Init(num_e_blocks, true, data.matrix().block_structure());
+  eliminator->Init(num_e_blocks, data.matrix().block_structure());
   for (auto _ : state) {
     eliminator->Eliminate(BlockSparseMatrixData(data.matrix()),
                           data.b().data(),
@@ -171,7 +171,7 @@ static void BM_SchurEliminatorBackSubstitute(benchmark::State& state) {
   std::unique_ptr<SchurEliminatorBase> eliminator(
       SchurEliminatorBase::Create(linear_solver_options));
 
-  eliminator->Init(num_e_blocks, true, data.matrix().block_structure());
+  eliminator->Init(num_e_blocks, data.matrix().block_structure());
   eliminator->Eliminate(BlockSparseMatrixData(data.matrix()),
                         data.b().data(),
                         data.diagonal().data(),
@@ -190,7 +190,7 @@ static void BM_SchurEliminatorForOneFBlockEliminate(benchmark::State& state) {
   const int num_e_blocks = state.range(0);
   BenchmarkData data(num_e_blocks);
   SchurEliminatorForOneFBlock<2, 3, 6> eliminator;
-  eliminator.Init(num_e_blocks, true, data.matrix().block_structure());
+  eliminator.Init(num_e_blocks, data.matrix().block_structure());
   for (auto _ : state) {
     eliminator.Eliminate(BlockSparseMatrixData(data.matrix()),
                          data.b().data(),
@@ -205,7 +205,7 @@ static void BM_SchurEliminatorForOneFBlockBackSubstitute(
   const int num_e_blocks = state.range(0);
   BenchmarkData data(num_e_blocks);
   SchurEliminatorForOneFBlock<2, 3, 6> eliminator;
-  eliminator.Init(num_e_blocks, true, data.matrix().block_structure());
+  eliminator.Init(num_e_blocks, data.matrix().block_structure());
   eliminator.Eliminate(BlockSparseMatrixData(data.matrix()),
                        data.b().data(),
                        data.diagonal().data(),

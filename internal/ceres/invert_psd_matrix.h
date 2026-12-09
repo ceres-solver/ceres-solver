@@ -33,49 +33,31 @@
 
 #include "Eigen/Core"
 #include "Eigen/Dense"
-#include "Eigen/SVD"
 #include "ceres/eigen.h"
 
 namespace ceres::internal {
 
-// Helper routine to compute the inverse or pseudo-inverse of a
-// symmetric positive semi-definite matrix.
-//
-// assume_full_rank controls whether a Cholesky factorization or an
-// Singular Value Decomposition is used to compute the inverse and the
-// pseudo-inverse respectively.
+// Helper routine to compute the inverse of a symmetric positive definite
+// matrix.
 //
 // The template parameter kSize can either be Eigen::Dynamic or a
 // positive integer equal to the number of rows of m.
 template <int kSize>
 typename EigenTypes<kSize, kSize>::Matrix InvertPSDMatrix(
-    const bool assume_full_rank,
     const typename EigenTypes<kSize, kSize>::Matrix& m) {
   using MType = typename EigenTypes<kSize, kSize>::Matrix;
-  const int size = m.rows();
 
-  // If the matrix can be assumed to be full rank, then if it is small
-  // (< 5) and fixed size, use Eigen's optimized inverse()
+  // For small fixed-size matrices (< 5), use Eigen's closed-form inverse()
   // implementation.
   //
   // https://eigen.tuxfamily.org/dox/group__TutorialLinearAlgebra.html#title3
-  if (assume_full_rank) {
-    if constexpr (kSize > 0 && kSize < 5) {
-      return m.inverse();
-    } else {
-      return m.template selfadjointView<Eigen::Upper>().llt().solve(
-          MType::Identity(size, size));
-    }
+  if constexpr (kSize > 0 && kSize < 5) {
+    return m.inverse();
+  } else {
+    const int size = m.rows();
+    return m.template selfadjointView<Eigen::Upper>().llt().solve(
+        MType::Identity(size, size));
   }
-
-  // For a thin SVD the number of columns of the matrix need to be dynamic.
-  using SVDMType = typename EigenTypes<kSize, Eigen::Dynamic>::Matrix;
-#if EIGEN_VERSION_AT_LEAST(5, 0, 0)
-  Eigen::JacobiSVD<SVDMType, Eigen::ComputeThinU | Eigen::ComputeThinV> svd(m);
-#else   // !EIGEN_VERSION_AT_LEAST(5, 0, 0)
-  Eigen::JacobiSVD<SVDMType> svd(m, Eigen::ComputeThinU | Eigen::ComputeThinV);
-#endif  // EIGEN_VERSION_AT_LEAST(5, 0, 0)
-  return svd.solve(MType::Identity(size, size));
 }
 
 }  // namespace ceres::internal

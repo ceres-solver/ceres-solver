@@ -176,14 +176,7 @@ class CERES_NO_EXPORT SchurEliminatorBase {
   // CompressedRowBlockStructure object passed to this method is the
   // same one (or is equivalent to) the one associated with the
   // BlockSparseMatrix objects below.
-  //
-  // assume_full_rank_ete controls how the eliminator inverts with the
-  // diagonal blocks corresponding to e blocks in A'A. If
-  // assume_full_rank_ete is true, then a Cholesky factorization is
-  // used to compute the inverse, otherwise a singular value
-  // decomposition is used to compute the pseudo inverse.
   virtual void Init(int num_eliminate_blocks,
-                    bool assume_full_rank_ete,
                     const CompressedRowBlockStructure* bs) = 0;
 
   // Compute the Schur complement system from the augmented linear
@@ -236,7 +229,6 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
   // SchurEliminatorBase Interface
   ~SchurEliminator() override;
   void Init(int num_eliminate_blocks,
-            bool assume_full_rank_ete,
             const CompressedRowBlockStructure* bs) final;
   void Eliminate(const BlockSparseMatrixData& A,
                  const double* b,
@@ -323,7 +315,6 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
   int num_threads_;
   ContextImpl* context_;
   int num_eliminate_blocks_;
-  bool assume_full_rank_ete_;
 
   // Block layout of the columns of the reduced linear system. Since
   // the f blocks can be of varying size, this vector stores the
@@ -384,9 +375,7 @@ template <int kRowBlockSize = Eigen::Dynamic,
 class CERES_NO_EXPORT SchurEliminatorForOneFBlock final
     : public SchurEliminatorBase {
  public:
-  // TODO(sameeragarwal) Find out why "assume_full_rank_ete" is not used here
   void Init(int num_eliminate_blocks,
-            bool /*assume_full_rank_ete*/,
             const CompressedRowBlockStructure* bs) override {
     CHECK_GT(num_eliminate_blocks, 0)
         << "SchurComplementSolver cannot be initialized with "

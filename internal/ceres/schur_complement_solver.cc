@@ -131,8 +131,7 @@ LinearSolver::Summary SchurComplementSolver::SolveImpl(
     }
 
     CHECK(eliminator_);
-    const bool kFullRankETE = true;
-    eliminator_->Init(num_eliminate_blocks, kFullRankETE, bs);
+    eliminator_->Init(num_eliminate_blocks, bs);
   }
 
   std::fill(x, x + A->num_cols(), 0.0);

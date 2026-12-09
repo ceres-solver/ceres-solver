@@ -147,8 +147,7 @@ class SchurEliminatorTest : public ::testing::Test {
 
     std::unique_ptr<SchurEliminatorBase> eliminator =
         SchurEliminatorBase::Create(options);
-    const bool kFullRankETE = true;
-    eliminator->Init(num_eliminate_blocks, kFullRankETE, A->block_structure());
+    eliminator->Init(num_eliminate_blocks, A->block_structure());
     eliminator->Eliminate(
         BlockSparseMatrixData(*A), b.get(), diagonal.data(), &lhs, rhs.data());
 
@@ -315,7 +314,7 @@ TEST(SchurEliminatorForOneFBlock, MatchesSchurEliminator) {
     linear_solver_options.context = &context;
     std::unique_ptr<SchurEliminatorBase> eliminator(
         SchurEliminatorBase::Create(linear_solver_options));
-    eliminator->Init(num_e_blocks, true, matrix.block_structure());
+    eliminator->Init(num_e_blocks, matrix.block_structure());
     eliminator->Eliminate(BlockSparseMatrixData(matrix),
                           b.data(),
                           diagonal.data(),
@@ -330,7 +329,7 @@ TEST(SchurEliminatorForOneFBlock, MatchesSchurEliminator) {
 
   {
     SchurEliminatorForOneFBlock<2, 3, 6> eliminator;
-    eliminator.Init(num_e_blocks, true, matrix.block_structure());
+    eliminator.Init(num_e_blocks, matrix.block_structure());
     eliminator.Eliminate(BlockSparseMatrixData(matrix),
                          b.data(),
                          diagonal.data(),

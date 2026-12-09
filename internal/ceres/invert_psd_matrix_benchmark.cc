@@ -41,10 +41,8 @@ void BenchmarkFixedSizedInvertPSDMatrix(benchmark::State& state) {
   input += input.transpose() + MatrixType::Identity();
 
   MatrixType output;
-  constexpr bool kAssumeFullRank = true;
   for (auto _ : state) {
-    benchmark::DoNotOptimize(
-        output = InvertPSDMatrix<kSize>(kAssumeFullRank, input));
+    benchmark::DoNotOptimize(output = InvertPSDMatrix<kSize>(input));
   }
 }
 
@@ -69,10 +67,8 @@ static void BenchmarkDynamicallyInvertPSDMatrix(benchmark::State& state) {
   input += input.transpose() + MatrixType::Identity(size, size);
 
   MatrixType output;
-  constexpr bool kAssumeFullRank = true;
   for (auto _ : state) {
-    benchmark::DoNotOptimize(
-        output = InvertPSDMatrix<Eigen::Dynamic>(kAssumeFullRank, input));
+    benchmark::DoNotOptimize(output = InvertPSDMatrix<Eigen::Dynamic>(input));
   }
 }
 
