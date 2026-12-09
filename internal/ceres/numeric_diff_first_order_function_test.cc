@@ -57,51 +57,62 @@ class QuadraticCostFunctor {
   double a_;
 };
 
-TEST(NumericDiffFirstOrderFunction, BilinearDifferentiationTestStatic) {
-  auto function = std::make_unique<
-      NumericDiffFirstOrderFunction<QuadraticCostFunctor, CENTRAL, 4>>(1.0);
-
+void ExpectBilinearDifferentiationIsCorrect(const FirstOrderFunction& function,
+                                            double tolerance) {
   double parameters[4] = {1.0, 2.0, 3.0, 4.0};
   double gradient[4];
   double cost;
 
-  function->Evaluate(parameters, &cost, nullptr);
+  EXPECT_TRUE(function.Evaluate(parameters, &cost, nullptr));
   EXPECT_EQ(cost, 13.0);
 
   cost = -1.0;
-  function->Evaluate(parameters, &cost, gradient);
-
+  EXPECT_TRUE(function.Evaluate(parameters, &cost, gradient));
   EXPECT_EQ(cost, 13.0);
 
-  const double kTolerance = 1e-9;
   EXPECT_THAT(
       gradient,
-      Pointwise(DoubleNear(kTolerance),
+      Pointwise(DoubleNear(tolerance),
                 {parameters[1], parameters[0], parameters[3], parameters[2]}));
+}
+
+TEST(NumericDiffFirstOrderFunction, BilinearDifferentiationTestStatic) {
+  auto function = std::make_unique<
+      NumericDiffFirstOrderFunction<QuadraticCostFunctor, CENTRAL, 4>>(1.0);
+  ExpectBilinearDifferentiationIsCorrect(*function, 1e-9);
 }
 
 TEST(NumericDiffFirstOrderFunction, BilinearDifferentiationTestDynamic) {
   auto function = std::make_unique<
       NumericDiffFirstOrderFunction<QuadraticCostFunctor, CENTRAL>>(
       std::make_unique<QuadraticCostFunctor>(1.0), 4);
+  ExpectBilinearDifferentiationIsCorrect(*function, 1e-9);
+}
 
-  double parameters[4] = {1.0, 2.0, 3.0, 4.0};
-  double gradient[4];
-  double cost;
+TEST(NumericDiffFirstOrderFunction, BilinearDifferentiationTestStaticForward) {
+  auto function = std::make_unique<
+      NumericDiffFirstOrderFunction<QuadraticCostFunctor, FORWARD, 4>>(1.0);
+  ExpectBilinearDifferentiationIsCorrect(*function, 1e-6);
+}
 
-  function->Evaluate(parameters, &cost, nullptr);
-  EXPECT_EQ(cost, 13.0);
+TEST(NumericDiffFirstOrderFunction, BilinearDifferentiationTestDynamicForward) {
+  auto function = std::make_unique<
+      NumericDiffFirstOrderFunction<QuadraticCostFunctor, FORWARD>>(
+      std::make_unique<QuadraticCostFunctor>(1.0), 4);
+  ExpectBilinearDifferentiationIsCorrect(*function, 1e-6);
+}
 
-  cost = -1.0;
-  function->Evaluate(parameters, &cost, gradient);
+TEST(NumericDiffFirstOrderFunction, BilinearDifferentiationTestStaticRidders) {
+  auto function = std::make_unique<
+      NumericDiffFirstOrderFunction<QuadraticCostFunctor, RIDDERS, 4>>(1.0);
+  ExpectBilinearDifferentiationIsCorrect(*function, 1e-9);
+}
 
-  EXPECT_EQ(cost, 13.0);
-
-  const double kTolerance = 1e-9;
-  EXPECT_THAT(
-      gradient,
-      Pointwise(DoubleNear(kTolerance),
-                {parameters[1], parameters[0], parameters[3], parameters[2]}));
+TEST(NumericDiffFirstOrderFunction, BilinearDifferentiationTestDynamicRidders) {
+  auto function = std::make_unique<
+      NumericDiffFirstOrderFunction<QuadraticCostFunctor, RIDDERS>>(
+      std::make_unique<QuadraticCostFunctor>(1.0), 4);
+  ExpectBilinearDifferentiationIsCorrect(*function, 1e-9);
 }
 
 TEST(NumericDiffFirstOrderFunction, OwnershipTest) {
