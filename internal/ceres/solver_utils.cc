@@ -46,9 +46,13 @@ namespace ceres::internal {
 constexpr char kVersion[] =
     // clang-format off
   CERES_VERSION_STRING "-eigen-("
+#ifdef EIGEN_VERSION_STRING
+  EIGEN_VERSION_STRING ")"
+#else
   CERES_SEMVER_VERSION(EIGEN_WORLD_VERSION,
                        EIGEN_MAJOR_VERSION,
                        EIGEN_MINOR_VERSION) ")"
+#endif
 
 #ifdef CERES_NO_LAPACK
   "-no_lapack"

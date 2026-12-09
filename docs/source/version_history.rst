@@ -155,6 +155,8 @@ Bug Fixes & Minor Changes
    (Matt Vitelli).
 #. Fix residual vector sizing during dense Cholesky iterative refinement.
    (RanaPriyansh)
+#. Fix the Eigen 5 version string reported by ``VersionString()``. (Sameer
+   Agarwal)
 #. Fix a round-off bug in inner iterations that could accept a slightly higher
    cost. (Sameer Agarwal)
 #. Forward ``relative_step_size`` to Ridders differentiation in
