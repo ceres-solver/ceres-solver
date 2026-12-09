@@ -167,8 +167,9 @@
 #include <type_traits>
 #include <utility>
 
-#include "absl/container/fixed_array.h"
 #include "absl/log/check.h"
+#include "ceres/internal/array_selector.h"
+#include "ceres/internal/autodiff.h"
 #include "ceres/internal/numeric_diff.h"
 #include "ceres/internal/parameter_dims.h"
 #include "ceres/internal/variadic_evaluate.h"
@@ -241,8 +242,6 @@ class NumericDiffCostFunction final
   bool Evaluate(double const* const* parameters,
                 double* residuals,
                 double** jacobians) const override {
-    using absl::FixedArray;
-
     using ParameterDims =
         typename SizedCostFunction<kNumResiduals, Ns...>::ParameterDims;
 
@@ -260,7 +259,10 @@ class NumericDiffCostFunction final
     }
 
     // Create a copy of the parameters which will get mutated.
-    FixedArray<double> parameters_copy(kNumParameters);
+    internal::ArraySelector<double,
+                            kNumParameters,
+                            CERES_AUTODIFF_MAX_PARAMETERS_ON_STACK>
+        parameters_copy(kNumParameters);
     std::array<double*, kNumParameterBlocks> parameters_reference_copy =
         ParameterDims::GetUnpackedParameters(parameters_copy.data());
 
