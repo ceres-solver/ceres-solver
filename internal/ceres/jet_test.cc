@@ -41,6 +41,7 @@
 
 #include "absl/strings/str_format.h"
 #include "absl/types/span.h"
+#include "ceres/internal/accurate_norm.h"
 #include "ceres/test_util.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"

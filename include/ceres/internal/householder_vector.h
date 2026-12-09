@@ -38,7 +38,7 @@
 
 #include "Eigen/Core"
 #include "absl/log/absl_check.h"
-#include "ceres/accurate_norm.h"
+#include "ceres/internal/accurate_norm.h"
 
 namespace ceres::internal {
 

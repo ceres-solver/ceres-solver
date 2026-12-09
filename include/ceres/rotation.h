@@ -50,8 +50,8 @@
 #include <type_traits>
 
 #include "absl/log/absl_check.h"
-#include "ceres/accurate_norm.h"
 #include "ceres/constants.h"
+#include "ceres/internal/accurate_norm.h"
 #include "ceres/internal/euler_angles.h"  // IWYU pragma: export
 
 namespace ceres {
@@ -399,6 +399,8 @@ inline void AngleAxisToQuaternion(const T* angle_axis, T* quaternion) {
 
   // For points not at the origin, the full conversion is numerically stable.
   if (internal::AnyExactlyNonZero(a0, a1, a2)) {
+    using internal::AccurateNorm;
+
     const T theta = AccurateNorm(a0, a1, a2);
     const T half_theta = theta * T(0.5);
     k = sin(half_theta) / theta;
@@ -428,6 +430,8 @@ inline void QuaternionToAngleAxis(const T* quaternion, T* angle_axis) {
   // For quaternions representing non-zero rotation, the conversion
   // is numerically stable.
   if (internal::AnyExactlyNonZero(q1, q2, q3)) {
+    using internal::AccurateNorm;
+
     const T sin_theta = AccurateNorm(q1, q2, q3);
     const T& cos_theta = quaternion[Order::kW];
 
@@ -529,6 +533,8 @@ void AngleAxisToRotationMatrix(
   static const T kOne = T(1.0);
   if (internal::AnyExactlyNonZero(
           angle_axis[0], angle_axis[1], angle_axis[2])) {
+    using internal::AccurateNorm;
+
     // We want to be careful to only evaluate the square root if the
     // norm of the angle_axis vector is greater than zero. Otherwise
     // we get a division by zero.
@@ -634,6 +640,7 @@ inline void RotationMatrixToEulerAngles(const T* R, T* euler) {
 template <typename EulerSystem, typename T, int row_stride, int col_stride>
 void RotationMatrixToEulerAngles(
     const MatrixAdapter<const T, row_stride, col_stride>& R, T* euler) {
+  using internal::AccurateNorm;
   using std::atan2;
 
   const auto [i, j, k] = EulerSystem::kAxes;
@@ -821,6 +828,8 @@ template <typename Order, typename T>
 inline void QuaternionRotatePoint(const T q[4], const T pt[3], T result[3]) {
   ABSL_DCHECK_NE(pt, result) << "Inplace rotation is not supported.";
 
+  using internal::AccurateRNorm;
+
   // 'scale' is 1 / norm(q).
   const T scale =
       AccurateRNorm(q[Order::kW], q[Order::kX], q[Order::kY], q[Order::kZ]);
@@ -880,6 +889,8 @@ inline void AngleAxisRotatePoint(const T angle_axis[3],
 
   if (internal::AnyExactlyNonZero(
           angle_axis[0], angle_axis[1], angle_axis[2])) {
+    using internal::AccurateNorm;
+
     // Away from zero, use the Rodrigues formula
     //
     //   result = pt costheta +

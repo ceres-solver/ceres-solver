@@ -31,6 +31,7 @@
 #include <array>
 
 #include "benchmark/benchmark.h"
+#include "ceres/internal/accurate_norm.h"
 #include "ceres/jet.h"
 
 namespace ceres {
@@ -648,7 +649,7 @@ static void AccurateNorm2(benchmark::State& state) {
   using JetType = Jet<double, JET_SIZE>;
   JetBenchmarkHelper<JET_SIZE>(
       state, [](const JetInputData<JetType>& d, JetType& out) {
-        out += AccurateNorm(d.a(), d.b());
+        out += internal::AccurateNorm(d.a(), d.b());
       });
 }
 CERES_REGISTER_JET_BENCHMARK(AccurateNorm2);
@@ -658,7 +659,7 @@ static void AccurateNorm3(benchmark::State& state) {
   using JetType = Jet<double, JET_SIZE>;
   JetBenchmarkHelper<JET_SIZE>(
       state, [](const JetInputData<JetType>& d, JetType& out) {
-        out += AccurateNorm(d.a(), d.b(), d.c());
+        out += internal::AccurateNorm(d.a(), d.b(), d.c());
       });
 }
 CERES_REGISTER_JET_BENCHMARK(AccurateNorm3);
@@ -668,7 +669,7 @@ static void AccurateRNorm2(benchmark::State& state) {
   using JetType = Jet<double, JET_SIZE>;
   JetBenchmarkHelper<JET_SIZE>(
       state, [](const JetInputData<JetType>& d, JetType& out) {
-        out += AccurateRNorm(d.a(), d.b());
+        out += internal::AccurateRNorm(d.a(), d.b());
       });
 }
 CERES_REGISTER_JET_BENCHMARK(AccurateRNorm2);
@@ -678,7 +679,7 @@ static void AccurateRNorm3(benchmark::State& state) {
   using JetType = Jet<double, JET_SIZE>;
   JetBenchmarkHelper<JET_SIZE>(
       state, [](const JetInputData<JetType>& d, JetType& out) {
-        out += AccurateRNorm(d.a(), d.b(), d.c());
+        out += internal::AccurateRNorm(d.a(), d.b(), d.c());
       });
 }
 CERES_REGISTER_JET_BENCHMARK(AccurateRNorm3);

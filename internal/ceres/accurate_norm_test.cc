@@ -28,7 +28,7 @@
 //
 // Author: sergiu.deitsch@gmail.com (Sergiu Deitsch)
 
-#include "ceres/accurate_norm.h"
+#include "ceres/internal/accurate_norm.h"
 
 #include <cfloat>
 #include <cmath>
@@ -46,7 +46,8 @@
 // The macro selecting the floating-point protection is an implementation
 // detail of the header and must not leak into the code that includes it.
 #if defined(CERES_HAS_FLOAT_CONTROL_PRAGMA)
-#error "ceres/accurate_norm.h must not define CERES_HAS_FLOAT_CONTROL_PRAGMA"
+#error \
+    "ceres/internal/accurate_norm.h must not define CERES_HAS_FLOAT_CONTROL_PRAGMA"
 #endif
 
 // The constant is computed using mpmath by the following shell command:
@@ -61,6 +62,8 @@ template <typename T>
 inline constexpr T kSqrt3(
     1.732050807568877293527446341505872366942805253810380628055806979L);
 
+using ::ceres::internal::AccurateNorm;
+using ::ceres::internal::AccurateRNorm;
 using ::testing::IsNan;
 
 // Matches if the argument is at most n floating-point values away from the
@@ -119,29 +122,28 @@ TEST(AccurateNorm, PromotesLvalueArguments) {
   double floating_point = 4.0;
   double zero = 0.0;
 
-  EXPECT_EQ(ceres::AccurateNorm(integer, floating_point, zero), 5.0);
-  EXPECT_EQ(ceres::AccurateRNorm(integer, floating_point, zero), 0.2);
+  EXPECT_EQ(AccurateNorm(integer, floating_point, zero), 5.0);
+  EXPECT_EQ(AccurateRNorm(integer, floating_point, zero), 0.2);
 }
 
 TEST(AccurateNorm, PromotesIntegralArgumentsOfTheSameType) {
-  static_assert(std::is_same_v<decltype(ceres::AccurateNorm(3, 4)), double>);
-  static_assert(std::is_same_v<decltype(ceres::AccurateNorm(3, 4, 0)), double>);
+  static_assert(std::is_same_v<decltype(AccurateNorm(3, 4)), double>);
+  static_assert(std::is_same_v<decltype(AccurateNorm(3, 4, 0)), double>);
   static_assert(
-      std::is_same_v<decltype(ceres::AccurateNorm(3.0F, 4.0F, 0.0F)), float>);
+      std::is_same_v<decltype(AccurateNorm(3.0F, 4.0F, 0.0F)), float>);
 
-  EXPECT_EQ(ceres::AccurateNorm(3, 4), 5.0);
-  EXPECT_EQ(ceres::AccurateNorm(3, 4, 0), 5.0);
+  EXPECT_EQ(AccurateNorm(3, 4), 5.0);
+  EXPECT_EQ(AccurateNorm(3, 4, 0), 5.0);
 }
 
 TEST(AccurateRNorm, PromotesIntegralArgumentsOfTheSameType) {
-  static_assert(std::is_same_v<decltype(ceres::AccurateRNorm(3, 4)), double>);
+  static_assert(std::is_same_v<decltype(AccurateRNorm(3, 4)), double>);
+  static_assert(std::is_same_v<decltype(AccurateRNorm(3, 4, 0)), double>);
   static_assert(
-      std::is_same_v<decltype(ceres::AccurateRNorm(3, 4, 0)), double>);
-  static_assert(
-      std::is_same_v<decltype(ceres::AccurateRNorm(3.0F, 4.0F, 0.0F)), float>);
+      std::is_same_v<decltype(AccurateRNorm(3.0F, 4.0F, 0.0F)), float>);
 
-  EXPECT_EQ(ceres::AccurateRNorm(3, 4), 0.2);
-  EXPECT_EQ(ceres::AccurateRNorm(3, 4, 0), 0.2);
+  EXPECT_EQ(AccurateRNorm(3, 4), 0.2);
+  EXPECT_EQ(AccurateRNorm(3, 4, 0), 0.2);
 }
 
 template <typename T>
@@ -166,104 +168,95 @@ TEST(AccurateNorm, ScaleIsRadixExponent) {
 TYPED_TEST(AccurateNormTest, Norm) {
   using Scalar = TypeParam;
 
-  EXPECT_THAT(ceres::AccurateNorm(this->kTiny, Scalar{0}),
+  EXPECT_THAT(AccurateNorm(this->kTiny, Scalar{0}), MaxNumUlp(this->kTiny, 0));
+  EXPECT_THAT(AccurateNorm(this->kTiny, Scalar{0}, Scalar{0}),
               MaxNumUlp(this->kTiny, 0));
-  EXPECT_THAT(ceres::AccurateNorm(this->kTiny, Scalar{0}, Scalar{0}),
-              MaxNumUlp(this->kTiny, 0));
-  EXPECT_THAT(ceres::AccurateNorm(Scalar{0}, this->kTiny),
-              MaxNumUlp(this->kTiny, 0));
-  EXPECT_THAT(ceres::AccurateNorm(Scalar{0}, Scalar{0}, this->kTiny),
+  EXPECT_THAT(AccurateNorm(Scalar{0}, this->kTiny), MaxNumUlp(this->kTiny, 0));
+  EXPECT_THAT(AccurateNorm(Scalar{0}, Scalar{0}, this->kTiny),
               MaxNumUlp(this->kTiny, 0));
 
-  EXPECT_THAT(ceres::AccurateNorm(this->kHuge, Scalar{0}),
+  EXPECT_THAT(AccurateNorm(this->kHuge, Scalar{0}), MaxNumUlp(this->kHuge, 0));
+  EXPECT_THAT(AccurateNorm(this->kHuge, Scalar{0}, Scalar{0}),
               MaxNumUlp(this->kHuge, 0));
-  EXPECT_THAT(ceres::AccurateNorm(this->kHuge, Scalar{0}, Scalar{0}),
-              MaxNumUlp(this->kHuge, 0));
-  EXPECT_THAT(ceres::AccurateNorm(Scalar{0}, this->kHuge),
-              MaxNumUlp(this->kHuge, 0));
-  EXPECT_THAT(ceres::AccurateNorm(Scalar{0}, Scalar{0}, this->kHuge),
+  EXPECT_THAT(AccurateNorm(Scalar{0}, this->kHuge), MaxNumUlp(this->kHuge, 0));
+  EXPECT_THAT(AccurateNorm(Scalar{0}, Scalar{0}, this->kHuge),
               MaxNumUlp(this->kHuge, 0));
 
-  EXPECT_THAT(ceres::AccurateNorm(this->kTiny, this->kTiny),
+  EXPECT_THAT(AccurateNorm(this->kTiny, this->kTiny),
               MaxNumUlp(this->kTiny * std::sqrt(Scalar{2}), 1));
 
-  EXPECT_THAT(ceres::AccurateNorm(Scalar{0}, Scalar{0}),
-              MaxNumUlp(Scalar{0}, 0));
+  EXPECT_THAT(AccurateNorm(Scalar{0}, Scalar{0}), MaxNumUlp(Scalar{0}, 0));
 
-  EXPECT_EQ(ceres::AccurateNorm(+std::numeric_limits<Scalar>::infinity(), 0),
+  EXPECT_EQ(AccurateNorm(+std::numeric_limits<Scalar>::infinity(), 0),
             std::numeric_limits<Scalar>::infinity());
-  EXPECT_EQ(ceres::AccurateNorm(-std::numeric_limits<Scalar>::infinity(), 0),
-            std::numeric_limits<Scalar>::infinity());
-
-  EXPECT_EQ(ceres::AccurateNorm(0, +std::numeric_limits<Scalar>::infinity()),
-            std::numeric_limits<Scalar>::infinity());
-  EXPECT_EQ(ceres::AccurateNorm(0, -std::numeric_limits<Scalar>::infinity()),
+  EXPECT_EQ(AccurateNorm(-std::numeric_limits<Scalar>::infinity(), 0),
             std::numeric_limits<Scalar>::infinity());
 
-  EXPECT_THAT(ceres::AccurateNorm(std::numeric_limits<Scalar>::quiet_NaN(), 0),
+  EXPECT_EQ(AccurateNorm(0, +std::numeric_limits<Scalar>::infinity()),
+            std::numeric_limits<Scalar>::infinity());
+  EXPECT_EQ(AccurateNorm(0, -std::numeric_limits<Scalar>::infinity()),
+            std::numeric_limits<Scalar>::infinity());
+
+  EXPECT_THAT(AccurateNorm(std::numeric_limits<Scalar>::quiet_NaN(), 0),
               IsNan());
-  EXPECT_THAT(ceres::AccurateNorm(0, std::numeric_limits<Scalar>::quiet_NaN()),
+  EXPECT_THAT(AccurateNorm(0, std::numeric_limits<Scalar>::quiet_NaN()),
               IsNan());
 }
 
 TYPED_TEST(AccurateNormTest, RNorm) {
   using Scalar = TypeParam;
 
-  EXPECT_THAT(ceres::AccurateRNorm(this->kTiny, Scalar{0}),
+  EXPECT_THAT(AccurateRNorm(this->kTiny, Scalar{0}),
               MaxNumUlp(1 / this->kTiny, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(this->kTiny, Scalar{0}, Scalar{0}),
+  EXPECT_THAT(AccurateRNorm(this->kTiny, Scalar{0}, Scalar{0}),
               MaxNumUlp(1 / this->kTiny, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(Scalar{0}, this->kTiny),
+  EXPECT_THAT(AccurateRNorm(Scalar{0}, this->kTiny),
               MaxNumUlp(1 / this->kTiny, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(Scalar{0}, Scalar{0}, this->kTiny),
+  EXPECT_THAT(AccurateRNorm(Scalar{0}, Scalar{0}, this->kTiny),
               MaxNumUlp(1 / this->kTiny, 0));
 
-  EXPECT_THAT(ceres::AccurateRNorm(this->kTiny, this->kTiny),
+  EXPECT_THAT(AccurateRNorm(this->kTiny, this->kTiny),
               MaxNumUlp(1 / (std::sqrt(Scalar{2}) * this->kTiny), 1));
 
   const auto tiny3 = std::sqrt(this->kTiny) / Scalar{3};
-  EXPECT_THAT(ceres::AccurateRNorm(tiny3, tiny3, tiny3),
+  EXPECT_THAT(AccurateRNorm(tiny3, tiny3, tiny3),
               MaxNumUlp(kSqrt3<Scalar> / std::sqrt(this->kTiny), 1));
 
   const auto tiny4 = std::sqrt(this->kTiny) / Scalar{4};
-  EXPECT_THAT(ceres::AccurateRNorm(tiny4, tiny4, tiny4, tiny4),
+  EXPECT_THAT(AccurateRNorm(tiny4, tiny4, tiny4, tiny4),
               MaxNumUlp(Scalar{2} / std::sqrt(this->kTiny), 1));
 
-  EXPECT_THAT(ceres::AccurateRNorm(this->kHuge, Scalar{0}),
+  EXPECT_THAT(AccurateRNorm(this->kHuge, Scalar{0}),
               MaxNumUlp(1 / this->kHuge, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(this->kHuge, Scalar{0}, Scalar{0}),
+  EXPECT_THAT(AccurateRNorm(this->kHuge, Scalar{0}, Scalar{0}),
               MaxNumUlp(1 / this->kHuge, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(Scalar{0}, this->kHuge),
+  EXPECT_THAT(AccurateRNorm(Scalar{0}, this->kHuge),
               MaxNumUlp(1 / this->kHuge, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(Scalar{0}, Scalar{0}, this->kHuge),
+  EXPECT_THAT(AccurateRNorm(Scalar{0}, Scalar{0}, this->kHuge),
               MaxNumUlp(1 / this->kHuge, 0));
 
-  EXPECT_THAT(ceres::AccurateRNorm(0, 0), IsNan());
+  EXPECT_THAT(AccurateRNorm(0, 0), IsNan());
 
   const auto large = std::sqrt(this->kHuge / 2);
-  EXPECT_THAT(ceres::AccurateRNorm(large, large),
+  EXPECT_THAT(AccurateRNorm(large, large),
               MaxNumUlp(1 / std::sqrt(this->kHuge), 1));
 
-  EXPECT_EQ(ceres::AccurateRNorm(+std::numeric_limits<Scalar>::infinity(), 0),
-            0);
-  EXPECT_EQ(ceres::AccurateRNorm(-std::numeric_limits<Scalar>::infinity(), 0),
-            0);
+  EXPECT_EQ(AccurateRNorm(+std::numeric_limits<Scalar>::infinity(), 0), 0);
+  EXPECT_EQ(AccurateRNorm(-std::numeric_limits<Scalar>::infinity(), 0), 0);
 
-  EXPECT_EQ(ceres::AccurateRNorm(0, +std::numeric_limits<Scalar>::infinity()),
-            0);
-  EXPECT_EQ(ceres::AccurateRNorm(0, -std::numeric_limits<Scalar>::infinity()),
-            0);
+  EXPECT_EQ(AccurateRNorm(0, +std::numeric_limits<Scalar>::infinity()), 0);
+  EXPECT_EQ(AccurateRNorm(0, -std::numeric_limits<Scalar>::infinity()), 0);
 
   const Scalar infinity = std::numeric_limits<Scalar>::infinity();
   const Scalar nan = std::numeric_limits<Scalar>::quiet_NaN();
-  EXPECT_EQ(ceres::AccurateRNorm(nan, infinity), Scalar{0});
-  EXPECT_EQ(ceres::AccurateRNorm(infinity, nan), Scalar{0});
-  EXPECT_EQ(ceres::AccurateRNorm(nan, infinity, Scalar{1}), Scalar{0});
-  EXPECT_EQ(ceres::AccurateRNorm(infinity, nan, Scalar{1}), Scalar{0});
+  EXPECT_EQ(AccurateRNorm(nan, infinity), Scalar{0});
+  EXPECT_EQ(AccurateRNorm(infinity, nan), Scalar{0});
+  EXPECT_EQ(AccurateRNorm(nan, infinity, Scalar{1}), Scalar{0});
+  EXPECT_EQ(AccurateRNorm(infinity, nan, Scalar{1}), Scalar{0});
 
-  EXPECT_THAT(ceres::AccurateRNorm(std::numeric_limits<Scalar>::quiet_NaN(), 0),
+  EXPECT_THAT(AccurateRNorm(std::numeric_limits<Scalar>::quiet_NaN(), 0),
               IsNan());
-  EXPECT_THAT(ceres::AccurateRNorm(0, std::numeric_limits<Scalar>::quiet_NaN()),
+  EXPECT_THAT(AccurateRNorm(0, std::numeric_limits<Scalar>::quiet_NaN()),
               IsNan());
 }
 
@@ -273,8 +266,8 @@ TEST(AccurateNorm, ReciprocalNormSmallArguments) {
   constexpr double kExpected = 0x1.9dce3e3d94c83p+331;
   constexpr double kExpectedThreeArguments = 0x1.51def28355567p+331;
 
-  EXPECT_EQ(ceres::AccurateRNorm(kArgument, kArgument), kExpected);
-  EXPECT_EQ(ceres::AccurateRNorm(kArgument, kArgument, kArgument),
+  EXPECT_EQ(AccurateRNorm(kArgument, kArgument), kExpected);
+  EXPECT_EQ(AccurateRNorm(kArgument, kArgument, kArgument),
             kExpectedThreeArguments);
 }
 
@@ -282,10 +275,10 @@ TEST(AccurateNorm, ReciprocalNormIsInvariantToSignsAndOrder) {
   // The reciprocal hypotenuse is invariant under signs and argument order.
   constexpr double kExpected = 0.2;
 
-  EXPECT_EQ(ceres::AccurateRNorm(3.0, 4.0), kExpected);
-  EXPECT_EQ(ceres::AccurateRNorm(4.0, 3.0), kExpected);
-  EXPECT_EQ(ceres::AccurateRNorm(-3.0, 4.0), kExpected);
-  EXPECT_EQ(ceres::AccurateRNorm(3.0, -4.0), kExpected);
+  EXPECT_EQ(AccurateRNorm(3.0, 4.0), kExpected);
+  EXPECT_EQ(AccurateRNorm(4.0, 3.0), kExpected);
+  EXPECT_EQ(AccurateRNorm(-3.0, 4.0), kExpected);
+  EXPECT_EQ(AccurateRNorm(3.0, -4.0), kExpected);
 }
 
 TEST(AccurateNorm, ReciprocalNormIsCorrectlyRoundedForLargeArguments) {
@@ -299,29 +292,25 @@ TEST(AccurateNorm, ReciprocalNormIsCorrectlyRoundedForLargeArguments) {
   using FloatTraits = ceres::internal::AccurateNormTraits<float>;
   static_assert(FloatTraits::ReciprocalUnscaledMaximum(2) == 0x1p+50f);
 
-  EXPECT_EQ(
-      ceres::AccurateRNorm(0x1.bf280b7c5d483p+500, 0x1.6cd7ee3e743c3p+510),
-      0x1.674152d34023dp-511);
-  EXPECT_EQ(ceres::AccurateRNorm(0x1.58fa125864086p+509,
-                                 0x1.16fda4679f7bfp+480,
-                                 0x1.8758b55834ccep-36),
+  EXPECT_EQ(AccurateRNorm(0x1.bf280b7c5d483p+500, 0x1.6cd7ee3e743c3p+510),
+            0x1.674152d34023dp-511);
+  EXPECT_EQ(AccurateRNorm(0x1.58fa125864086p+509,
+                          0x1.16fda4679f7bfp+480,
+                          0x1.8758b55834ccep-36),
             0x1.7bf1c082d7297p-510);
-  EXPECT_EQ(ceres::AccurateRNorm(0x1.c38472p+59f, 0x1.19b414p+63f),
-            0x1.cef76ap-64f);
-  EXPECT_EQ(
-      ceres::AccurateRNorm(0x1.4debfp+61f, 0x1.425ed8p+46f, 0x1.edf9c6p+0f),
-      0x1.8885f2p-62f);
+  EXPECT_EQ(AccurateRNorm(0x1.c38472p+59f, 0x1.19b414p+63f), 0x1.cef76ap-64f);
+  EXPECT_EQ(AccurateRNorm(0x1.4debfp+61f, 0x1.425ed8p+46f, 0x1.edf9c6p+0f),
+            0x1.8885f2p-62f);
 }
 
 TEST(AccurateNorm, ReciprocalNormAccountsForNegligibleArgument) {
   // The smaller argument does not affect the norm of the arguments. The
   // reciprocal of the larger argument, however, is rounded and can differ from
   // the correctly rounded reciprocal norm.
-  EXPECT_EQ(ceres::AccurateRNorm(0x1.5e012ffd8fc0cp+0, 0x1.26a1fb826eb7bp-31),
+  EXPECT_EQ(AccurateRNorm(0x1.5e012ffd8fc0cp+0, 0x1.26a1fb826eb7bp-31),
             0x1.767c89013add5p-1);
-  EXPECT_EQ(ceres::AccurateRNorm(0x1.63341p+0f, 0x1.346e16p-13f),
-            0x1.710168p-1f);
-  EXPECT_EQ(ceres::AccurateRNorm(0x1.e702212683dccp+700, 0x1.afe84e6a6d27p+672),
+  EXPECT_EQ(AccurateRNorm(0x1.63341p+0f, 0x1.346e16p-13f), 0x1.710168p-1f);
+  EXPECT_EQ(AccurateRNorm(0x1.e702212683dccp+700, 0x1.afe84e6a6d27p+672),
             0x1.0d23181d548a3p-701);
 }
 
@@ -329,8 +318,7 @@ TEST(AccurateNorm, ReciprocalNormIsCorrectlyRoundedForSmallArguments) {
   // The largest magnitude is between Tiny() and UnscaledMinimum(). Rescaling it
   // by the same power as subnormal arguments would exceed
   // ReciprocalUnscaledMaximum().
-  EXPECT_EQ(ceres::AccurateRNorm(
-                -0x1.6eaa0ep-28f, -0x1.ed4b4ap-42f, 0x1.8fe444p-122f),
+  EXPECT_EQ(AccurateRNorm(-0x1.6eaa0ep-28f, -0x1.ed4b4ap-42f, 0x1.8fe444p-122f),
             0x1.6578bp+27f);
 }
 
@@ -338,15 +326,14 @@ TEST(AccurateNorm, ReciprocalNormIsCorrectlyRounded) {
   // The expected values are the correctly rounded reciprocal norms. The Newton
   // update must account for both the rounding error of the reciprocal sum of
   // squares and the rounding error of its square root.
-  EXPECT_EQ(ceres::AccurateRNorm(0x1.5a32756bbbe09p+0, 0x1.7a1e23a3d7545p+0),
+  EXPECT_EQ(AccurateRNorm(0x1.5a32756bbbe09p+0, 0x1.7a1e23a3d7545p+0),
             0x1.ff55f7cf589c9p-2);
-  EXPECT_EQ(ceres::AccurateRNorm(0x1.4999e2p+0f, 0x1.da58ep+0f),
-            0x1.c5d62ap-2f);
+  EXPECT_EQ(AccurateRNorm(0x1.4999e2p+0f, 0x1.da58ep+0f), 0x1.c5d62ap-2f);
   EXPECT_EQ(
-      ceres::AccurateRNorm(
+      AccurateRNorm(
           0x1.bb2e63545507dp+0, 0x1.11f1f5cffc5dfp-1, 0x1.47535dd62c22ap+0),
       0x1.cdbe5e6d38adap-2);
-  EXPECT_EQ(ceres::AccurateRNorm(0x1.ca3d4p+0f, 0x1.07cbd2p+0f, 0x1.1ac788p-2f),
+  EXPECT_EQ(AccurateRNorm(0x1.ca3d4p+0f, 0x1.07cbd2p+0f, 0x1.1ac788p-2f),
             0x1.eb697ep-2f);
 }
 
@@ -355,11 +342,11 @@ TEST(AccurateNorm, ReciprocalNormRescalesByRadixPowersWithoutRounding) {
   constexpr int kLargeExponent = 512;
   constexpr int kSmallExponent = -514;
 
-  EXPECT_EQ(ceres::AccurateRNorm(std::scalbn(3.0, kLargeExponent),
-                                 std::scalbn(4.0, kLargeExponent)),
+  EXPECT_EQ(AccurateRNorm(std::scalbn(3.0, kLargeExponent),
+                          std::scalbn(4.0, kLargeExponent)),
             std::scalbn(0.2, -kLargeExponent));
-  EXPECT_EQ(ceres::AccurateRNorm(std::scalbn(3.0, kSmallExponent),
-                                 std::scalbn(4.0, kSmallExponent)),
+  EXPECT_EQ(AccurateRNorm(std::scalbn(3.0, kSmallExponent),
+                          std::scalbn(4.0, kSmallExponent)),
             std::scalbn(0.2, -kSmallExponent));
 }
 
@@ -370,11 +357,11 @@ TEST(AccurateNorm, VariadicReciprocalNormOfMixedSigns) {
   // Correctly rounded 1/√1.3125
   constexpr double kExpected = 0x1.bee9056fb9c39p-1;
 
-  EXPECT_EQ(ceres::AccurateRNorm(kFirst, kSecond, kThird), kExpected);
+  EXPECT_EQ(AccurateRNorm(kFirst, kSecond, kThird), kExpected);
 }
 
 TEST(AccurateNorm, VariadicNormAccuracy) {
-  EXPECT_THAT(ceres::AccurateNorm(1.0, 1.0, 1.0), MaxNumUlp(kSqrt3<double>, 0));
+  EXPECT_THAT(AccurateNorm(1.0, 1.0, 1.0), MaxNumUlp(kSqrt3<double>, 0));
 
   // Combination exposing a difference of at least two ULPs in inaccurate
   // implementations found by random search.
@@ -382,8 +369,7 @@ TEST(AccurateNorm, VariadicNormAccuracy) {
   constexpr double kSecond = -0x1.c4a46e8d5e9f3p-940;
   constexpr double kThird = 0x1.2870a0a1f3fa3p-943;
   constexpr double kExpected = 0x1.c628110110bf1p-940;
-  EXPECT_THAT(ceres::AccurateNorm(kFirst, kSecond, kThird),
-              MaxNumUlp(kExpected, 0));
+  EXPECT_THAT(AccurateNorm(kFirst, kSecond, kThird), MaxNumUlp(kExpected, 0));
 }
 
 TEST(AccurateNorm, HandlesTableMakerDilemma) {
@@ -392,7 +378,7 @@ TEST(AccurateNorm, HandlesTableMakerDilemma) {
   constexpr double kSecond = 0x1.9d931a83ef879p+0;
   constexpr double kExpected = 0x1.2660d009d54f9p+1;
 
-  EXPECT_THAT(ceres::AccurateNorm(kFirst, kSecond), MaxNumUlp(kExpected, 1));
+  EXPECT_THAT(AccurateNorm(kFirst, kSecond), MaxNumUlp(kExpected, 1));
 }
 
 TEST(AccurateNorm, ReturnsLargerArgumentWhenSmallerIsNegligible) {
@@ -401,7 +387,7 @@ TEST(AccurateNorm, ReturnsLargerArgumentWhenSmallerIsNegligible) {
   // larger argument.
   constexpr double kSmaller = 0x1.6a09e667f3bcdp-27;
 
-  EXPECT_EQ(ceres::AccurateNorm(kLarger, kSmaller), kLarger);
+  EXPECT_EQ(AccurateNorm(kLarger, kSmaller), kLarger);
 }
 
 TYPED_TEST(AccurateNormTest, AccountsForSmallerArgumentAboveCutoff) {
@@ -414,21 +400,20 @@ TYPED_TEST(AccurateNormTest, AccountsForSmallerArgumentAboveCutoff) {
   const Scalar kExpected =
       std::nextafter(kLarger, std::numeric_limits<Scalar>::infinity());
 
-  EXPECT_EQ(ceres::AccurateNorm(kLarger, kSmaller), kExpected);
+  EXPECT_EQ(AccurateNorm(kLarger, kSmaller), kExpected);
 }
 
 TEST(AccurateNorm, RecoversSquaringErrorsOfSmallArguments) {
   // The arguments are not rescaled but their squares are small enough for the
   // rounding errors of the squares to underflow unless the scaling threshold
   // accounts for them.
-  EXPECT_EQ(ceres::AccurateNorm(0x1.23342ep-63f, 0x1.271008p-63f),
-            0x1.9e8fdcp-63f);
-  EXPECT_EQ(ceres::AccurateNorm(0x1.4a15545f86ef4p-510, 0x1.3a578a98bcf9dp-510),
+  EXPECT_EQ(AccurateNorm(0x1.23342ep-63f, 0x1.271008p-63f), 0x1.9e8fdcp-63f);
+  EXPECT_EQ(AccurateNorm(0x1.4a15545f86ef4p-510, 0x1.3a578a98bcf9dp-510),
             0x1.c7d03b992e6a8p-510);
 #if LDBL_MANT_DIG == 64 && LDBL_MIN_EXP == -16381
-  EXPECT_EQ(ceres::AccurateNorm(0x8.b912469c50fab7ap-8194L,
-                                0x8.c54f2ded5ba8268p-8194L),
-            0xc.5eb4864ce876f86p-8194L);
+  EXPECT_EQ(
+      AccurateNorm(0x8.b912469c50fab7ap-8194L, 0x8.c54f2ded5ba8268p-8194L),
+      0xc.5eb4864ce876f86p-8194L);
 #endif
 }
 
@@ -440,8 +425,8 @@ TEST(AccurateNorm, IsAtLeastAsAccurateAsHypot) {
   constexpr double kSecond = 0x1.1435107c5d458p+0;
   constexpr double kExpected = 0x1.a8758df39043fp+0;
 
-  EXPECT_EQ(ceres::AccurateNorm(kFirst, kSecond), kExpected);
-  EXPECT_LE(std::fabs(ceres::AccurateNorm(kFirst, kSecond) - kExpected),
+  EXPECT_EQ(AccurateNorm(kFirst, kSecond), kExpected);
+  EXPECT_LE(std::fabs(AccurateNorm(kFirst, kSecond) - kExpected),
             std::fabs(std::hypot(kFirst, kSecond) - kExpected));
 
   constexpr double kThreeFirst = 0x1.c11f6531eb66ep+0;
@@ -449,13 +434,12 @@ TEST(AccurateNorm, IsAtLeastAsAccurateAsHypot) {
   constexpr double kThreeThird = 0x1.1e0edcc120696p+0;
   constexpr double kThreeExpected = 0x1.6ce2663da03a7p+1;
 
-  EXPECT_EQ(ceres::AccurateNorm(kThreeFirst, kThreeSecond, kThreeThird),
+  EXPECT_EQ(AccurateNorm(kThreeFirst, kThreeSecond, kThreeThird),
             kThreeExpected);
-  EXPECT_LE(
-      std::fabs(ceres::AccurateNorm(kThreeFirst, kThreeSecond, kThreeThird) -
-                kThreeExpected),
-      std::fabs(std::hypot(kThreeFirst, kThreeSecond, kThreeThird) -
-                kThreeExpected));
+  EXPECT_LE(std::fabs(AccurateNorm(kThreeFirst, kThreeSecond, kThreeThird) -
+                      kThreeExpected),
+            std::fabs(std::hypot(kThreeFirst, kThreeSecond, kThreeThird) -
+                      kThreeExpected));
 }
 
 TYPED_TEST(AccurateNormTest, PowerOfTwoIsExact) {
@@ -489,24 +473,23 @@ TEST(AccurateNorm, TraitsAreConstantExpressions) {
 
 TEST(AccurateNorm, VariadicNormIsAccurateForExtremeMagnitudes) {
   // Subnormal arguments
-  EXPECT_EQ(ceres::AccurateNorm(0x0.123456789abcdp-1022,
-                                0x0.fedcba9876543p-1022,
-                                0x0.0000000000001p-1022),
+  EXPECT_EQ(AccurateNorm(0x0.123456789abcdp-1022,
+                         0x0.fedcba9876543p-1022,
+                         0x0.0000000000001p-1022),
             0x0.ff82f53036b9cp-1022);
   // Small arguments including a negligible one
-  EXPECT_EQ(ceres::AccurateNorm(
-                0x1.3a578a98bcf9dp-600, -0x1.4a15545f86ef4p-601, 0x1.5p-650),
-            0x1.6308e012498e5p-600);
+  EXPECT_EQ(
+      AccurateNorm(0x1.3a578a98bcf9dp-600, -0x1.4a15545f86ef4p-601, 0x1.5p-650),
+      0x1.6308e012498e5p-600);
   // Arguments close to the largest finite value
-  EXPECT_EQ(ceres::AccurateNorm(0x1.ffffffffffffp+1022,
-                                0x1.4a15545f86ef4p+1021,
-                                -0x1.3a578a98bcf9dp+1000),
+  EXPECT_EQ(AccurateNorm(0x1.ffffffffffffp+1022,
+                         0x1.4a15545f86ef4p+1021,
+                         -0x1.3a578a98bcf9dp+1000),
             0x1.0cf8b69a0aff1p+1023);
   // Large arguments including a negligible one
-  EXPECT_EQ(ceres::AccurateNorm(0x1.8p+1000, 0x1p-1000, 0x1.4p+999),
-            0x1.ap+1000);
+  EXPECT_EQ(AccurateNorm(0x1.8p+1000, 0x1p-1000, 0x1.4p+999), 0x1.ap+1000);
   // The norm exceeds the largest finite value
-  EXPECT_EQ(ceres::AccurateNorm(0x1.ep+1023, 0x1.ep+1023, 0x1.ep+1023),
+  EXPECT_EQ(AccurateNorm(0x1.ep+1023, 0x1.ep+1023, 0x1.ep+1023),
             std::numeric_limits<double>::infinity());
 }
 
@@ -515,46 +498,46 @@ TEST(AccurateNorm, VariadicNormIsAccurateAroundUnscaledRange) {
   constexpr double kSqrt3Smallest = 0x1.bb67ae8584caap-432;
 
   // Inside the range that requires no rescaling
-  EXPECT_EQ(ceres::AccurateNorm(0x1p+510, 0x1p+510, 0x1p+510), kSqrt3Largest);
-  EXPECT_EQ(ceres::AccurateNorm(0x1p-432, 0x1p-432, 0x1p-432), kSqrt3Smallest);
-  EXPECT_EQ(ceres::AccurateNorm(
-                0x1.3a578a98bcf9dp+509, -0x1.4a15545f86ef4p+510, 0x1.5p-200),
-            0x1.6d979f8e15b5ap+510);
+  EXPECT_EQ(AccurateNorm(0x1p+510, 0x1p+510, 0x1p+510), kSqrt3Largest);
+  EXPECT_EQ(AccurateNorm(0x1p-432, 0x1p-432, 0x1p-432), kSqrt3Smallest);
+  EXPECT_EQ(
+      AccurateNorm(0x1.3a578a98bcf9dp+509, -0x1.4a15545f86ef4p+510, 0x1.5p-200),
+      0x1.6d979f8e15b5ap+510);
 
   // Just outside the range that requires no rescaling
-  EXPECT_EQ(ceres::AccurateNorm(0x1.fffffffffffffp+510,
-                                0x1.fffffffffffffp+510,
-                                0x1.fffffffffffffp+510),
+  EXPECT_EQ(AccurateNorm(0x1.fffffffffffffp+510,
+                         0x1.fffffffffffffp+510,
+                         0x1.fffffffffffffp+510),
             0x1.bb67ae8584caap+511);
-  EXPECT_EQ(ceres::AccurateNorm(0x1.fffffffffffffp-433,
-                                0x1.fffffffffffffp-433,
-                                0x1.fffffffffffffp-433),
+  EXPECT_EQ(AccurateNorm(0x1.fffffffffffffp-433,
+                         0x1.fffffffffffffp-433,
+                         0x1.fffffffffffffp-433),
             kSqrt3Smallest);
-  EXPECT_EQ(ceres::AccurateNorm(
-                0x1.4a15545f86ef4p-432, -0x1.3a578a98bcf9dp-433, 0x1.5p-500),
-            0x1.6d979f8e15b5ap-432);
+  EXPECT_EQ(
+      AccurateNorm(0x1.4a15545f86ef4p-432, -0x1.3a578a98bcf9dp-433, 0x1.5p-500),
+      0x1.6d979f8e15b5ap-432);
 }
 
 TEST(AccurateNorm, VariadicRNormIsAccurateAroundUnscaledRange) {
   // Inside the range that requires no rescaling
-  EXPECT_THAT(ceres::AccurateRNorm(0x1p+510, 0x1p+510, 0x1p+510),
+  EXPECT_THAT(AccurateRNorm(0x1p+510, 0x1p+510, 0x1p+510),
               MaxNumUlp(0x1.279a74590331cp-511, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(0x1p-432, 0x1p-432, 0x1p-432),
+  EXPECT_THAT(AccurateRNorm(0x1p-432, 0x1p-432, 0x1p-432),
               MaxNumUlp(0x1.279a74590331cp+431, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(
+  EXPECT_THAT(AccurateRNorm(
                   0x1.3a578a98bcf9dp+509, -0x1.4a15545f86ef4p+510, 0x1.5p-200),
               MaxNumUlp(0x1.668504f89c76bp-511, 0));
 
   // Just outside the range that requires no rescaling
-  EXPECT_THAT(ceres::AccurateRNorm(0x1.fffffffffffffp+510,
-                                   0x1.fffffffffffffp+510,
-                                   0x1.fffffffffffffp+510),
+  EXPECT_THAT(AccurateRNorm(0x1.fffffffffffffp+510,
+                            0x1.fffffffffffffp+510,
+                            0x1.fffffffffffffp+510),
               MaxNumUlp(0x1.279a74590331dp-512, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(0x1.fffffffffffffp-433,
-                                   0x1.fffffffffffffp-433,
-                                   0x1.fffffffffffffp-433),
+  EXPECT_THAT(AccurateRNorm(0x1.fffffffffffffp-433,
+                            0x1.fffffffffffffp-433,
+                            0x1.fffffffffffffp-433),
               MaxNumUlp(0x1.279a74590331dp+431, 0));
-  EXPECT_THAT(ceres::AccurateRNorm(
+  EXPECT_THAT(AccurateRNorm(
                   0x1.4a15545f86ef4p-432, -0x1.3a578a98bcf9dp-433, 0x1.5p-500),
               MaxNumUlp(0x1.668504f89c76bp+431, 0));
 }
@@ -563,38 +546,38 @@ TEST(AccurateNorm, VariadicRNormIsAccurateForExtremeMagnitudes) {
   constexpr double kHuge = 0x1.ep+1023;
 
   // Subnormal arguments
-  EXPECT_THAT(ceres::AccurateRNorm(0x0.123456789abcdp-1022,
-                                   0x0.fedcba9876543p-1022,
-                                   0x0.0000000000001p-1022),
+  EXPECT_THAT(AccurateRNorm(0x0.123456789abcdp-1022,
+                            0x0.fedcba9876543p-1022,
+                            0x0.0000000000001p-1022),
               MaxNumUlp(0x1.007d48013c608p+1022, 0));
   // Small arguments including a negligible one
-  EXPECT_THAT(ceres::AccurateRNorm(
+  EXPECT_THAT(AccurateRNorm(
                   0x1.3a578a98bcf9dp-600, -0x1.4a15545f86ef4p-601, 0x1.5p-650),
               MaxNumUlp(0x1.712e4c04dcaa4p+599, 0));
   // Arguments close to the largest finite value
-  EXPECT_THAT(ceres::AccurateRNorm(0x1.ffffffffffffp+1022,
-                                   0x1.4a15545f86ef4p+1021,
-                                   -0x1.3a578a98bcf9dp+1000),
+  EXPECT_THAT(AccurateRNorm(0x1.ffffffffffffp+1022,
+                            0x1.4a15545f86ef4p+1021,
+                            -0x1.3a578a98bcf9dp+1000),
               MaxNumUlp(0x0.79d3b767a4e2p-1022, 0));
   // Large arguments including a negligible one
-  EXPECT_THAT(ceres::AccurateRNorm(0x1.8p+1000, 0x1p-1000, 0x1.4p+999),
+  EXPECT_THAT(AccurateRNorm(0x1.8p+1000, 0x1p-1000, 0x1.4p+999),
               MaxNumUlp(0x1.3b13b13b13b14p-1001, 0));
   // The norm exceeds the largest finite value but its reciprocal does not
   // underflow to zero.
-  EXPECT_THAT(ceres::AccurateRNorm(
-                  kHuge, kHuge, kHuge, kHuge, kHuge, kHuge, kHuge, kHuge),
-              MaxNumUlp(0x0.1822cb17ff2ecp-1022, 0));
+  EXPECT_THAT(
+      AccurateRNorm(kHuge, kHuge, kHuge, kHuge, kHuge, kHuge, kHuge, kHuge),
+      MaxNumUlp(0x0.1822cb17ff2ecp-1022, 0));
 }
 
 TEST(AccurateNorm, RescalesByRadixPowersWithoutRounding) {
   constexpr int kLargeExponent = 512;
   constexpr int kSmallExponent = -514;
 
-  EXPECT_EQ(ceres::AccurateNorm(std::scalbn(3.0, kLargeExponent),
-                                std::scalbn(4.0, kLargeExponent)),
+  EXPECT_EQ(AccurateNorm(std::scalbn(3.0, kLargeExponent),
+                         std::scalbn(4.0, kLargeExponent)),
             std::scalbn(5.0, kLargeExponent));
-  EXPECT_EQ(ceres::AccurateNorm(std::scalbn(3.0, kSmallExponent),
-                                std::scalbn(4.0, kSmallExponent)),
+  EXPECT_EQ(AccurateNorm(std::scalbn(3.0, kSmallExponent),
+                         std::scalbn(4.0, kSmallExponent)),
             std::scalbn(5.0, kSmallExponent));
 }
 
@@ -613,11 +596,11 @@ TEST(AccurateNorm, VariadicNormHandlesWideDynamicRange) {
   constexpr double kExpectedRNorm = 0x1.748010bb48c7cp-923;
 
   EXPECT_THAT(
-      ceres::AccurateNorm(
+      AccurateNorm(
           kFirst, kSecond, kThird, kFourth, kFifth, kSixth, kSeventh, kEighth),
       MaxNumUlp(kExpectedNorm, 0));
   EXPECT_THAT(
-      ceres::AccurateRNorm(
+      AccurateRNorm(
           kFirst, kSecond, kThird, kFourth, kFifth, kSixth, kSeventh, kEighth),
       MaxNumUlp(kExpectedRNorm, 0));
 }
@@ -631,9 +614,8 @@ TEST(AccurateNorm, VariadicNormRescalesLargeArguments) {
   constexpr double kSixth = -0x1.14b8d80b68457p-561;
   constexpr double kExpectedNorm = 0x1.e3bf678284e41p+876;
 
-  EXPECT_THAT(
-      ceres::AccurateNorm(kFirst, kSecond, kThird, kFourth, kFifth, kSixth),
-      MaxNumUlp(kExpectedNorm, 0));
+  EXPECT_THAT(AccurateNorm(kFirst, kSecond, kThird, kFourth, kFifth, kSixth),
+              MaxNumUlp(kExpectedNorm, 0));
 }
 
 TEST(AccurateNorm, VariadicRNormRescalesLargeArguments) {
@@ -646,9 +628,9 @@ TEST(AccurateNorm, VariadicRNormRescalesLargeArguments) {
   constexpr double kSeventh = 0x1.6091a40b7733p+922;
   constexpr double kExpected = 0x1.ba9cab0b4f49bp-924;
 
-  EXPECT_THAT(ceres::AccurateRNorm(
-                  kFirst, kSecond, kThird, kFourth, kFifth, kSixth, kSeventh),
-              MaxNumUlp(kExpected, 0));
+  EXPECT_THAT(
+      AccurateRNorm(kFirst, kSecond, kThird, kFourth, kFifth, kSixth, kSeventh),
+      MaxNumUlp(kExpected, 0));
 }
 
 TEST(AccurateNorm, VariadicRNormIsCorrectlyRoundedForMixedMagnitudes) {
@@ -661,43 +643,43 @@ TEST(AccurateNorm, VariadicRNormIsCorrectlyRoundedForMixedMagnitudes) {
   constexpr double kSeventh = -0x1.1a68ec954a99ap+163;
   constexpr double kExpected = 0x1.73457fef4890ap-826;
 
-  EXPECT_THAT(ceres::AccurateRNorm(
-                  kFirst, kSecond, kThird, kFourth, kFifth, kSixth, kSeventh),
-              MaxNumUlp(kExpected, 0));
+  EXPECT_THAT(
+      AccurateRNorm(kFirst, kSecond, kThird, kFourth, kFifth, kSixth, kSeventh),
+      MaxNumUlp(kExpected, 0));
 }
 
 TEST(AccurateNorm, VariadicNormReturnsPositiveInfinity) {
   constexpr double kInfinity = std::numeric_limits<double>::infinity();
 
-  EXPECT_EQ(ceres::AccurateNorm(-kInfinity, 1.0, 2.0), kInfinity);
+  EXPECT_EQ(AccurateNorm(-kInfinity, 1.0, 2.0), kInfinity);
 }
 
 TEST(AccurateNorm, NonfiniteArgumentHandling) {
   constexpr double kInfinity = std::numeric_limits<double>::infinity();
   constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
-  EXPECT_EQ(ceres::AccurateNorm(kNaN, kInfinity), kInfinity);
-  EXPECT_EQ(ceres::AccurateNorm(kInfinity, kNaN), kInfinity);
-  EXPECT_EQ(ceres::AccurateNorm(1.0, kInfinity, kNaN), kInfinity);
-  EXPECT_EQ(ceres::AccurateNorm(kNaN, 1.0, kInfinity), kInfinity);
-  EXPECT_EQ(ceres::AccurateNorm(kNaN, kInfinity, 1.0), kInfinity);
-  EXPECT_EQ(ceres::AccurateNorm(kInfinity, kNaN, 1.0), kInfinity);
+  EXPECT_EQ(AccurateNorm(kNaN, kInfinity), kInfinity);
+  EXPECT_EQ(AccurateNorm(kInfinity, kNaN), kInfinity);
+  EXPECT_EQ(AccurateNorm(1.0, kInfinity, kNaN), kInfinity);
+  EXPECT_EQ(AccurateNorm(kNaN, 1.0, kInfinity), kInfinity);
+  EXPECT_EQ(AccurateNorm(kNaN, kInfinity, 1.0), kInfinity);
+  EXPECT_EQ(AccurateNorm(kInfinity, kNaN, 1.0), kInfinity);
 
-  EXPECT_THAT(ceres::AccurateNorm(kNaN, kNaN, 1.0), IsNan());
-  EXPECT_THAT(ceres::AccurateNorm(1.0, kNaN, kNaN), IsNan());
-  EXPECT_THAT(ceres::AccurateNorm(kNaN, 1.0, kNaN), IsNan());
+  EXPECT_THAT(AccurateNorm(kNaN, kNaN, 1.0), IsNan());
+  EXPECT_THAT(AccurateNorm(1.0, kNaN, kNaN), IsNan());
+  EXPECT_THAT(AccurateNorm(kNaN, 1.0, kNaN), IsNan());
 }
 
 TEST(AccurateNorm, PreservesNaNPayloadAcrossArity) {
   const double nan = std::copysign(std::nan("12345"), -1.0);
 
-  const double norm = ceres::AccurateNorm(nan, 1.0);
-  const double variadic_norm = ceres::AccurateNorm(nan, 1.0, 2.0);
+  const double norm = AccurateNorm(nan, 1.0);
+  const double variadic_norm = AccurateNorm(nan, 1.0, 2.0);
   EXPECT_EQ(absl::bit_cast<std::uint64_t>(variadic_norm),
             absl::bit_cast<std::uint64_t>(norm));
 
-  const double rnorm = ceres::AccurateRNorm(nan, 1.0);
-  const double variadic_rnorm = ceres::AccurateRNorm(nan, 1.0, 2.0);
+  const double rnorm = AccurateRNorm(nan, 1.0);
+  const double variadic_rnorm = AccurateRNorm(nan, 1.0, 2.0);
   EXPECT_EQ(absl::bit_cast<std::uint64_t>(variadic_rnorm),
             absl::bit_cast<std::uint64_t>(rnorm));
 }
@@ -706,8 +688,8 @@ TEST(AccurateNorm, PreservesNaNPayloadOfAnyArgument) {
   const double nan = std::copysign(std::nan("12345"), -1.0);
   const double expected = std::fabs(nan);
 
-  const double first = ceres::AccurateNorm(nan, 1.0, 2.0);
-  const double last = ceres::AccurateNorm(1.0, 2.0, nan);
+  const double first = AccurateNorm(nan, 1.0, 2.0);
+  const double last = AccurateNorm(1.0, 2.0, nan);
   EXPECT_EQ(absl::bit_cast<std::uint64_t>(first),
             absl::bit_cast<std::uint64_t>(expected));
   EXPECT_EQ(absl::bit_cast<std::uint64_t>(last),
@@ -724,9 +706,9 @@ TEST(AccurateNorm, DenseNormMatchesVariadicNorm) {
         0.1 * magnitude, -0.7 * magnitude, 1.3 * magnitude, -2.9 * magnitude);
     const Eigen::VectorXd dynamic = x;
 
-    const double expected = ceres::AccurateNorm(x[0], x[1], x[2], x[3]);
-    EXPECT_EQ(ceres::AccurateNorm(x), expected);
-    EXPECT_EQ(ceres::AccurateNorm(dynamic), expected);
+    const double expected = AccurateNorm(x[0], x[1], x[2], x[3]);
+    EXPECT_EQ(AccurateNorm(x), expected);
+    EXPECT_EQ(AccurateNorm(dynamic), expected);
   }
 }
 
@@ -737,9 +719,9 @@ TEST(AccurateNorm, DenseRNormMatchesVariadicRNorm) {
         0.1 * magnitude, -0.7 * magnitude, 1.3 * magnitude, -2.9 * magnitude);
     const Eigen::VectorXd dynamic = x;
 
-    const double expected = ceres::AccurateRNorm(x[0], x[1], x[2], x[3]);
-    EXPECT_EQ(ceres::AccurateRNorm(x), expected);
-    EXPECT_EQ(ceres::AccurateRNorm(dynamic), expected);
+    const double expected = AccurateRNorm(x[0], x[1], x[2], x[3]);
+    EXPECT_EQ(AccurateRNorm(x), expected);
+    EXPECT_EQ(AccurateRNorm(dynamic), expected);
   }
 }
 
@@ -747,35 +729,34 @@ TYPED_TEST(AccurateNormTest, DenseNormMatchesVariadicNorm) {
   using Vector = Eigen::Matrix<TypeParam, 3, 1>;
   const Vector x(TypeParam(0.3), TypeParam(-1.7), TypeParam(2.1));
 
-  EXPECT_EQ(ceres::AccurateNorm(x), ceres::AccurateNorm(x[0], x[1], x[2]));
-  EXPECT_EQ(ceres::AccurateRNorm(x), ceres::AccurateRNorm(x[0], x[1], x[2]));
+  EXPECT_EQ(AccurateNorm(x), AccurateNorm(x[0], x[1], x[2]));
+  EXPECT_EQ(AccurateRNorm(x), AccurateRNorm(x[0], x[1], x[2]));
 }
 
 TEST(AccurateNorm, DenseNormOfMatrixIsFrobeniusNorm) {
   Eigen::Matrix2d m;
   m << 0.3, -1.7, 2.1, 4.9;
 
-  EXPECT_EQ(ceres::AccurateNorm(m),
-            ceres::AccurateNorm(m(0, 0), m(1, 0), m(0, 1), m(1, 1)));
-  EXPECT_EQ(ceres::AccurateRNorm(m),
-            ceres::AccurateRNorm(m(0, 0), m(1, 0), m(0, 1), m(1, 1)));
+  EXPECT_EQ(AccurateNorm(m), AccurateNorm(m(0, 0), m(1, 0), m(0, 1), m(1, 1)));
+  EXPECT_EQ(AccurateRNorm(m),
+            AccurateRNorm(m(0, 0), m(1, 0), m(0, 1), m(1, 1)));
 }
 
 TEST(AccurateNorm, DenseNormOfExpressions) {
   const Eigen::Vector3d x(0.3, -1.7, 2.1);
 
-  EXPECT_EQ(ceres::AccurateNorm(2.0 * x),
-            ceres::AccurateNorm(2.0 * x[0], 2.0 * x[1], 2.0 * x[2]));
-  EXPECT_EQ(ceres::AccurateNorm(x.head<2>()), ceres::AccurateNorm(x[0], x[1]));
-  EXPECT_EQ(ceres::AccurateRNorm(x.tail(2)), ceres::AccurateRNorm(x[1], x[2]));
+  EXPECT_EQ(AccurateNorm(2.0 * x),
+            AccurateNorm(2.0 * x[0], 2.0 * x[1], 2.0 * x[2]));
+  EXPECT_EQ(AccurateNorm(x.head<2>()), AccurateNorm(x[0], x[1]));
+  EXPECT_EQ(AccurateRNorm(x.tail(2)), AccurateRNorm(x[1], x[2]));
 }
 
 TEST(AccurateNorm, DenseNormOfStridedMap) {
   const double values[] = {0.3, 99.0, -1.7, 99.0, 2.1};
   const Eigen::Map<const Eigen::Vector3d, 0, Eigen::InnerStride<2>> x(values);
 
-  EXPECT_EQ(ceres::AccurateNorm(x), ceres::AccurateNorm(0.3, -1.7, 2.1));
-  EXPECT_EQ(ceres::AccurateRNorm(x), ceres::AccurateRNorm(0.3, -1.7, 2.1));
+  EXPECT_EQ(AccurateNorm(x), AccurateNorm(0.3, -1.7, 2.1));
+  EXPECT_EQ(AccurateRNorm(x), AccurateRNorm(0.3, -1.7, 2.1));
 }
 
 TEST(AccurateNorm, DenseNormOfEmptyAndSingleElementVectors) {
@@ -783,20 +764,20 @@ TEST(AccurateNorm, DenseNormOfEmptyAndSingleElementVectors) {
   const Eigen::VectorXd empty;
   const Eigen::Matrix<double, 1, 1> single(kValue);
 
-  EXPECT_EQ(ceres::AccurateNorm(empty), 0.0);
-  EXPECT_THAT(ceres::AccurateRNorm(empty), IsNan());
-  EXPECT_EQ(ceres::AccurateNorm(single), -kValue);
-  EXPECT_EQ(ceres::AccurateRNorm(single), 1.0 / -kValue);
+  EXPECT_EQ(AccurateNorm(empty), 0.0);
+  EXPECT_THAT(AccurateRNorm(empty), IsNan());
+  EXPECT_EQ(AccurateNorm(single), -kValue);
+  EXPECT_EQ(AccurateRNorm(single), 1.0 / -kValue);
 }
 
 template <typename Vector, std::size_t... Indices>
 double VariadicNorm(const Vector& x, std::index_sequence<Indices...>) {
-  return ceres::AccurateNorm(x[Indices]...);
+  return AccurateNorm(x[Indices]...);
 }
 
 template <typename Vector, std::size_t... Indices>
 double VariadicRNorm(const Vector& x, std::index_sequence<Indices...>) {
-  return ceres::AccurateRNorm(x[Indices]...);
+  return AccurateRNorm(x[Indices]...);
 }
 
 // The elements reach the unscaled range of two arguments, which exceeds the
@@ -822,15 +803,15 @@ TEST(AccurateNorm, DenseNormRescalesByNumberOfElements) {
         Traits::UnscaledMaximum(kFewerElements) * unit;
     const Eigen::VectorXd dynamic = fixed;
     const double expected = VariadicNorm(fixed, indices);
-    EXPECT_EQ(ceres::AccurateNorm(fixed), expected);
-    EXPECT_EQ(ceres::AccurateNorm(dynamic), expected);
+    EXPECT_EQ(AccurateNorm(fixed), expected);
+    EXPECT_EQ(AccurateNorm(dynamic), expected);
 
     const Eigen::Matrix<double, kSize, 1> fixed_reciprocal =
         Traits::ReciprocalUnscaledMaximum(kFewerElements) * unit;
     const Eigen::VectorXd dynamic_reciprocal = fixed_reciprocal;
     const double expected_reciprocal = VariadicRNorm(fixed_reciprocal, indices);
-    EXPECT_EQ(ceres::AccurateRNorm(fixed_reciprocal), expected_reciprocal);
-    EXPECT_EQ(ceres::AccurateRNorm(dynamic_reciprocal), expected_reciprocal);
+    EXPECT_EQ(AccurateRNorm(fixed_reciprocal), expected_reciprocal);
+    EXPECT_EQ(AccurateRNorm(dynamic_reciprocal), expected_reciprocal);
   }
 }
 
@@ -840,11 +821,11 @@ TEST(AccurateNorm, DenseNormNonfiniteElements) {
   const Eigen::Vector3d infinite(nan, kInfinity, 1.0);
   const Eigen::Vector3d not_a_number(1.0, nan, 2.0);
 
-  EXPECT_EQ(ceres::AccurateNorm(infinite), kInfinity);
-  EXPECT_EQ(ceres::AccurateRNorm(infinite), 0.0);
-  EXPECT_EQ(absl::bit_cast<std::uint64_t>(ceres::AccurateNorm(not_a_number)),
+  EXPECT_EQ(AccurateNorm(infinite), kInfinity);
+  EXPECT_EQ(AccurateRNorm(infinite), 0.0);
+  EXPECT_EQ(absl::bit_cast<std::uint64_t>(AccurateNorm(not_a_number)),
             absl::bit_cast<std::uint64_t>(std::fabs(nan)));
-  EXPECT_EQ(absl::bit_cast<std::uint64_t>(ceres::AccurateRNorm(not_a_number)),
+  EXPECT_EQ(absl::bit_cast<std::uint64_t>(AccurateRNorm(not_a_number)),
             absl::bit_cast<std::uint64_t>(std::fabs(nan)));
 }
 
@@ -865,11 +846,11 @@ TEST(AccurateNorm, DenseNormNonfiniteElements) {
 // EOF
 TEST(AccurateNorm, IsCorrectlyRoundedWhenLaterSquaresDominate) {
   EXPECT_EQ(
-      ceres::AccurateNorm(
+      AccurateNorm(
           0x1.142f5cd1fa786p-13, 0x1.2bfd1f661a5ap+7, 0x1.9fedba5935a16p-13),
       0x1.2bfd1f661bf98p+7);
   EXPECT_EQ(
-      ceres::AccurateRNorm(
+      AccurateRNorm(
           0x1.34f261dcd558cp-27, 0x1.277156cc9b5b5p-5, 0x1.be50fa0dc4f6cp-18),
       0x1.bba562eec2613p+4);
 }

@@ -56,8 +56,10 @@
 //     Square Root, the Reciprocal Hypotenuse, and Givens Rotations.
 //     http://arxiv.org/abs/2103.08694
 
-#ifndef CERES_PUBLIC_ACCURATE_NORM_H_
-#define CERES_PUBLIC_ACCURATE_NORM_H_
+#ifndef CERES_PUBLIC_INTERNAL_ACCURATE_NORM_H_
+#define CERES_PUBLIC_INTERNAL_ACCURATE_NORM_H_
+
+// IWYU pragma: private
 
 #include <cmath>
 #include <cstdint>
@@ -66,6 +68,7 @@
 #include <utility>
 
 #include "Eigen/Core"
+#include "ceres/jet_fwd.h"
 
 // Optimizations that reassociate floating-point operations, such as those of
 // -ffast-math and /fp:fast, simplify the error-free transformations below to
@@ -86,9 +89,7 @@
 #pragma float_control(precise, on, push)
 #endif
 
-namespace ceres {
-
-namespace internal {
+namespace ceres::internal {
 
 // Helper trait to promote integral types to double and keep floating-point
 // types unchanged.
@@ -552,8 +553,6 @@ inline typename Values::Scalar DenseMaximumMagnitude(const Values& values) {
   return maximum;
 }
 
-}  // namespace internal
-
 // Computes the Euclidean norm of two or more floating-point values of the same
 // type while avoiding intermediate underflow and overflow. An infinite argument
 // produces positive infinity, even if another argument is NaN. Otherwise, a NaN
@@ -564,23 +563,22 @@ inline auto AccurateNorm(T a, T b, Args... args)
     -> std::enable_if_t<std::is_floating_point_v<T> &&
                             (std::is_same_v<T, Args> && ...),
                         T> {
-  const T maximum = internal::MaximumMagnitude(a, b, args...);
+  const T maximum = MaximumMagnitude(a, b, args...);
   constexpr T kBound =
-      internal::AccurateNormTraits<T>::UnscaledMaximum(2 + sizeof...(Args));
-  return internal::ScaledAccurateNorm(
-      maximum, kBound, [a, b, args...](T scale) {
-        internal::SquaredNormAccumulator<T> accumulator(a * scale);
-        accumulator.Add(b * scale);
-        (accumulator.Add(args * scale), ...);
-        return accumulator.Norm();
-      });
+      AccurateNormTraits<T>::UnscaledMaximum(2 + sizeof...(Args));
+  return ScaledAccurateNorm(maximum, kBound, [a, b, args...](T scale) {
+    SquaredNormAccumulator<T> accumulator(a * scale);
+    accumulator.Add(b * scale);
+    (accumulator.Add(args * scale), ...);
+    return accumulator.Norm();
+  });
 }
 
 // Computes the Euclidean norm of two or more arithmetic values after promoting
 // all arguments to a common floating-point type.
 template <typename T, typename U, typename... Args>
-inline internal::Promote_t<T, U, Args...> AccurateNorm(T a, U b, Args... args) {
-  using PromotedType = internal::Promote_t<T, U, Args...>;
+inline Promote_t<T, U, Args...> AccurateNorm(T a, U b, Args... args) {
+  using PromotedType = Promote_t<T, U, Args...>;
   return AccurateNorm(PromotedType(a), PromotedType(b), PromotedType(args)...);
 }
 
@@ -594,26 +592,22 @@ inline auto AccurateRNorm(T a, T b, Args... args)
     -> std::enable_if_t<std::is_floating_point_v<T> &&
                             (std::is_same_v<T, Args> && ...),
                         T> {
-  const T maximum = internal::MaximumMagnitude(a, b, args...);
+  const T maximum = MaximumMagnitude(a, b, args...);
   constexpr T kBound =
-      internal::AccurateNormTraits<T>::ReciprocalUnscaledMaximum(
-          2 + sizeof...(Args));
-  return internal::ScaledAccurateRNorm(
-      maximum, kBound, [a, b, args...](T scale) {
-        internal::SquaredNormAccumulator<T> accumulator(a * scale);
-        accumulator.Add(b * scale);
-        (accumulator.Add(args * scale), ...);
-        return accumulator.RNorm();
-      });
+      AccurateNormTraits<T>::ReciprocalUnscaledMaximum(2 + sizeof...(Args));
+  return ScaledAccurateRNorm(maximum, kBound, [a, b, args...](T scale) {
+    SquaredNormAccumulator<T> accumulator(a * scale);
+    accumulator.Add(b * scale);
+    (accumulator.Add(args * scale), ...);
+    return accumulator.RNorm();
+  });
 }
 
 // Computes the reciprocal of the Euclidean norm of two or more arithmetic
 // values after promoting all arguments to a common floating-point type.
 template <typename T, typename U, typename... Args>
-inline internal::Promote_t<T, U, Args...> AccurateRNorm(T a,
-                                                        U b,
-                                                        Args... args) {
-  using PromotedType = internal::Promote_t<T, U, Args...>;
+inline Promote_t<T, U, Args...> AccurateRNorm(T a, U b, Args... args) {
+  using PromotedType = Promote_t<T, U, Args...>;
   return AccurateRNorm(PromotedType(a), PromotedType(b), PromotedType(args)...);
 }
 
@@ -626,19 +620,17 @@ inline auto AccurateNorm(const Eigen::DenseBase<Derived>& x)
     -> std::enable_if_t<std::is_floating_point_v<typename Derived::Scalar>,
                         typename Derived::Scalar> {
   using T = typename Derived::Scalar;
-  const auto& values = internal::EvaluateCoefficients(x);
-  return internal::ScaledAccurateNorm(
-      internal::DenseMaximumMagnitude(values),
-      internal::DenseBound(
-          values,
-          [](std::int64_t size) constexpr {
-            return internal::AccurateNormTraits<T>::UnscaledMaximum(size);
-          }),
+  const auto& values = EvaluateCoefficients(x);
+  return ScaledAccurateNorm(
+      DenseMaximumMagnitude(values),
+      DenseBound(values,
+                 [](std::int64_t size) constexpr {
+                   return AccurateNormTraits<T>::UnscaledMaximum(size);
+                 }),
       [&values](T scale) {
         // A nonzero largest magnitude implies at least one coefficient.
-        internal::SquaredNormAccumulator<T> accumulator(values.coeff(0, 0) *
-                                                        scale);
-        internal::ForEachCoefficient(values, 1, [&accumulator, scale](T value) {
+        SquaredNormAccumulator<T> accumulator(values.coeff(0, 0) * scale);
+        ForEachCoefficient(values, 1, [&accumulator, scale](T value) {
           accumulator.Add(value * scale);
         });
         return accumulator.Norm();
@@ -653,31 +645,103 @@ inline auto AccurateRNorm(const Eigen::DenseBase<Derived>& x)
     -> std::enable_if_t<std::is_floating_point_v<typename Derived::Scalar>,
                         typename Derived::Scalar> {
   using T = typename Derived::Scalar;
-  const auto& values = internal::EvaluateCoefficients(x);
-  return internal::ScaledAccurateRNorm(
-      internal::DenseMaximumMagnitude(values),
-      internal::DenseBound(
-          values,
-          [](std::int64_t size) constexpr {
-            return internal::AccurateNormTraits<T>::ReciprocalUnscaledMaximum(
-                size);
-          }),
+  const auto& values = EvaluateCoefficients(x);
+  return ScaledAccurateRNorm(
+      DenseMaximumMagnitude(values),
+      DenseBound(values,
+                 [](std::int64_t size) constexpr {
+                   return AccurateNormTraits<T>::ReciprocalUnscaledMaximum(
+                       size);
+                 }),
       [&values](T scale) {
         // A nonzero largest magnitude implies at least one coefficient.
-        internal::SquaredNormAccumulator<T> accumulator(values.coeff(0, 0) *
-                                                        scale);
-        internal::ForEachCoefficient(values, 1, [&accumulator, scale](T value) {
+        SquaredNormAccumulator<T> accumulator(values.coeff(0, 0) * scale);
+        ForEachCoefficient(values, 1, [&accumulator, scale](T value) {
           accumulator.Add(value * scale);
         });
         return accumulator.RNorm();
       });
 }
 
-}  // namespace ceres
+}  // namespace ceres::internal
 
 #if defined(CERES_HAS_FLOAT_CONTROL_PRAGMA)
 #pragma float_control(pop)
 #undef CERES_HAS_FLOAT_CONTROL_PRAGMA
 #endif
 
-#endif  // CERES_PUBLIC_ACCURATE_NORM_H_
+namespace ceres::internal {
+
+// The Jet overloads depend on the forward declaration of Jet only. Declaring
+// them here lets templates that include this header find them regardless of
+// whether jet.h is included before or after. Unlike the norms themselves, the
+// derivatives need no precise floating-point semantics.
+
+// AccurateNorm(x, y, ...) computes the Euclidean norm of its arguments while
+// avoiding underflow and overflow. Therefore, the function can be formally
+// defined as
+//
+//   AccurateNorm(x, y, ...) = sqrt(x^2 + y^2 + ...)
+//
+// where
+//
+//   d/dx sqrt(x^2 + y^2 + ...) = x / sqrt(x^2 + y^2 + ...)
+//   d/dy sqrt(x^2 + y^2 + ...) = y / sqrt(x^2 + y^2 + ...)
+//   ...
+//
+// with the dual representation given by
+//
+//   AccurateNorm(x + dx, y + dy, ...) ~=
+//       sqrt(x^2 + y^2 + ...) +
+//       (x dx + y dy + ...) / sqrt(x^2 + y^2 + ...)
+//
+// The derivatives are undefined when all arguments are zero.
+template <typename T, int N, typename... Args>
+EIGEN_STRONG_INLINE auto AccurateNorm(const Jet<T, N>& x,
+                                      const Jet<T, N>& y,
+                                      const Args&... args)
+    -> std::enable_if_t<(std::is_same_v<Args, Jet<T, N>> && ...), Jet<T, N>> {
+  const T tmp = AccurateNorm(x.a, y.a, args.a...);
+  return Jet<T, N>(
+      tmp,
+      ((x.a / tmp * x.v + y.a / tmp * y.v) + ... + (args.a / tmp * args.v)));
+}
+
+// AccurateRNorm(x, y, ...) computes the reciprocal of the Euclidean norm of its
+// arguments while avoiding underflow and overflow. Therefore, the function can
+// be formally defined as
+//
+//   AccurateRNorm(x, y, ...) = 1 / sqrt(x^2 + y^2 + ...)
+//
+// where
+//
+//   d/dx 1 / sqrt(x^2 + y^2 + ...) =
+//       -x / (x^2 + y^2 + ...)^3/2
+//   d/dy 1 / sqrt(x^2 + y^2 + ...) =
+//       -y / (x^2 + y^2 + ...)^3/2
+//   ...
+//
+// with the dual representation given by
+//
+//   AccurateRNorm(x + dx, y + dy, ...) ~=
+//       1 / sqrt(x^2 + y^2 + ...) -
+//       (x dx + y dy + ...) / (x^2 + y^2 + ...)^3/2
+//
+// The derivatives are undefined when all arguments are zero.
+template <typename T, int N, typename... Args>
+EIGEN_STRONG_INLINE auto AccurateRNorm(const Jet<T, N>& x,
+                                       const Jet<T, N>& y,
+                                       const Args&... args)
+    -> std::enable_if_t<(std::is_same_v<Args, Jet<T, N>> && ...), Jet<T, N>> {
+  const T tmp = AccurateRNorm(x.a, y.a, args.a...);
+  // Multiplying the argument first avoids overflowing the cube of a large
+  // reciprocal norm.
+  return Jet<T, N>(
+      tmp,
+      ((-(x.a * tmp * tmp * tmp) * x.v - y.a * tmp * tmp * tmp * y.v) - ... -
+       (args.a * tmp * tmp * tmp * args.v)));
+}
+
+}  // namespace ceres::internal
+
+#endif  // CERES_PUBLIC_INTERNAL_ACCURATE_NORM_H_

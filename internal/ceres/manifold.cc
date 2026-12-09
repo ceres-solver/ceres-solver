@@ -5,8 +5,8 @@
 
 #include "absl/algorithm/container.h"
 #include "absl/log/check.h"
-#include "ceres/accurate_norm.h"
 #include "ceres/eigen.h"
+#include "ceres/internal/accurate_norm.h"
 #include "ceres/rotation.h"
 
 namespace ceres {
@@ -18,7 +18,8 @@ inline void QuaternionPlusImpl(const double* x,
                                double* x_plus_delta) {
   // x_plus_delta = QuaternionProduct(q_delta, x), where q_delta is the
   // quaternion constructed from delta.
-  const double norm_delta = AccurateNorm(delta[0], delta[1], delta[2]);
+  const double norm_delta =
+      internal::AccurateNorm(delta[0], delta[1], delta[2]);
 
   if (std::fpclassify(norm_delta) == FP_ZERO) {
     // No change in rotation: return the quaternion as is.
@@ -68,9 +69,9 @@ inline void QuaternionMinusImpl(const double* y,
   double ambient_y_minus_x[4];
   QuaternionProduct<Order>(y, x_conj, ambient_y_minus_x);
 
-  const double u_norm = AccurateNorm(ambient_y_minus_x[Order::kX],
-                                    ambient_y_minus_x[Order::kY],
-                                    ambient_y_minus_x[Order::kZ]);
+  const double u_norm = internal::AccurateNorm(ambient_y_minus_x[Order::kX],
+                                               ambient_y_minus_x[Order::kY],
+                                               ambient_y_minus_x[Order::kZ]);
 
   if (std::fpclassify(u_norm) != FP_ZERO) {
     const double theta = std::atan2(u_norm, ambient_y_minus_x[Order::kW]);

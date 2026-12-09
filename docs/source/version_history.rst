@@ -23,10 +23,6 @@ New Features
    Hamilton, @DuVogel87 & Sameer Agarwal)
 #. Mixed precision solves + iterative refinement when using ``SUITE_SPARSE``
    as the sparse linear algebra library. (Sameer Agarwal)
-#. Added ``AccurateNorm`` and ``AccurateRNorm`` for overflow and underflow safe
-   norms of several values or of Eigen vectors and matrices, accurate to nearly
-   full working precision. Their Jet derivatives are defined wherever the norm
-   is nonzero, unlike those of nested two-argument norms. (Sergiu Deitsch)
 #. Simplify instantiation of cost functions and their functors by forwarding
    functor constructor arguments directly, and add ``std::unique_ptr`` and
    ``Ownership`` constructors across cost and first-order functions.
@@ -131,7 +127,8 @@ Bug Fixes & Minor Changes
    ``Eigen::NumTraits<Jet>::dummy_precision``, and unary plus return type.
    (Sergiu Deitsch)
 #. Make ``ComputeHouseholderVector`` robust against overflow and underflow for
-   arbitrary magnitudes and use ``AccurateNorm`` in quaternion manifolds.
+   arbitrary magnitudes and compute norms in quaternion manifolds and rotation
+   functions accurately without intermediate overflow and underflow.
    (Sergiu Deitsch)
 #. Allow :func:`AngleAxisRotatePoint` to be applied in-place and fix rotation
    and quaternion edge cases: resolve ``QuaternionRotatePoint`` discrepancies
