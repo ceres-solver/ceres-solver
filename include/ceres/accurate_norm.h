@@ -70,9 +70,19 @@
 // Optimizations that reassociate floating-point operations, such as those of
 // -ffast-math and /fp:fast, simplify the error-free transformations below to
 // zero and lose the compensation. Clang and MSVC evaluate the code between
-// these pragmas with precise semantics regardless of such options. GCC lacks
-// the pragma and relies on OptimizationBarrier instead.
-#if defined(__clang__) || defined(_MSC_VER)
+// these pragmas with precise semantics regardless of such options. Clang
+// supports the pragma only on targets with strict floating-point semantics and
+// otherwise rejects it under -Werror=ignored-pragmas. GCC and the remaining
+// Clang targets rely on OptimizationBarrier instead.
+#if (defined(_MSC_VER) && !defined(__clang__)) ||                         \
+    (defined(__clang__) &&                                                \
+     (defined(__x86_64__) || defined(__i386__) || defined(__aarch64__) || \
+      defined(__riscv) || defined(__s390__) ||                            \
+      (defined(__powerpc__) && !defined(__SPE__))))
+#define CERES_HAS_FLOAT_CONTROL_PRAGMA
+#endif
+
+#if defined(CERES_HAS_FLOAT_CONTROL_PRAGMA)
 #pragma float_control(precise, on, push)
 #endif
 
@@ -223,13 +233,23 @@ inline T MaximumMagnitude(T x, Args... args) noexcept {
   return maximum;
 }
 
-// Returns the value hidden from the optimizer of GCC, which then cannot
-// simplify the operations that produce and consume it by algebraic identities
-// that do not hold in floating-point arithmetic. The empty assembly statement
-// claims to modify the value in place, preferably in a vector register.
+// Returns the value hidden from the optimizer of GCC, and of Clang on targets
+// without the pragma above, which then cannot simplify the operations that
+// produce and consume it by algebraic identities that do not hold in
+// floating-point arithmetic. The empty assembly statement claims to modify the
+// value in place, preferably in a vector register.
+//
+// GCC 12 and later define __ASSOCIATIVE_MATH__ if they may apply such
+// identities. Without it, the statement is omitted unless intermediate results
+// have excess precision, which the statement also removes. __FAST_MATH__ does
+// not cover options that enable only some of these optimizations, such as
+// -funsafe-math-optimizations. Clang provides no equivalent macro.
 template <typename T>
 inline T OptimizationBarrier(T value) noexcept {
-#if defined(__GNUC__) && !defined(__clang__)
+#if !defined(CERES_HAS_FLOAT_CONTROL_PRAGMA) &&                               \
+    (defined(__clang__) ||                                                    \
+     (defined(__GNUC__) && (__GNUC__ < 12 || defined(__ASSOCIATIVE_MATH__) || \
+                            __FLT_EVAL_METHOD__ != 0)))
 #if defined(__x86_64__) || defined(__i386__)
   __asm__("" : "+g,x"(value));
 #elif defined(__aarch64__)
@@ -655,8 +675,9 @@ inline auto AccurateRNorm(const Eigen::DenseBase<Derived>& x)
 
 }  // namespace ceres
 
-#if defined(__clang__) || defined(_MSC_VER)
+#if defined(CERES_HAS_FLOAT_CONTROL_PRAGMA)
 #pragma float_control(pop)
+#undef CERES_HAS_FLOAT_CONTROL_PRAGMA
 #endif
 
 #endif  // CERES_PUBLIC_ACCURATE_NORM_H_

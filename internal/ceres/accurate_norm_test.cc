@@ -43,6 +43,12 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
+// The macro selecting the floating-point protection is an implementation
+// detail of the header and must not leak into the code that includes it.
+#if defined(CERES_HAS_FLOAT_CONTROL_PRAGMA)
+#error "ceres/accurate_norm.h must not define CERES_HAS_FLOAT_CONTROL_PRAGMA"
+#endif
+
 // The constant is computed using mpmath by the following shell command:
 //
 // python3 - <<EOF
@@ -76,6 +82,23 @@ MATCHER_P2(MaxNumUlp,
 
   return value == target;
 }
+
+// GCC 12 and later report whether floating-point operations may be
+// reassociated. The barrier is superfluous if they may not be, unless
+// intermediate results have excess precision.
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 12 && \
+    defined(__OPTIMIZE__) && !defined(__ASSOCIATIVE_MATH__) &&    \
+    __FLT_EVAL_METHOD__ == 0
+TEST(AccurateNorm, BarrierIsTransparentWithoutReassociation) {
+  // GCC evaluates the builtin for a call before inlining the function.
+  const float f = ceres::internal::OptimizationBarrier(1.0f);
+  EXPECT_TRUE(__builtin_constant_p(f));
+  const double d = ceres::internal::OptimizationBarrier(1.0);
+  EXPECT_TRUE(__builtin_constant_p(d));
+  const long double ld = ceres::internal::OptimizationBarrier(1.0L);
+  EXPECT_TRUE(__builtin_constant_p(ld));
+}
+#endif
 
 TEST(AccurateNorm, Promote) {
   static_assert(std::is_same_v<ceres::internal::Promote_t<int>, double>,
