@@ -274,6 +274,100 @@ void RandomizedFunctor::ExpectCostFunctionEvaluationIsNearlyCorrect(
   }
 }
 
+bool UnitIntervalFunctor::operator()(const double* x1,
+                                     const double* x2,
+                                     double* residuals) const {
+  if (std::abs(x1[0]) > 1.0 || std::abs(x2[0]) > 1.0) {
+    return false;
+  }
+  residuals[0] = x1[0] + x2[0];
+  return true;
+}
+
+bool UnitIntervalFunctor::operator()(double const* const* parameters,
+                                     double* residuals) const {
+  return (*this)(parameters[0], parameters[1], residuals);
+}
+
+bool UnitIntervalFunctor::operator()(const double* x, double* cost) const {
+  if (std::abs(x[0]) > 1.0) {
+    return false;
+  }
+  *cost = x[0] * x[0];
+  return true;
+}
+
+void UnitIntervalFunctor::ExpectCostFunctionPropagatesFunctorFailure(
+    const CostFunction& cost_function) const {
+  double residual = 0.0;
+  double j1 = 0.0;
+  double j2 = 0.0;
+  double* jacobians[2] = {&j1, &j2};
+
+  // Interior point: both residual and Jacobian evaluations succeed.
+  {
+    double x1 = 0.0;
+    double x2 = 0.0;
+    const double* parameters[2] = {&x1, &x2};
+    EXPECT_TRUE(cost_function.Evaluate(parameters, &residual, nullptr));
+    EXPECT_TRUE(cost_function.Evaluate(parameters, &residual, jacobians));
+  }
+
+  // Out-of-domain nominal point: fails with and without Jacobians.
+  {
+    double x1 = 2.0;
+    double x2 = 0.0;
+    const double* parameters[2] = {&x1, &x2};
+    EXPECT_FALSE(cost_function.Evaluate(parameters, &residual, nullptr));
+    EXPECT_FALSE(cost_function.Evaluate(parameters, &residual, jacobians));
+  }
+
+  // Boundary on x1: nominal succeeds, finite-difference step leaves [-1, 1].
+  {
+    double x1 = 1.0;
+    double x2 = 0.0;
+    const double* parameters[2] = {&x1, &x2};
+    EXPECT_TRUE(cost_function.Evaluate(parameters, &residual, nullptr));
+    EXPECT_FALSE(cost_function.Evaluate(parameters, &residual, jacobians));
+  }
+
+  // Boundary on x2: nominal succeeds, finite-difference step leaves [-1, 1].
+  {
+    double x1 = 0.0;
+    double x2 = 1.0;
+    const double* parameters[2] = {&x1, &x2};
+    EXPECT_TRUE(cost_function.Evaluate(parameters, &residual, nullptr));
+    EXPECT_FALSE(cost_function.Evaluate(parameters, &residual, jacobians));
+  }
+}
+
+void UnitIntervalFunctor::ExpectFirstOrderFunctionPropagatesFunctorFailure(
+    const FirstOrderFunction& function) const {
+  double cost = 0.0;
+  double gradient = 0.0;
+
+  // Interior point: both cost and gradient evaluations succeed.
+  {
+    double x = 0.0;
+    EXPECT_TRUE(function.Evaluate(&x, &cost, nullptr));
+    EXPECT_TRUE(function.Evaluate(&x, &cost, &gradient));
+  }
+
+  // Out-of-domain nominal point: fails with and without gradient.
+  {
+    double x = 2.0;
+    EXPECT_FALSE(function.Evaluate(&x, &cost, nullptr));
+    EXPECT_FALSE(function.Evaluate(&x, &cost, &gradient));
+  }
+
+  // Boundary point: nominal succeeds, finite-difference step leaves [-1, 1].
+  {
+    double x = 1.0;
+    EXPECT_TRUE(function.Evaluate(&x, &cost, nullptr));
+    EXPECT_FALSE(function.Evaluate(&x, &cost, &gradient));
+  }
+}
+
 }  // namespace ceres::internal
 
 #endif  // CERES_HAS_GTEST

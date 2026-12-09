@@ -36,6 +36,7 @@
 #include <random>
 
 #include "ceres/cost_function.h"
+#include "ceres/first_order_function.h"
 #include "ceres/internal/export.h"
 #include "ceres/sized_cost_function.h"
 #include "ceres/types.h"
@@ -150,6 +151,21 @@ class CERES_NO_EXPORT RandomizedCostFunction : public SizedCostFunction<1, 1> {
 
  private:
   RandomizedFunctor functor_;
+};
+
+// Functor defined on [-1, 1] (or [-1, 1] x [-1, 1]); returns false outside
+// that domain. Supports fixed 2-block, dynamic 2-block, and 1D first-order
+// signatures so all numeric differentiation wrappers share one test functor.
+class CERES_NO_EXPORT UnitIntervalFunctor {
+ public:
+  bool operator()(const double* x1, const double* x2, double* residuals) const;
+  bool operator()(double const* const* parameters, double* residuals) const;
+  bool operator()(const double* x, double* cost) const;
+
+  void ExpectCostFunctionPropagatesFunctorFailure(
+      const CostFunction& cost_function) const;
+  void ExpectFirstOrderFunctionPropagatesFunctorFailure(
+      const FirstOrderFunction& function) const;
 };
 
 }  // namespace ceres::internal

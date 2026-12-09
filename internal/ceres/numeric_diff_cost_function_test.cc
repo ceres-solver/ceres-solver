@@ -436,6 +436,24 @@ TEST(NumericDiffCostFunction, ParameterBlockConstant) {
   }
 }
 
+TEST(NumericDiffCostFunction, PropagatesFunctorFailureForwardDifferences) {
+  NumericDiffCostFunction<UnitIntervalFunctor, FORWARD, 1, 1, 1> cost_function;
+  UnitIntervalFunctor().ExpectCostFunctionPropagatesFunctorFailure(
+      cost_function);
+}
+
+TEST(NumericDiffCostFunction, PropagatesFunctorFailureCentralDifferences) {
+  NumericDiffCostFunction<UnitIntervalFunctor, CENTRAL, 1, 1, 1> cost_function;
+  UnitIntervalFunctor().ExpectCostFunctionPropagatesFunctorFailure(
+      cost_function);
+}
+
+TEST(NumericDiffCostFunction, PropagatesFunctorFailureRidders) {
+  NumericDiffCostFunction<UnitIntervalFunctor, RIDDERS, 1, 1, 1> cost_function;
+  UnitIntervalFunctor().ExpectCostFunctionPropagatesFunctorFailure(
+      cost_function);
+}
+
 struct MultiArgFunctor {
   explicit MultiArgFunctor(int a, double c) {}
   template <class T>

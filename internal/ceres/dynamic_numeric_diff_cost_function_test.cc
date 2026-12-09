@@ -37,6 +37,7 @@
 
 #include "ceres/dynamic_cost_function_test_utils.h"
 #include "ceres/numeric_diff_options.h"
+#include "ceres/numeric_diff_test_utils.h"
 #include "ceres/types.h"
 #include "gtest/gtest.h"
 
@@ -80,6 +81,16 @@ TEST(DynamicNumericDiffCostFunctionTest, Ownership) {
     cost_function.AddParameterBlock(3);
     cost_function.SetNumResiduals(3);
   }
+}
+
+TEST(DynamicNumericDiffCostFunctionTest, PropagatesFunctorFailure) {
+  DynamicNumericDiffCostFunction<UnitIntervalFunctor> cost_function(
+      std::make_unique<UnitIntervalFunctor>());
+  cost_function.AddParameterBlock(1);
+  cost_function.AddParameterBlock(1);
+  cost_function.SetNumResiduals(1);
+  UnitIntervalFunctor().ExpectCostFunctionPropagatesFunctorFailure(
+      cost_function);
 }
 
 }  // namespace ceres::internal

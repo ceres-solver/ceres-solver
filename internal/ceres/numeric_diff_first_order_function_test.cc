@@ -32,6 +32,8 @@
 
 #include <memory>
 
+#include "ceres/numeric_diff_test_utils.h"
+
 #include "ceres/array_utils.h"
 #include "ceres/first_order_function.h"
 #include "ceres/types.h"
@@ -112,6 +114,19 @@ TEST(NumericDiffFirstOrderFunction, OwnershipTest) {
     function.Evaluate(parameters, &cost, nullptr);
     EXPECT_EQ(cost, 13.0);
   }
+}
+
+TEST(NumericDiffFirstOrderFunction, PropagatesFunctorFailureStatic) {
+  NumericDiffFirstOrderFunction<UnitIntervalFunctor, CENTRAL, 1> function;
+  UnitIntervalFunctor().ExpectFirstOrderFunctionPropagatesFunctorFailure(
+      function);
+}
+
+TEST(NumericDiffFirstOrderFunction, PropagatesFunctorFailureDynamic) {
+  NumericDiffFirstOrderFunction<UnitIntervalFunctor, CENTRAL> function(
+      std::make_unique<UnitIntervalFunctor>(), 1);
+  UnitIntervalFunctor().ExpectFirstOrderFunctionPropagatesFunctorFailure(
+      function);
 }
 
 }  // namespace ceres::internal
