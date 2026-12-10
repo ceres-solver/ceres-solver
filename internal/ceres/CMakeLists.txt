@@ -451,17 +451,17 @@ if (BUILD_TESTING)
     target_link_libraries(accurate_norm_fast_math_test PRIVATE test_util
       GTest::gmock_main)
 
-    if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL MSVC)
+    if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
       target_compile_options(accurate_norm_fast_math_test PRIVATE /fp:fast)
 
       if (CMAKE_CXX_COMPILER_ID STREQUAL Clang)
         target_compile_options(accurate_norm_fast_math_test PRIVATE
           /clang:-fno-finite-math-only)
       endif (CMAKE_CXX_COMPILER_ID STREQUAL Clang)
-    else (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL MSVC)
+    else (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
       target_compile_options(accurate_norm_fast_math_test PRIVATE -ffast-math
         -fno-finite-math-only)
-    endif (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL MSVC)
+    endif (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
 
     # Multi-config generators select the configuration when running the tests.
     if (_Ceres_MULTI_CONFIG)
