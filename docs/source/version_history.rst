@@ -152,6 +152,9 @@ Bug Fixes & Minor Changes
    (``num_rows < num_cols``) (Nathan Chandrasekar) and fix a threading bug
    where ``CovarianceImpl`` spawned an extra thread when ``num_threads = 1``
    (Matt Vitelli).
+#. Make :func:`Covariance::Compute` return ``false`` if the evaluation of the
+   problem fails, instead of crashing or reporting zero covariances. (Sergiu
+   Deitsch)
 #. Fix residual vector sizing during dense Cholesky iterative refinement.
    (RanaPriyansh)
 #. Fix the Eigen 5 version string reported by ``VersionString()``. (Sameer

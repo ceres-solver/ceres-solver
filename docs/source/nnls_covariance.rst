@@ -330,7 +330,8 @@ b. More general numerical rank deficiency in the Jacobian requires
    The return value indicates the success or failure of the covariance
    computation. Please see the documentation for
    :class:`Covariance::Options` for more on the conditions under which
-   this function returns ``false``.
+   this function returns ``false``. It also returns ``false`` if the
+   evaluation of the problem fails.
 
 .. function:: bool Covariance::Compute(const std::vector<const double*>& parameter_blocks, Problem* problem)
 
@@ -351,7 +352,8 @@ b. More general numerical rank deficiency in the Jacobian requires
    The return value indicates the success or failure of the covariance
    computation. Please see the documentation for
    :class:`Covariance::Options` for more on the conditions under which
-   this function returns ``false``.
+   this function returns ``false``. It also returns ``false`` if the
+   evaluation of the problem fails.
 
 .. function:: bool Covariance::GetCovarianceBlock(const double* parameter_block1, const double* parameter_block2, double* covariance_block) const
 

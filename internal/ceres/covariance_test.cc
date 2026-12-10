@@ -31,10 +31,12 @@
 #include "ceres/covariance.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <map>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -50,6 +52,7 @@
 #include "ceres/manifold.h"
 #include "ceres/map_util.h"
 #include "ceres/problem_impl.h"
+#include "ceres/sized_cost_function.h"
 #include "ceres/test_util.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"
@@ -1081,6 +1084,67 @@ TEST_F(CovarianceTest, DenseCovarianceMatrixFromSetOfParametersInTangentSpace) {
   options.sparse_linear_algebra_library_type = EIGEN_SPARSE;
   ComputeAndCompareCovarianceBlocksInTangentSpace(options, expected_covariance);
 }
+
+class FailingCostFunction : public SizedCostFunction<1, 1> {
+ public:
+  explicit FailingCostFunction(bool* evaluated) : evaluated_(evaluated) {}
+
+  bool Evaluate(double const* const* /*parameters*/,
+                double* /*residuals*/,
+                double** /*jacobians*/) const final {
+    *evaluated_ = true;
+    return false;
+  }
+
+ private:
+  bool* evaluated_;
+};
+
+struct CovarianceBackend {
+  CovarianceAlgorithmType algorithm_type;
+  SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type;
+};
+
+class CovarianceBackendTest
+    : public ::testing::TestWithParam<CovarianceBackend> {};
+
+TEST_P(CovarianceBackendTest, EvaluationFailure) {
+  double x = 1.0;
+  bool evaluated = false;
+  Problem problem;
+  problem.AddResidualBlock(new FailingCostFunction(&evaluated), nullptr, &x);
+
+  Covariance::Options options;
+  options.algorithm_type = GetParam().algorithm_type;
+  options.sparse_linear_algebra_library_type =
+      GetParam().sparse_linear_algebra_library_type;
+  Covariance covariance(options);
+  EXPECT_FALSE(covariance.Compute(std::vector<const double*>{&x}, &problem));
+  EXPECT_TRUE(evaluated);
+}
+
+constexpr std::array kAvailableCovarianceBackends = {
+#ifndef CERES_NO_SUITESPARSE
+    CovarianceBackend{SPARSE_QR, SUITE_SPARSE},
+#endif  // CERES_NO_SUITESPARSE
+    CovarianceBackend{SPARSE_QR, EIGEN_SPARSE},
+    CovarianceBackend{DENSE_SVD, EIGEN_SPARSE},
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    Covariance,
+    CovarianceBackendTest,
+    ::testing::ValuesIn(kAvailableCovarianceBackends),
+    [](const ::testing::TestParamInfo<CovarianceBackend>& info) {
+      const std::string algorithm =
+          CovarianceAlgorithmTypeToString(info.param.algorithm_type);
+      if (info.param.algorithm_type == DENSE_SVD) {
+        return algorithm;
+      }
+      return algorithm + "_" +
+             SparseLinearAlgebraLibraryTypeToString(
+                 info.param.sparse_linear_algebra_library_type);
+    });
 
 TEST_F(CovarianceTest, ComputeCovarianceFailure) {
   Covariance::Options options;

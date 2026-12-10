@@ -364,7 +364,8 @@ class CERES_EXPORT Covariance {
   // The return value indicates the success or failure of the
   // covariance computation. Please see the documentation for
   // Covariance::Options for more on the conditions under which this
-  // function returns false.
+  // function returns false. It also returns false if the evaluation of
+  // the problem fails.
   bool Compute(const std::vector<std::pair<const double*, const double*>>&
                    covariance_blocks,
                Problem* problem);
@@ -387,7 +388,8 @@ class CERES_EXPORT Covariance {
   // The return value indicates the success or failure of the
   // covariance computation. Please see the documentation for
   // Covariance::Options for more on the conditions under which this
-  // function returns false.
+  // function returns false. It also returns false if the evaluation of
+  // the problem fails.
   bool Compute(const std::vector<const double*>& parameter_blocks,
                Problem* problem);
 

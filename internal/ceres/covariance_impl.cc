@@ -534,6 +534,15 @@ bool CovarianceImpl::ComputeCovarianceValues() {
   return false;
 }
 
+bool CovarianceImpl::EvaluateJacobian(CRSMatrix* jacobian) {
+  if (!problem_->Evaluate(
+          evaluate_options_, nullptr, nullptr, nullptr, jacobian)) {
+    LOG(ERROR) << "Evaluation of the Jacobian failed.";
+    return false;
+  }
+  return true;
+}
+
 bool CovarianceImpl::ComputeCovarianceValuesUsingSuiteSparseQR() {
   EventLogger event_logger(
       "CovarianceImpl::ComputeCovarianceValuesUsingSparseQR");
@@ -545,7 +554,9 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingSuiteSparseQR() {
   }
 
   CRSMatrix jacobian;
-  problem_->Evaluate(evaluate_options_, nullptr, nullptr, nullptr, &jacobian);
+  if (!EvaluateJacobian(&jacobian)) {
+    return false;
+  }
   event_logger.AddEvent("Evaluate");
 
   // Construct a compressed column form of the Jacobian.
@@ -711,7 +722,9 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingDenseSVD() {
   }
 
   CRSMatrix jacobian;
-  problem_->Evaluate(evaluate_options_, nullptr, nullptr, nullptr, &jacobian);
+  if (!EvaluateJacobian(&jacobian)) {
+    return false;
+  }
   event_logger.AddEvent("Evaluate");
 
   Matrix dense_jacobian(jacobian.num_rows, jacobian.num_cols);
@@ -815,7 +828,9 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingEigenSparseQR() {
   }
 
   CRSMatrix jacobian;
-  problem_->Evaluate(evaluate_options_, nullptr, nullptr, nullptr, &jacobian);
+  if (!EvaluateJacobian(&jacobian)) {
+    return false;
+  }
   event_logger.AddEvent("Evaluate");
 
   using EigenSparseMatrix = Eigen::SparseMatrix<double, Eigen::ColMajor>;
