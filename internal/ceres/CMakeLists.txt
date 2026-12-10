@@ -397,8 +397,10 @@ if (BUILD_TESTING)
   # GoogleTest built as part of Ceres provides the definition only to consumers
   # of its installed package. Imported targets already provide it. On MSVC,
   # gmock and gmock_main compile gtest-all.cc directly without linking gtest,
-  # so propagate the definition on every non-imported shared GoogleTest target.
-  foreach (_Ceres_GTEST_TARGET IN ITEMS gtest gtest_main gmock gmock_main)
+  # so propagate the definition on both if they are non-imported shared
+  # libraries. gtest must not propagate it to gtest_main, which would then
+  # declare the main function it defines as imported.
+  foreach (_Ceres_GTEST_TARGET IN ITEMS gmock gmock_main)
     if (TARGET ${_Ceres_GTEST_TARGET})
       get_target_property(_Ceres_GTEST_TYPE ${_Ceres_GTEST_TARGET} TYPE)
       get_target_property(_Ceres_GTEST_IMPORTED ${_Ceres_GTEST_TARGET} IMPORTED)
