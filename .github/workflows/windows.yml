@@ -317,6 +317,5 @@ jobs:
 
       - name: Install
         run: |
-          cmake --build build_${{matrix.build_type}}/ `
-                --config ${{matrix.build_type}} `
-                --target INSTALL
+          cmake --install build_${{matrix.build_type}}/ `
+                --config ${{matrix.build_type}}
