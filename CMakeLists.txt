@@ -726,6 +726,10 @@ write_basic_package_version_file("${Ceres_BINARY_DIR}/CeresConfigVersion.cmake"
   VERSION ${CERES_VERSION}
   COMPATIBILITY SameMajorVersion)
 
+# Consumers have to find the private dependencies only if they link against a
+# static Ceres. The type of the target accounts for BUILD_SHARED_LIBS.
+get_target_property(Ceres_LIBRARY_TYPE ceres TYPE)
+
 # Generate one package config for build-tree use and installation.
 configure_package_config_file(
   "${Ceres_SOURCE_DIR}/cmake/CeresConfig.cmake.in"

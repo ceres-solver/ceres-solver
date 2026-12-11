@@ -155,6 +155,9 @@ Bug Fixes & Minor Changes
 #. Make :func:`Covariance::Compute` return ``false`` if the evaluation of the
    problem fails, instead of crashing or reporting zero covariances. (Sergiu
    Deitsch)
+#. Do not require the private dependencies of a shared Ceres library, such as
+   CUDA, ``cuDSS``, SuiteSparse and METIS, in projects that use
+   ``find_package(Ceres)``. (Sergiu Deitsch & Nils Deybach)
 #. Fix residual vector sizing during dense Cholesky iterative refinement.
    (RanaPriyansh)
 #. Fix the Eigen 5 version string reported by ``VersionString()``. (Sameer

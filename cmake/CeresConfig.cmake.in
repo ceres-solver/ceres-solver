@@ -105,12 +105,14 @@ set(CERES_VERSION @CERES_VERSION@)
 # Required dependencies
 find_dependency(Threads)
 
-# Optional dependencies
-@AccelerateSparse_DEPENDENCY@
-@METIS_DEPENDENCY@
-@SuiteSparse_DEPENDENCY@
-@CUDAToolkit_DEPENDENCY@
-@cudss_DEPENDENCY@
+# Optional private dependencies, which only consumers of a static Ceres link
+if ("@Ceres_LIBRARY_TYPE@" STREQUAL "STATIC_LIBRARY")
+  @AccelerateSparse_DEPENDENCY@
+  @METIS_DEPENDENCY@
+  @SuiteSparse_DEPENDENCY@
+  @CUDAToolkit_DEPENDENCY@
+  @cudss_DEPENDENCY@
+endif ()
 
 # As imported CMake targets are not re-exported when a dependent target is
 # exported, we must invoke find_package(XXX) here to reload the definition
