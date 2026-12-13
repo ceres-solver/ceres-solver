@@ -29,6 +29,7 @@
 // Author: alex@karatarakis.com (Alexander Karatarakis)
 
 #include <array>
+#include <cstddef>
 
 #include "benchmark/benchmark.h"
 #include "ceres/internal/accurate_norm.h"

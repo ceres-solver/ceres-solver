@@ -30,9 +30,7 @@
 //          nikolaus@nikolaus-demmel.de (Nikolaus Demmel)
 //          sameeragarwal@google.com (Sameer Agarwal)
 
-#include <array>
 #include <memory>
-#include <utility>
 
 #include "absl/log/check.h"
 #include "benchmark/benchmark.h"

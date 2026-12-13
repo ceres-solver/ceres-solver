@@ -37,20 +37,30 @@
 #include "absl/log/log.h"
 #include "benchmark/benchmark.h"
 #include "ceres/block_sparse_matrix.h"
+#include "ceres/block_structure.h"
 #include "ceres/bundle_adjustment_test_util.h"
-#include "ceres/cuda_block_sparse_crs_view.h"
-#include "ceres/cuda_partitioned_block_sparse_crs_view.h"
-#include "ceres/cuda_sparse_matrix.h"
-#include "ceres/cuda_vector.h"
+#include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/evaluator.h"
 #include "ceres/implicit_schur_complement.h"
+#include "ceres/internal/config.h"
+#include "ceres/linear_solver.h"
 #include "ceres/partitioned_matrix_view.h"
 #include "ceres/power_series_expansion_preconditioner.h"
+#include "ceres/preconditioner.h"
 #include "ceres/preprocessor.h"
 #include "ceres/problem.h"
 #include "ceres/problem_impl.h"
 #include "ceres/program.h"
+#include "ceres/solver.h"
 #include "ceres/sparse_matrix.h"
+#include "ceres/types.h"
+
+#ifndef CERES_NO_CUDA
+#include "ceres/cuda_block_sparse_crs_view.h"
+#include "ceres/cuda_partitioned_block_sparse_crs_view.h"
+#include "ceres/cuda_sparse_matrix.h"
+#include "ceres/cuda_vector.h"
+#endif
 
 namespace ceres::internal {
 

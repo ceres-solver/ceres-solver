@@ -30,8 +30,10 @@
 
 #include "absl/log/check.h"
 #include "benchmark/benchmark.h"
+#include "ceres/context_impl.h"
+#include "ceres/eigen.h"
 #include "ceres/eigen_vector_ops.h"
-#include "ceres/parallel_for.h"
+#include "ceres/parallel_vector_ops.h"
 
 namespace ceres::internal {
 // Wrap everything into an anonymous namespace to guide deduction of possibly

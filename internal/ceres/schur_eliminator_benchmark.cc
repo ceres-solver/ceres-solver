@@ -38,6 +38,8 @@
 #include "ceres/block_random_access_dense_matrix.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/block_structure.h"
+#include "ceres/context_impl.h"
+#include "ceres/linear_solver.h"
 #include "ceres/schur_eliminator.h"
 
 namespace ceres::internal {

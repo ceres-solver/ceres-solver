@@ -29,7 +29,7 @@
 // Author: sameeragarwal@google.com (Sameer Agarwal)
 
 #include <array>
-#include <cmath>
+#include <cmath>  // IWYU pragma: keep
 #include <memory>
 
 #include "absl/log/check.h"

@@ -36,6 +36,7 @@
 #include "ceres/autodiff_first_order_function.h"
 #include "ceres/first_order_function.h"
 #include "ceres/numeric_diff_first_order_function.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 namespace {

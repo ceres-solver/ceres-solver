@@ -30,7 +30,6 @@
 
 #include <memory>
 #include <random>
-#include <string>
 
 #include "Eigen/Dense"
 #include "absl/log/check.h"
@@ -38,13 +37,13 @@
 #include "ceres/block_jacobi_preconditioner.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/context_impl.h"
-#include "ceres/cuda_sparse_matrix.h"
-#include "ceres/cuda_vector.h"
 #include "ceres/eigen.h"
 #include "ceres/fake_bundle_adjustment_jacobian.h"
 #include "ceres/internal/config.h"
 
 #ifndef CERES_NO_CUDA
+#include "ceres/cuda_sparse_matrix.h"
+#include "ceres/cuda_vector.h"
 #include "cuda_runtime.h"
 #endif
 

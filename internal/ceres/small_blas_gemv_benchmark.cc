@@ -28,7 +28,9 @@
 //
 // Authors: sameeragarwal@google.com (Sameer Agarwal)
 
-#include "Eigen/Dense"
+#include <vector>
+
+#include "Eigen/Core"
 #include "benchmark/benchmark.h"
 #include "ceres/small_blas.h"
 

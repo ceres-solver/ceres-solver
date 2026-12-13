@@ -28,8 +28,9 @@
 //
 // Authors: sameeragarwal@google.com (Sameer Agarwal)
 
-#include "Eigen/Dense"
+#include "Eigen/Core"
 #include "benchmark/benchmark.h"
+#include "ceres/eigen.h"
 #include "ceres/invert_psd_matrix.h"
 
 namespace ceres::internal {
