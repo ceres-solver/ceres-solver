@@ -33,7 +33,9 @@
 #include <algorithm>
 #include <cmath>
 
-#include "Eigen/Dense"
+#include "Eigen/Core"
+#include "Eigen/LU"
+#include "Eigen/QR"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "ceres/array_utils.h"

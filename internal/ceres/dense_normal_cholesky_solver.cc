@@ -32,7 +32,7 @@
 
 #include <utility>
 
-#include "Eigen/Dense"
+#include "Eigen/Core"
 #include "ceres/dense_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/event_logger.h"

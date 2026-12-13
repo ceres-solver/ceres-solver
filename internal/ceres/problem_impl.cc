@@ -648,7 +648,7 @@ bool ProblemImpl::Evaluate(const Problem::EvaluateOptions& evaluate_options,
     absl::c_sort(included_parameter_blocks);
     absl::c_set_difference(all_parameter_blocks,
                            included_parameter_blocks,
-                           back_inserter(excluded_parameter_blocks));
+                           std::back_inserter(excluded_parameter_blocks));
 
     variable_parameter_blocks.reserve(excluded_parameter_blocks.size());
     for (auto* parameter_block : excluded_parameter_blocks) {

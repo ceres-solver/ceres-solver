@@ -31,6 +31,7 @@
 #include "types.h"
 
 #include <cmath>
+#include <ios>
 #include <sstream>
 
 #include "Eigen/Core"

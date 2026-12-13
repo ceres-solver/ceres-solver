@@ -30,6 +30,7 @@
 
 #include "ceres/block_random_access_sparse_matrix.h"
 
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <utility>

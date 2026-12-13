@@ -36,6 +36,7 @@
 #define CERES_EXAMPLES_POSE_GRAPH_2D_TYPES_H_
 
 #include <cmath>
+#include <ios>
 #include <istream>
 #include <limits>
 #include <map>

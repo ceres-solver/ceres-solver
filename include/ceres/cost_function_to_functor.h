@@ -130,7 +130,7 @@ class CostFunctionToFunctor {
     }
 
     ABSL_CHECK_EQ(
-        accumulate(
+        std::accumulate(
             parameter_block_sizes.begin(), parameter_block_sizes.end(), 0),
         ParameterDims::kNumParameters);
   }

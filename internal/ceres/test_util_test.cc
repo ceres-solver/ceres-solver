@@ -29,14 +29,13 @@
 #include "ceres/test_util.h"
 
 #include <cfenv>
-#include <iterator>
 #include <limits>
 #include <memory>
 #include <string>
-#include <tuple>
 #include <type_traits>
 #include <vector>
 
+#include "Eigen/Core"
 #include "absl/algorithm/container.h"
 #include "ceres/block_structure.h"
 #include "ceres/compressed_row_sparse_matrix.h"

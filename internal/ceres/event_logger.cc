@@ -42,7 +42,7 @@
 namespace ceres::internal {
 
 EventLogger::EventLogger(std::string_view logger_name)
-    : start_time_(VLOG_IS_ON(3) ? absl::Now() : absl::Time()) {
+    : start_time_(VLOG_IS_ON(3) ? absl::Now() : absl::UnixEpoch()) {
   if (!VLOG_IS_ON(3)) {
     return;
   }

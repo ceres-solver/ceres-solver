@@ -30,6 +30,8 @@
 
 #include "ceres/invert_psd_matrix.h"
 
+#include <limits>
+
 #include "ceres/eigen.h"
 #include "ceres/test_util.h"
 #include "gmock/gmock.h"

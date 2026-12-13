@@ -35,6 +35,7 @@
 
 #include "Eigen/Core"
 #include "ceres/autodiff_manifold.h"
+#include "ceres/manifold.h"
 #include "rotation_matrix_2d.h"
 
 namespace ceres::examples {

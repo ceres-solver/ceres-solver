@@ -31,6 +31,8 @@
 #ifndef CERES_INTERNAL_EIGEN_VECTOR_OPS_H_
 #define CERES_INTERNAL_EIGEN_VECTOR_OPS_H_
 
+#include <cmath>
+
 #include "absl/algorithm/container.h"
 #include "absl/container/fixed_array.h"
 #include "ceres/eigen.h"

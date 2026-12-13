@@ -31,12 +31,14 @@
 #include "ceres/compressed_row_sparse_matrix.h"
 
 #include <algorithm>
+#include <limits>
 #include <memory>
 #include <numeric>
 #include <random>
 #include <string>
 #include <vector>
 
+#include "Eigen/Core"
 #include "Eigen/SparseCore"
 #include "absl/strings/str_format.h"
 #include "ceres/casts.h"

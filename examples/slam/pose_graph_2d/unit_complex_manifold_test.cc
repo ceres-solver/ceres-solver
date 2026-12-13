@@ -36,6 +36,7 @@
 
 #include "Eigen/Core"
 #include "ceres/constants.h"
+#include "ceres/eigen.h"
 #include "ceres/manifold.h"
 #include "ceres/manifold_test_utils.h"
 #include "gmock/gmock.h"

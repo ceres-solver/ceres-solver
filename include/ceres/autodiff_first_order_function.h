@@ -40,6 +40,7 @@
 #include "ceres/dynamic_autodiff_cost_function.h"
 #include "ceres/eigen.h"
 #include "ceres/first_order_function.h"
+#include "ceres/internal/array_selector.h"
 #include "ceres/internal/autodiff.h"
 #include "ceres/internal/variadic_evaluate.h"
 #include "ceres/jet.h"

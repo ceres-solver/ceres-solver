@@ -30,11 +30,12 @@
 
 #include "ceres/cuda_partitioned_block_sparse_crs_view.h"
 
-#include "absl/algorithm/container.h"
 #include "absl/log/check.h"
 #include "gtest/gtest.h"
 
 #ifndef CERES_NO_CUDA
+
+#include "absl/algorithm/container.h"
 
 namespace ceres::internal {
 
