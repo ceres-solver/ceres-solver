@@ -47,6 +47,7 @@
 #include <string>
 #include <vector>
 
+#include "Eigen/Core"
 #include "Eigen/Dense"
 #include "absl/log/check.h"
 #include "absl/log/log.h"

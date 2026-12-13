@@ -30,18 +30,22 @@
 
 #include "ceres/block_random_access_sparse_matrix.h"
 
-#include <algorithm>
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "Eigen/Core"
 #include "absl/container/btree_set.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "ceres/block_random_access_matrix.h"
+#include "ceres/block_sparse_matrix.h"
+#include "ceres/block_structure.h"
+#include "ceres/context_impl.h"
 #include "ceres/internal/export.h"
-#include "ceres/parallel_vector_ops.h"
-#include "ceres/triplet_sparse_matrix.h"
-#include "ceres/types.h"
+#include "ceres/small_blas.h"
 
 namespace ceres::internal {
 

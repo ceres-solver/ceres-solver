@@ -31,11 +31,9 @@
 
 #include "ceres/gradient_checking_cost_function.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <memory>
-#include <numeric>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -44,9 +42,9 @@
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "ceres/dynamic_numeric_diff_cost_function.h"
 #include "ceres/eigen.h"
 #include "ceres/gradient_checker.h"
+#include "ceres/iteration_callback.h"
 #include "ceres/numeric_diff_options.h"
 #include "ceres/parameter_block.h"
 #include "ceres/problem.h"

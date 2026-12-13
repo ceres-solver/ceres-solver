@@ -31,10 +31,8 @@
 #include "ceres/coordinate_descent_minimizer.h"
 
 #include <algorithm>
-#include <iterator>
 #include <map>
 #include <memory>
-#include <numeric>
 #include <set>
 #include <string>
 #include <vector>
@@ -45,6 +43,7 @@
 #include "ceres/evaluator.h"
 #include "ceres/linear_solver.h"
 #include "ceres/minimizer.h"
+#include "ceres/ordered_groups.h"
 #include "ceres/parallel_for.h"
 #include "ceres/parameter_block.h"
 #include "ceres/parameter_block_ordering.h"
@@ -54,6 +53,7 @@
 #include "ceres/solver.h"
 #include "ceres/trust_region_minimizer.h"
 #include "ceres/trust_region_strategy.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 

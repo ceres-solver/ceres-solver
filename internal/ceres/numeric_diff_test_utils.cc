@@ -29,15 +29,17 @@
 // Author: sameeragarwal@google.com (Sameer Agarwal)
 //         tbennun@gmail.com (Tal Ben-Nun)
 
+#include <vector>
+
+#include "ceres/first_order_function.h"
+#include "ceres/jet.h"
 #ifdef CERES_HAS_GTEST
 
-#include "ceres/numeric_diff_test_utils.h"
-
-#include <algorithm>
 #include <cmath>
 
 #include "absl/strings/str_format.h"
 #include "ceres/cost_function.h"
+#include "ceres/numeric_diff_test_utils.h"
 #include "ceres/test_util.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"

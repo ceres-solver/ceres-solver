@@ -33,7 +33,9 @@
 #include <memory>
 
 #include "absl/log/log.h"
+#include "ceres/iteration_callback.h"
 #include "ceres/line_search_minimizer.h"
+#include "ceres/solver.h"
 #include "ceres/trust_region_minimizer.h"
 #include "ceres/types.h"
 

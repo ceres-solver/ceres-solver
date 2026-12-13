@@ -31,6 +31,7 @@
 #include "ceres/preconditioner.h"
 
 #include "absl/log/check.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 

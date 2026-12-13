@@ -33,17 +33,23 @@
 
 #ifndef CERES_NO_ACCELERATE_SPARSE
 
+#include <Accelerate/Accelerate.h>
+
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "absl/log/check.h"
 #include "absl/strings/str_format.h"
 #include "ceres/accelerate_sparse.h"
-#include "ceres/compressed_col_sparse_matrix_utils.h"
 #include "ceres/compressed_row_sparse_matrix.h"
-#include "ceres/triplet_sparse_matrix.h"
+#include "ceres/linear_solver.h"
+#include "ceres/sparse_cholesky.h"
 
 #define CASESTR(x) \
   case x:          \

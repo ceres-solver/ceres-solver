@@ -28,18 +28,14 @@
 //
 // Author: vitus@google.com (Michael Vitus)
 
-#include <algorithm>
+#include "ceres/parallel_invoke.h"
+
 #include <atomic>
-#include <cmath>
 #include <condition_variable>
-#include <memory>
 #include <mutex>
-#include <tuple>
 
 #include "absl/log/check.h"
 #include "ceres/internal/config.h"
-#include "ceres/parallel_for.h"
-#include "ceres/parallel_vector_ops.h"
 
 namespace ceres::internal {
 

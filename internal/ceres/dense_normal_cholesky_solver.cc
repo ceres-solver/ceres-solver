@@ -33,11 +33,11 @@
 #include <utility>
 
 #include "Eigen/Core"
+#include "ceres/dense_cholesky.h"
 #include "ceres/dense_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/event_logger.h"
 #include "ceres/linear_solver.h"
-#include "ceres/types.h"
 
 namespace ceres::internal {
 

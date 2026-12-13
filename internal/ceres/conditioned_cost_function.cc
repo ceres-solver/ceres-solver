@@ -33,8 +33,10 @@
 #include "ceres/conditioned_cost_function.h"
 
 #include <cstddef>
+#include <vector>
 
 #include "absl/log/check.h"
+#include "ceres/cost_function.h"
 #include "ceres/eigen.h"
 #include "ceres/stl_util.h"
 #include "ceres/types.h"

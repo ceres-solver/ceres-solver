@@ -34,6 +34,7 @@
 
 #include "absl/algorithm/container.h"
 #include "absl/log/check.h"
+#include "ceres/block_structure.h"
 #include "ceres/internal/export.h"
 
 namespace ceres::internal {

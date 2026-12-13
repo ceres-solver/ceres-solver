@@ -49,9 +49,11 @@
 #include "ceres/casts.h"
 #include "ceres/compressed_row_jacobian_writer.h"
 #include "ceres/compressed_row_sparse_matrix.h"
+#include "ceres/context.h"
 #include "ceres/context_impl.h"
 #include "ceres/cost_function.h"
 #include "ceres/crs_matrix.h"
+#include "ceres/eigen.h"
 #include "ceres/evaluation_callback.h"
 #include "ceres/evaluator.h"
 #include "ceres/internal/export.h"
@@ -59,11 +61,13 @@
 #include "ceres/manifold.h"
 #include "ceres/map_util.h"
 #include "ceres/parameter_block.h"
+#include "ceres/problem.h"
 #include "ceres/program.h"
 #include "ceres/program_evaluator.h"
 #include "ceres/residual_block.h"
 #include "ceres/scratch_evaluate_preparer.h"
 #include "ceres/stl_util.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 namespace {

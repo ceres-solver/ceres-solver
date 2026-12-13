@@ -36,7 +36,6 @@
 
 #include "absl/log/check.h"
 #include "ceres/eigen.h"
-#include "ceres/types.h"
 
 namespace ceres {
 

@@ -30,9 +30,12 @@
 //
 // Utility functions useful for testing.
 
-#ifdef CERES_HAS_GTEST
+#include <Eigen/Core>
 
-#include "ceres/test_util.h"
+#include "ceres/compressed_row_sparse_matrix.h"
+#include "ceres/eigen.h"
+#include "ceres/sparse_matrix.h"
+#ifdef CERES_HAS_GTEST
 
 #include <algorithm>
 #include <cmath>
@@ -48,9 +51,9 @@
 #include "absl/strings/str_format.h"
 #include "ceres/file.h"
 #include "ceres/is_close.h"
+#include "ceres/test_util.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-
 
 // This macro is used to inject additional path information specific
 // to the build system.

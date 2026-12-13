@@ -36,11 +36,11 @@
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
-#include "ceres/compressed_row_sparse_matrix.h"
+#include "ceres/block_structure.h"
 #include "ceres/inner_product_computer.h"
 #include "ceres/linear_solver.h"
+#include "ceres/preconditioner.h"
 #include "ceres/sparse_cholesky.h"
-#include "ceres/types.h"
 
 namespace ceres::internal {
 

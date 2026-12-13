@@ -31,6 +31,7 @@
 #include "ceres/dense_sparse_matrix.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <utility>
 
 #include "absl/log/check.h"

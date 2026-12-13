@@ -34,6 +34,7 @@
 
 #include "Eigen/Core"
 #include "ceres/dense_cholesky.h"
+#include "ceres/eigen.h"
 #include "ceres/sparse_cholesky.h"
 #include "ceres/sparse_matrix.h"
 

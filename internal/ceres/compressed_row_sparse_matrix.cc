@@ -31,7 +31,7 @@
 #include "ceres/compressed_row_sparse_matrix.h"
 
 #include <algorithm>
-#include <functional>
+#include <cstdio>
 #include <memory>
 #include <random>
 #include <vector>
@@ -40,8 +40,10 @@
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
+#include "ceres/block_structure.h"
 #include "ceres/context_impl.h"
 #include "ceres/crs_matrix.h"
+#include "ceres/eigen.h"
 #include "ceres/internal/export.h"
 #include "ceres/parallel_for.h"
 #include "ceres/triplet_sparse_matrix.h"

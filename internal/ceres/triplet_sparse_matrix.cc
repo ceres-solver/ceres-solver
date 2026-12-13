@@ -31,8 +31,11 @@
 #include "ceres/triplet_sparse_matrix.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <memory>
 #include <random>
+#include <utility>
+#include <vector>
 
 #include "absl/algorithm/container.h"
 #include "absl/log/check.h"
@@ -42,7 +45,7 @@
 #include "ceres/crs_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/internal/export.h"
-#include "ceres/types.h"
+#include "ceres/sparse_matrix.h"
 
 namespace ceres::internal {
 

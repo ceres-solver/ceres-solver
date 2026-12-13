@@ -30,10 +30,13 @@
 
 #include "ceres/block_random_access_dense_matrix.h"
 
+#include <memory>
 #include <utility>
 #include <vector>
 
-#include "ceres/eigen.h"
+#include "ceres/block_random_access_matrix.h"
+#include "ceres/block_structure.h"
+#include "ceres/context_impl.h"
 #include "ceres/parallel_vector_ops.h"
 
 namespace ceres::internal {

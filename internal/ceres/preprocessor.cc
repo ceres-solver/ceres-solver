@@ -36,10 +36,12 @@
 #include "ceres/callbacks.h"
 #include "ceres/gradient_checking_cost_function.h"
 #include "ceres/line_search_preprocessor.h"
+#include "ceres/minimizer.h"
 #include "ceres/problem_impl.h"
 #include "ceres/solver.h"
 #include "ceres/thread_pool.h"
 #include "ceres/trust_region_preprocessor.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 

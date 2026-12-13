@@ -36,7 +36,9 @@
 
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
+#include "ceres/iteration_callback.h"
 #include "ceres/program.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 

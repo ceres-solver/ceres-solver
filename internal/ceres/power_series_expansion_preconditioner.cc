@@ -30,7 +30,12 @@
 
 #include "ceres/power_series_expansion_preconditioner.h"
 
+#include <utility>
+
+#include "ceres/eigen.h"
 #include "ceres/eigen_vector_ops.h"
+#include "ceres/implicit_schur_complement.h"
+#include "ceres/linear_operator.h"
 #include "ceres/parallel_vector_ops.h"
 #include "ceres/preconditioner.h"
 

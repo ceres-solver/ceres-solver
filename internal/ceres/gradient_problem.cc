@@ -34,7 +34,9 @@
 #include <utility>
 
 #include "absl/log/check.h"
+#include "ceres/first_order_function.h"
 #include "ceres/manifold.h"
+#include "ceres/types.h"
 
 namespace ceres {
 

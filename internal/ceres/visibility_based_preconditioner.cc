@@ -31,7 +31,6 @@
 #include "ceres/visibility_based_preconditioner.h"
 
 #include <algorithm>
-#include <functional>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -47,14 +46,22 @@
 #include "absl/log/log.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
+#include "ceres/block_random_access_matrix.h"
 #include "ceres/block_random_access_sparse_matrix.h"
 #include "ceres/block_sparse_matrix.h"
+#include "ceres/block_structure.h"
 #include "ceres/canonical_views_clustering.h"
+#include "ceres/casts.h"
+#include "ceres/compressed_row_sparse_matrix.h"
+#include "ceres/eigen.h"
 #include "ceres/graph.h"
 #include "ceres/graph_algorithms.h"
 #include "ceres/linear_solver.h"
+#include "ceres/preconditioner.h"
 #include "ceres/schur_eliminator.h"
 #include "ceres/single_linkage_clustering.h"
+#include "ceres/sparse_cholesky.h"
+#include "ceres/types.h"
 #include "ceres/visibility.h"
 
 namespace ceres::internal {

@@ -30,7 +30,7 @@
 
 #include "ceres/trust_region_preprocessor.h"
 
-#include <numeric>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -38,18 +38,19 @@
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 #include "ceres/callbacks.h"
-#include "ceres/context_impl.h"
 #include "ceres/evaluator.h"
 #include "ceres/event_logger.h"
 #include "ceres/linear_solver.h"
 #include "ceres/minimizer.h"
+#include "ceres/ordered_groups.h"
 #include "ceres/parameter_block.h"
+#include "ceres/parameter_block_ordering.h"
 #include "ceres/preconditioner.h"
 #include "ceres/preprocessor.h"
 #include "ceres/problem_impl.h"
 #include "ceres/program.h"
 #include "ceres/reorder_program.h"
-#include "ceres/suitesparse.h"
+#include "ceres/solver.h"
 #include "ceres/trust_region_strategy.h"
 #include "ceres/types.h"
 

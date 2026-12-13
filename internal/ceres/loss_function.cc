@@ -38,6 +38,7 @@
 #include <limits>
 
 #include "absl/log/check.h"
+#include "ceres/types.h"
 
 namespace ceres {
 

@@ -35,14 +35,16 @@
 #include <utility>
 #include <vector>
 
+#include "Eigen/Core"
 #include "Eigen/Dense"
 #include "absl/log/check.h"
 #include "ceres/block_random_access_diagonal_matrix.h"
+#include "ceres/block_random_access_matrix.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/block_structure.h"
-#include "ceres/casts.h"
 #include "ceres/eigen.h"
 #include "ceres/parallel_for.h"
+#include "ceres/preconditioner.h"
 #include "ceres/small_blas.h"
 
 namespace ceres::internal {
@@ -89,20 +91,20 @@ bool BlockSparseJacobiPreconditioner::UpdateImpl(const BlockSparseMatrix& A,
 
   if (D != nullptr) {
     // Add the diagonal.
-    ParallelFor(options_.context,
-                0,
-                bs->cols.size(),
-                options_.num_threads,
-                [this, bs, D](int i) {
-                  const int block_size = bs->cols[i].size;
-                  int r, c, row_stride, col_stride;
-                  CellInfo* cell_info =
-                      m_->GetCell(i, i, &r, &c, &row_stride, &col_stride);
-                  MatrixRef m(cell_info->values, row_stride, col_stride);
-                  m.block(r, c, block_size, block_size).diagonal() +=
-                      ConstVectorRef(D + bs->cols[i].position, block_size)
-                          .cwiseAbs2();
-                });
+    ParallelFor(
+        options_.context,
+        0,
+        bs->cols.size(),
+        options_.num_threads,
+        [this, bs, D](int i) {
+          const int block_size = bs->cols[i].size;
+          int r, c, row_stride, col_stride;
+          CellInfo* cell_info =
+              m_->GetCell(i, i, &r, &c, &row_stride, &col_stride);
+          MatrixRef m(cell_info->values, row_stride, col_stride);
+          m.block(r, c, block_size, block_size).diagonal() +=
+              ConstVectorRef(D + bs->cols[i].position, block_size).cwiseAbs2();
+        });
   }
 
   m_->Invert();

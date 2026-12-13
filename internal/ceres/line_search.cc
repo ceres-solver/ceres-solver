@@ -41,6 +41,7 @@
 #include <utility>
 #include <vector>
 
+#include "Eigen/Core"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
@@ -49,6 +50,7 @@
 #include "absl/time/time.h"
 #include "ceres/eigen.h"
 #include "ceres/evaluator.h"
+#include "ceres/execution_summary.h"
 #include "ceres/function_sample.h"
 #include "ceres/map_util.h"
 #include "ceres/polynomial.h"

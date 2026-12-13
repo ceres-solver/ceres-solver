@@ -41,7 +41,8 @@
 
 #include "ceres/schur_templates.h"
 
-#include "ceres/eigen.h"
+#include "Eigen/Core"
+#include "ceres/linear_solver.h"
 
 namespace ceres {
 namespace internal {

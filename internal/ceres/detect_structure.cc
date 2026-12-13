@@ -30,9 +30,10 @@
 
 #include "ceres/detect_structure.h"
 
+#include "Eigen/Core"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
-#include "ceres/eigen.h"
+#include "ceres/block_structure.h"
 
 namespace ceres::internal {
 

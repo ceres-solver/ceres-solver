@@ -37,22 +37,25 @@
 #include <vector>
 
 #include "Eigen/Dense"
-#include "Eigen/SparseCore"
 #include "absl/algorithm/container.h"
 #include "absl/container/btree_set.h"
 #include "absl/log/check.h"
 #include "ceres/block_random_access_dense_matrix.h"
+#include "ceres/block_random_access_diagonal_matrix.h"
 #include "ceres/block_random_access_matrix.h"
 #include "ceres/block_random_access_sparse_matrix.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/block_structure.h"
+#include "ceres/casts.h"
+#include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/conjugate_gradients_solver.h"
+#include "ceres/dense_cholesky.h"
 #include "ceres/detect_structure.h"
 #include "ceres/eigen.h"
 #include "ceres/event_logger.h"
 #include "ceres/linear_solver.h"
+#include "ceres/schur_eliminator.h"
 #include "ceres/sparse_cholesky.h"
-#include "ceres/triplet_sparse_matrix.h"
 #include "ceres/types.h"
 
 namespace ceres::internal {

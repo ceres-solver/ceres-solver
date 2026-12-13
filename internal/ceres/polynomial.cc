@@ -35,9 +35,13 @@
 #include <cstddef>
 #include <vector>
 
+#include "Eigen/Core"
 #include "Eigen/Dense"
+#include "Eigen/Eigenvalues"
+#include "Eigen/LU"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "ceres/eigen.h"
 #include "ceres/function_sample.h"
 #include "ceres/internal/export.h"
 

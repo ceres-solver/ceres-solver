@@ -30,6 +30,8 @@
 
 #include "ceres/function_sample.h"
 
+#include <string>
+
 #include "absl/strings/str_format.h"
 
 namespace ceres::internal {

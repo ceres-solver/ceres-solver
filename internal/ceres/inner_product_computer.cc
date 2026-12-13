@@ -31,9 +31,13 @@
 #include "ceres/inner_product_computer.h"
 
 #include <memory>
+#include <vector>
 
+#include "Eigen/Core"
 #include "absl/algorithm/container.h"
 #include "absl/log/check.h"
+#include "ceres/block_structure.h"
+#include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/small_blas.h"
 
 namespace ceres::internal {

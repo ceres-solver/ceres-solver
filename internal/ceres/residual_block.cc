@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "Eigen/Core"
 #include "absl/algorithm/container.h"
 #include "absl/base/optimization.h"
 #include "absl/container/fixed_array.h"
@@ -43,7 +44,6 @@
 #include "ceres/cost_function.h"
 #include "ceres/eigen.h"
 #include "ceres/loss_function.h"
-#include "ceres/manifold.h"
 #include "ceres/parameter_block.h"
 #include "ceres/residual_block_utils.h"
 #include "ceres/small_blas.h"

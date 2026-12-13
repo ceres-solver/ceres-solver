@@ -30,7 +30,6 @@
 
 #include "ceres/sparse_normal_cholesky_solver.h"
 
-#include <algorithm>
 #include <cstring>
 #include <ctime>
 #include <memory>
@@ -42,8 +41,6 @@
 #include "ceres/iterative_refiner.h"
 #include "ceres/linear_solver.h"
 #include "ceres/sparse_cholesky.h"
-#include "ceres/triplet_sparse_matrix.h"
-#include "ceres/types.h"
 
 namespace ceres::internal {
 

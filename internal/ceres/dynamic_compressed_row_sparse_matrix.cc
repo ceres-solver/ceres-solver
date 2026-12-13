@@ -33,6 +33,7 @@
 #include <cstring>
 
 #include "absl/log/check.h"
+#include "ceres/compressed_row_sparse_matrix.h"
 
 namespace ceres::internal {
 

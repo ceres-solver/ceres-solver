@@ -33,17 +33,20 @@
 #include "ceres/gradient_checker.h"
 
 #include <algorithm>
-#include <cmath>
+#include <cstddef>
 #include <cstdint>
-#include <numeric>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
+#include "ceres/cost_function.h"
 #include "ceres/dynamic_numeric_diff_cost_function.h"
+#include "ceres/eigen.h"
 #include "ceres/is_close.h"
 #include "ceres/manifold.h"
 #include "ceres/numeric_diff_options.h"

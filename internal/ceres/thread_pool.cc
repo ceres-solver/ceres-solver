@@ -30,8 +30,11 @@
 
 #include "ceres/thread_pool.h"
 
-#include <cmath>
+#include <algorithm>
+#include <functional>
 #include <limits>
+#include <mutex>
+#include <thread>
 
 #include "ceres/internal/config.h"
 

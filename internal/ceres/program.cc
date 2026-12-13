@@ -31,8 +31,10 @@
 #include "ceres/program.h"
 
 #include <algorithm>
-#include <map>
+#include <atomic>
+#include <limits>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -41,18 +43,13 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
 #include "ceres/array_utils.h"
-#include "ceres/casts.h"
 #include "ceres/compressed_row_sparse_matrix.h"
-#include "ceres/cost_function.h"
 #include "ceres/evaluator.h"
 #include "ceres/internal/export.h"
-#include "ceres/loss_function.h"
-#include "ceres/manifold.h"
 #include "ceres/parallel_for.h"
 #include "ceres/parameter_block.h"
 #include "ceres/problem.h"
 #include "ceres/residual_block.h"
-#include "ceres/stl_util.h"
 #include "ceres/triplet_sparse_matrix.h"
 
 namespace ceres::internal {

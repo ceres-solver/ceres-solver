@@ -46,13 +46,16 @@
 #include "absl/strings/str_format.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
-#include "ceres/array_utils.h"
-#include "ceres/coordinate_descent_minimizer.h"
+#include "ceres/coordinate_descent_minimizer.h"  // IWYU pragma: keep
 #include "ceres/eigen_vector_ops.h"
 #include "ceres/evaluator.h"
 #include "ceres/file.h"
 #include "ceres/line_search.h"
-#include "ceres/parallel_for.h"
+#include "ceres/linear_solver.h"
+#include "ceres/minimizer.h"
+#include "ceres/parallel_vector_ops.h"
+#include "ceres/solver.h"
+#include "ceres/trust_region_step_evaluator.h"
 #include "ceres/types.h"
 
 // Helper macro to simplify some of the control flow.
@@ -567,7 +570,8 @@ void TrustRegionMinimizer::DoInnerIterationsIfNeeded() {
   // arithmetic we would expect that inner iterations cost can't possibly be
   // worse than candidate_cost, but in finite precision this can happen due to
   // round-off error. So, we check that we improve upon the minimum of both.
-  inner_iterations_were_useful_ = inner_iteration_cost < std::min(x_cost_, candidate_cost_);
+  inner_iterations_were_useful_ =
+      inner_iteration_cost < std::min(x_cost_, candidate_cost_);
   const double inner_iteration_relative_progress =
       1.0 - inner_iteration_cost / candidate_cost_;
 

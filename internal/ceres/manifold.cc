@@ -1,7 +1,9 @@
 #include "ceres/manifold.h"
 
+#include <Eigen/Core>
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "absl/algorithm/container.h"
 #include "absl/log/check.h"

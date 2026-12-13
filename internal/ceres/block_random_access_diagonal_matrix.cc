@@ -30,20 +30,19 @@
 
 #include "ceres/block_random_access_diagonal_matrix.h"
 
-#include <algorithm>
 #include <memory>
-#include <set>
-#include <utility>
 #include <vector>
 
+#include "Eigen/Core"
 #include "Eigen/Dense"
 #include "absl/log/check.h"
+#include "ceres/block_random_access_matrix.h"
+#include "ceres/block_structure.h"
 #include "ceres/compressed_row_sparse_matrix.h"
+#include "ceres/eigen.h"
 #include "ceres/internal/export.h"
 #include "ceres/parallel_for.h"
 #include "ceres/parallel_vector_ops.h"
-#include "ceres/stl_util.h"
-#include "ceres/types.h"
 
 namespace ceres::internal {
 

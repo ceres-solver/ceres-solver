@@ -30,6 +30,7 @@
 
 #include "ceres/implicit_schur_complement.h"
 
+#include "Eigen/Core"
 #include "Eigen/Dense"
 #include "absl/log/check.h"
 #include "ceres/block_sparse_matrix.h"
@@ -38,6 +39,7 @@
 #include "ceres/linear_solver.h"
 #include "ceres/parallel_for.h"
 #include "ceres/parallel_vector_ops.h"
+#include "ceres/partitioned_matrix_view.h"
 #include "ceres/types.h"
 
 namespace ceres::internal {
