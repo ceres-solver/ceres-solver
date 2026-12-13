@@ -31,6 +31,9 @@
 // A simple example of optimizing a sampled function by using cubic
 // interpolation.
 
+#include <iostream>
+#include <ostream>
+
 #include "absl/log/initialize.h"
 #include "ceres/ceres.h"
 #include "ceres/cubic_interpolation.h"

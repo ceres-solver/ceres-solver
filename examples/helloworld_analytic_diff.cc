@@ -32,7 +32,7 @@
 //
 // Minimize 0.5 (10 - x)^2 using analytic jacobian matrix.
 
-#include <vector>
+#include <iostream>
 
 #include "absl/log/initialize.h"
 #include "ceres/ceres.h"

@@ -31,6 +31,8 @@
 // Minimize 0.5 (10 - x)^2 using jacobian matrix computed using
 // numeric differentiation.
 
+#include <iostream>
+
 #include "absl/log/initialize.h"
 #include "ceres/ceres.h"
 

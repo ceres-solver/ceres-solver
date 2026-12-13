@@ -34,9 +34,13 @@
 #include "fields_of_experts.h"
 
 #include <cmath>
+#include <cstdint>
 #include <fstream>
+#include <string>
+#include <vector>
 
-#include "pgm_image.h"
+#include "ceres/cost_function.h"
+#include "ceres/loss_function.h"
 
 namespace ceres::examples {
 

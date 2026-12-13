@@ -36,9 +36,13 @@
 // dense but dynamically sparse.
 
 #include <cmath>
+#include <cstdint>
+#include <iostream>
+#include <ostream>
 #include <utility>
 #include <vector>
 
+#include "Eigen/Core"
 #include "absl/log/check.h"
 #include "absl/log/initialize.h"
 #include "ceres/ceres.h"

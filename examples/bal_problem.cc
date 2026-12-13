@@ -32,8 +32,10 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <functional>
+#include <ostream>
 #include <random>
 #include <string>
 #include <vector>

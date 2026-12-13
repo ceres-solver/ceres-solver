@@ -60,8 +60,13 @@
 // This example demonstrates custom exit criterion by having a callback check
 // for image-space error.
 
+#include <cassert>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
 #include <utility>
 
+#include "Eigen/Core"
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"
 #include "ceres/ceres.h"

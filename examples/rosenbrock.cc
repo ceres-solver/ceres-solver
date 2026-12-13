@@ -32,6 +32,7 @@
 // (https://en.wikipedia.org/wiki/Rosenbrock_function) using
 // GradientProblemSolver using automatically computed derivatives.
 
+#include <iostream>
 #include <memory>
 
 #include "absl/log/initialize.h"

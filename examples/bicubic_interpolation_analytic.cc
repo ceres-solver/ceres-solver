@@ -37,8 +37,12 @@
 // Bicubic interpolation of f(x, y) will be exact, thus we can expect close to
 // perfect convergence
 
+#include <array>
+#include <iostream>
+#include <ostream>
 #include <utility>
 
+#include "Eigen/Core"
 #include "absl/log/check.h"
 #include "absl/log/initialize.h"
 #include "ceres/ceres.h"

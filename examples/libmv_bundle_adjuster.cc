@@ -89,7 +89,9 @@
 
 #include <fcntl.h>
 
-#include <cstdio>
+#include <algorithm>
+#include <cstdlib>
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -113,12 +115,14 @@ typedef unsigned __int32 uint32_t;
 
 #endif
 
+#include "Eigen/Core"
 #include "absl/flags/flag.h"
 #include "absl/flags/parse.h"
 #include "absl/log/check.h"
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"
 #include "ceres/ceres.h"
+#include "ceres/internal/port.h"
 #include "ceres/rotation.h"
 
 using Mat3 = Eigen::Matrix<double, 3, 3>;

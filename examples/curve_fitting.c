@@ -32,8 +32,8 @@
  */
 
 #include <math.h>
+#include <stddef.h>  // For NULL
 #include <stdio.h>
-#include <string.h>  // For NULL
 #include "ceres/c_api.h"
 
 /* Data generated using the following octave code.

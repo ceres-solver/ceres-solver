@@ -35,7 +35,6 @@
 // This does not use the best configuration for solving; see the more involved
 // bundle_adjuster.cc file for details.
 
-#include <cmath>
 #include <cstdio>
 #include <iostream>
 

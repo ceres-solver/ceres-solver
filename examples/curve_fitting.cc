@@ -31,6 +31,8 @@
 // This example fits the curve f(x;m,c) = e^(m * x + c) to data, minimizing the
 // sum squared loss.
 
+#include <iostream>
+
 #include "absl/log/initialize.h"
 #include "ceres/ceres.h"
 

@@ -39,6 +39,7 @@
 #include <string>
 #include <vector>
 
+#include "Eigen/Core"
 #include "absl/flags/flag.h"
 #include "absl/flags/parse.h"
 #include "absl/log/check.h"

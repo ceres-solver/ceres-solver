@@ -50,8 +50,11 @@
 // A problem is considered solved if of the log relative error of its
 // objective function is at least 4.
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iostream>  // NOLINT
+#include <limits>
 #include <sstream>   // NOLINT
 #include <string>
 

@@ -40,9 +40,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <random>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -50,7 +50,6 @@
 #include "absl/flags/parse.h"
 #include "absl/log/check.h"
 #include "absl/log/initialize.h"
-#include "absl/log/log.h"
 #include "ceres/ceres.h"
 #include "fields_of_experts.h"
 #include "pgm_image.h"

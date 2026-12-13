@@ -34,7 +34,8 @@
 // the use of a robust loss function (CauchyLoss) to reduce the influence of the
 // outliers on the fit.
 
-#include "absl/log/check.h"
+#include <iostream>
+
 #include "absl/log/initialize.h"
 #include "ceres/ceres.h"
 
