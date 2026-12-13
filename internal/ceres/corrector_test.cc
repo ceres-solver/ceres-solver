@@ -30,7 +30,6 @@
 
 #include "ceres/corrector.h"
 
-#include <cstring>
 #include <random>
 
 #include "absl/strings/str_format.h"

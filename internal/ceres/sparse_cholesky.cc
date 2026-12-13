@@ -36,13 +36,16 @@
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
-#include "ceres/accelerate_sparse.h"
 #include "ceres/eigensparse.h"
 #include "ceres/internal/config.h"
 #include "ceres/iterative_refiner.h"
 #include "ceres/linear_solver.h"
 #include "ceres/suitesparse.h"
 #include "ceres/types.h"
+
+#ifndef CERES_NO_ACCELERATE_SPARSE
+#include "ceres/accelerate_sparse.h"
+#endif
 
 #ifndef CERES_NO_CUDA
 #include "ceres/cuda_sparse_cholesky.h"

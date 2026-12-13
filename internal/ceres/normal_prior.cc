@@ -30,7 +30,6 @@
 
 #include "ceres/normal_prior.h"
 
-#include <cstddef>
 #include <utility>
 #include <vector>
 

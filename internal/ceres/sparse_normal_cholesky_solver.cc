@@ -30,8 +30,6 @@
 
 #include "ceres/sparse_normal_cholesky_solver.h"
 
-#include <cstring>
-#include <ctime>
 #include <memory>
 
 #include "ceres/block_sparse_matrix.h"

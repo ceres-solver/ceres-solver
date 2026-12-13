@@ -34,7 +34,6 @@
 #include <array>
 #include <memory>
 #include <random>
-#include <string>
 #include <vector>
 
 #include "ceres/array_utils.h"

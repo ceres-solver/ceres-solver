@@ -30,7 +30,6 @@
 
 #include "ceres/residual_block_utils.h"
 
-#include <cstddef>
 #include <string>
 
 #include "absl/log/check.h"

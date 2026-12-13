@@ -31,7 +31,6 @@
 #include "ceres/dynamic_sparse_normal_cholesky_solver.h"
 
 #include <cstring>
-#include <ctime>
 #include <memory>
 #include <sstream>
 #include <utility>

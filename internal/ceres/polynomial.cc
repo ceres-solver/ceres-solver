@@ -32,7 +32,6 @@
 #include "ceres/polynomial.h"
 
 #include <cmath>
-#include <cstddef>
 #include <vector>
 
 #include "Eigen/Core"

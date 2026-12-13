@@ -31,7 +31,6 @@
 #include "ceres/implicit_schur_complement.h"
 
 #include <Eigen/Core>
-#include <cstddef>
 #include <memory>
 #include <utility>
 

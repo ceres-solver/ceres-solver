@@ -32,7 +32,6 @@
 
 #include "ceres/conditioned_cost_function.h"
 
-#include <cstddef>
 #include <vector>
 
 #include "absl/log/check.h"

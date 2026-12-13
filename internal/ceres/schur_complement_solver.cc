@@ -31,7 +31,6 @@
 #include "ceres/schur_complement_solver.h"
 
 #include <algorithm>
-#include <ctime>
 #include <memory>
 #include <utility>
 #include <vector>

@@ -31,7 +31,6 @@
 
 #include "ceres/residual_block.h"
 
-#include <cstddef>
 #include <vector>
 
 #include "Eigen/Core"

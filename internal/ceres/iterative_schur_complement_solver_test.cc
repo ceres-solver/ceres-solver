@@ -34,7 +34,6 @@
 
 #include "ceres/iterative_schur_complement_solver.h"
 
-#include <cstddef>
 #include <memory>
 #include <utility>
 

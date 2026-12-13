@@ -31,7 +31,6 @@
 
 #include "ceres/dynamic_numeric_diff_cost_function.h"
 
-#include <cstddef>
 #include <memory>
 
 #include "ceres/dynamic_cost_function_test_utils.h"

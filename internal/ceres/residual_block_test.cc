@@ -31,7 +31,6 @@
 #include "ceres/residual_block.h"
 
 #include <cstdint>
-#include <string>
 #include <vector>
 
 #include "absl/types/span.h"

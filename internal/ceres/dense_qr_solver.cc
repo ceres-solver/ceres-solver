@@ -30,7 +30,6 @@
 
 #include "ceres/dense_qr_solver.h"
 
-#include <cstddef>
 
 #include "Eigen/Dense"
 #include "ceres/dense_qr.h"

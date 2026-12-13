@@ -30,7 +30,6 @@
 
 #include "ceres/iterative_schur_complement_solver.h"
 
-#include <cstring>
 #include <memory>
 #include <utility>
 #include <vector>

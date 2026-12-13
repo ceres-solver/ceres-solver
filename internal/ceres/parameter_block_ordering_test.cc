@@ -30,7 +30,6 @@
 
 #include "ceres/parameter_block_ordering.h"
 
-#include <cstddef>
 #include <memory>
 #include <vector>
 

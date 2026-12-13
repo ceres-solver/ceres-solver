@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>  // IWYU pragma: keep -- std::domain_error on Linux
 #include <string>
 #include <type_traits>
 #include <utility>

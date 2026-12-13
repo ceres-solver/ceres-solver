@@ -31,7 +31,6 @@
 #include "ceres/block_sparse_matrix.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdio>
 #include <memory>
 #include <numeric>

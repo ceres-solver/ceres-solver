@@ -31,7 +31,6 @@
 #include "ceres/loss_function.h"
 
 #include <cmath>
-#include <cstddef>
 
 #include "absl/strings/str_format.h"
 #include "ceres/types.h"

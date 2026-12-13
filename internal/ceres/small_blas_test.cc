@@ -32,7 +32,6 @@
 
 #include <Eigen/Core>
 #include <limits>
-#include <string>
 
 #include "ceres/eigen.h"
 #include "ceres/test_util.h"
