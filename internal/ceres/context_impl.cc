@@ -30,15 +30,15 @@
 
 #include "ceres/context_impl.h"
 
+#include "ceres/internal/config.h"
+
+#ifndef CERES_NO_CUDA
 #include <string>
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 #include "ceres/event_logger.h"
-#include "ceres/internal/config.h"
-
-#ifndef CERES_NO_CUDA
 #include "cublas_v2.h"
 #include "cuda_runtime.h"
 #include "cusolverDn.h"

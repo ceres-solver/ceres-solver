@@ -30,7 +30,9 @@
 
 #include "ceres/solver_utils.h"
 
-#include "Eigen/Core"
+#include <string>
+
+#include "Eigen/Core"  // IWYU pragma: keep -- EIGEN_VERSION_STRING / EIGEN_*_VERSION
 #include "ceres/internal/config.h"
 #include "ceres/internal/export.h"
 #include "ceres/version.h"

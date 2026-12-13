@@ -4,6 +4,6 @@ Checks: >
   misc-include-cleaner
 CheckOptions:
   - key: misc-include-cleaner.IgnoreHeaders
-    value: 'ceres/internal/config\.h;ceres/internal/export\.h;absl/base/config\.h;sys/fcntl\.h;__math/.*'
+    value: 'ceres/internal/config\.h;ceres/internal/export\.h;absl/base/config\.h;sys/fcntl\.h;__math/.*;Eigen/src/.*'
   - key: misc-include-cleaner.DeduplicateFindings
     value: true

@@ -31,27 +31,29 @@
 
 #include "ceres/solver.h"
 
-#include <algorithm>
 #include <map>
 #include <memory>
 #include <sstream>  // NOLINT
 #include <string>
 #include <vector>
 
+#include "Eigen/Core"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
-#include "ceres/casts.h"
-#include "ceres/context.h"
 #include "ceres/context_impl.h"
-#include "ceres/cuda_sparse_cholesky.h"
 #include "ceres/detect_structure.h"
+#include "ceres/eigen.h"
 #include "ceres/eigensparse.h"
+#include "ceres/execution_summary.h"
 #include "ceres/gradient_checking_cost_function.h"
+#include "ceres/internal/config.h"
 #include "ceres/internal/export.h"
+#include "ceres/map_util.h"
+#include "ceres/minimizer.h"
 #include "ceres/parameter_block_ordering.h"
 #include "ceres/preprocessor.h"
 #include "ceres/problem.h"
@@ -61,6 +63,10 @@
 #include "ceres/solver_utils.h"
 #include "ceres/suitesparse.h"
 #include "ceres/types.h"
+
+#ifndef CERES_NO_CUDA
+#include "ceres/cuda_sparse_cholesky.h"
+#endif
 
 namespace ceres {
 namespace {

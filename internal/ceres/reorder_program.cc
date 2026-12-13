@@ -36,29 +36,37 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
+#include "Eigen/Core"
 #include "Eigen/SparseCore"
 #include "absl/algorithm/container.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/strings/str_format.h"
+#include "ceres/array_utils.h"
 #include "ceres/internal/config.h"
 #include "ceres/internal/export.h"
+#include "ceres/linear_solver.h"
 #include "ceres/ordered_groups.h"
 #include "ceres/parameter_block.h"
 #include "ceres/parameter_block_ordering.h"
+#include "ceres/problem.h"
 #include "ceres/problem_impl.h"
 #include "ceres/program.h"
 #include "ceres/residual_block.h"
-#include "ceres/solver.h"
 #include "ceres/suitesparse.h"
 #include "ceres/triplet_sparse_matrix.h"
 #include "ceres/types.h"
 
+#ifndef CERES_NO_SUITESPARSE
+#include "cholmod.h"
+#endif
+
 #ifdef CERES_USE_EIGEN_SPARSE
 
 #ifndef CERES_NO_EIGEN_METIS
-#include <iostream>  // Need this because MetisSupport refers to std::cerr.
+#include <iostream>  // IWYU pragma: keep -- MetisSupport refers to std::cerr.
 
 #include "Eigen/MetisSupport"
 #endif

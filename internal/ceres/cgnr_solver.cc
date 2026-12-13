@@ -37,12 +37,20 @@
 #include "absl/log/log.h"
 #include "ceres/block_jacobi_preconditioner.h"
 #include "ceres/conjugate_gradients_solver.h"
-#include "ceres/cuda_sparse_matrix.h"
-#include "ceres/cuda_vector.h"
+#include "ceres/context_impl.h"
 #include "ceres/eigen.h"
 #include "ceres/event_logger.h"
+#include "ceres/internal/config.h"
 #include "ceres/linear_solver.h"
+#include "ceres/parallel_vector_ops.h"
+#include "ceres/preconditioner.h"
 #include "ceres/subset_preconditioner.h"
+#include "ceres/types.h"
+
+#ifndef CERES_NO_CUDA
+#include "ceres/cuda_sparse_matrix.h"
+#include "ceres/cuda_vector.h"
+#endif
 
 namespace ceres::internal {
 

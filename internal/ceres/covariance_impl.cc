@@ -31,8 +31,10 @@
 #include "ceres/covariance_impl.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <utility>
@@ -40,8 +42,8 @@
 
 #include "Eigen/Core"
 #include "Eigen/Dense"
+#include "Eigen/OrderingMethods"
 #include "Eigen/SVD"
-#include "Eigen/Sparse"
 #include "Eigen/SparseCore"
 #include "Eigen/SparseQR"
 #include "absl/algorithm/container.h"
@@ -54,6 +56,8 @@
 #include "ceres/crs_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/event_logger.h"
+#include "ceres/internal/config.h"
+#include "ceres/manifold.h"
 #include "ceres/map_util.h"
 #include "ceres/parallel_for.h"
 #include "ceres/parallel_utils.h"
@@ -61,6 +65,13 @@
 #include "ceres/problem_impl.h"
 #include "ceres/residual_block.h"
 #include "ceres/suitesparse.h"
+#include "ceres/types.h"
+
+#ifndef CERES_NO_SUITESPARSE
+#include "SuiteSparseQR.hpp"
+#include "SuiteSparseQR_definitions.h"
+#include "cholmod.h"
+#endif
 
 namespace ceres::internal {
 

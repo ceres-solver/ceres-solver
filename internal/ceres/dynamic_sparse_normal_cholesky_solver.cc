@@ -30,13 +30,13 @@
 
 #include "ceres/dynamic_sparse_normal_cholesky_solver.h"
 
-#include <algorithm>
 #include <cstring>
 #include <ctime>
 #include <memory>
 #include <sstream>
 #include <utility>
 
+#include "Eigen/Core"
 #include "Eigen/SparseCore"
 #include "absl/log/log.h"
 #include "absl/log/vlog_is_on.h"
@@ -46,9 +46,15 @@
 #include "ceres/internal/config.h"
 #include "ceres/linear_solver.h"
 #include "ceres/suitesparse.h"
-#include "ceres/triplet_sparse_matrix.h"
 #include "ceres/types.h"
-#include "cuda_sparse_cholesky.h"
+
+#ifndef CERES_NO_CUDA
+#include "ceres/cuda_sparse_cholesky.h"
+#endif
+
+#ifndef CERES_NO_SUITESPARSE
+#include "cholmod.h"
+#endif
 
 #ifdef CERES_USE_EIGEN_SPARSE
 #include "Eigen/SparseCholesky"

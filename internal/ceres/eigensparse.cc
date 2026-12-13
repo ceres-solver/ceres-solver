@@ -35,20 +35,25 @@
 #ifdef CERES_USE_EIGEN_SPARSE
 
 #include <sstream>
+#include <string>
 
 #ifndef CERES_NO_EIGEN_METIS
-#include <iostream>  // This is needed because MetisSupport depends on iostream.
+#include <iostream>  // IWYU pragma: keep -- MetisSupport depends on iostream.
 
 #include "Eigen/MetisSupport"
 #endif
 
+#include "Eigen/Core"
+#include "Eigen/OrderingMethods"
 #include "Eigen/SparseCholesky"
 #include "Eigen/SparseCore"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/log/vlog_is_on.h"
 #include "ceres/compressed_row_sparse_matrix.h"
+#include "ceres/eigen.h"
 #include "ceres/linear_solver.h"
+#include "ceres/sparse_cholesky.h"
 
 namespace ceres::internal {
 
