@@ -43,7 +43,9 @@
 
 #include <memory>
 
+#include "Eigen/Core"
 #include "absl/log/log.h"
+#include "ceres/block_sparse_matrix.h"
 #include "ceres/linear_solver.h"
 
 namespace ceres::internal {

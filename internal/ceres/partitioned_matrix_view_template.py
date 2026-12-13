@@ -89,7 +89,9 @@ HEADER = """// Ceres Solver - A fast non-linear least squares minimizer
 """
 
 DYNAMIC_FILE = """
-#include "ceres/partitioned_matrix_view_impl.h"
+#include "Eigen/Core"
+#include "ceres/partitioned_matrix_view.h"
+#include "ceres/partitioned_matrix_view_impl.h"  // IWYU pragma: keep
 
 namespace ceres::internal {
 
@@ -106,7 +108,8 @@ SPECIALIZATION_FILE = """
 
 #ifndef CERES_RESTRICT_SCHUR_SPECIALIZATION
 
-#include "ceres/partitioned_matrix_view_impl.h"
+%s#include "ceres/partitioned_matrix_view.h"
+#include "ceres/partitioned_matrix_view_impl.h"  // IWYU pragma: keep
 
 namespace ceres::internal {
 
@@ -120,7 +123,9 @@ template class PartitionedMatrixView<%s, %s, %s>;
 FACTORY_FILE_HEADER = """
 #include <memory>
 
+#include "Eigen/Core"
 #include "absl/log/log.h"
+#include "ceres/block_sparse_matrix.h"
 #include "ceres/linear_solver.h"
 #include "ceres/partitioned_matrix_view.h"
 

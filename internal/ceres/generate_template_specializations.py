@@ -116,11 +116,16 @@ def Specialize(name, data):
                                       row_block_size,
                                       e_block_size,
                                       f_block_size) + ".cc"
+      eigen_include = (
+          '#include "Eigen/Core"\n'
+          if "Eigen::Dynamic" in (row_block_size, e_block_size, f_block_size)
+          else ""
+      )
 
       with open(output, "w") as f:
         f.write(data["HEADER"])
         f.write(data["SPECIALIZATION_FILE"] %
-                  (row_block_size, e_block_size, f_block_size))
+                  (eigen_include, row_block_size, e_block_size, f_block_size))
 
   # Generate the _d_d_d specialization.
   output = SpecializationFilename("generated/" + name,

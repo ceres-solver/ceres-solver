@@ -39,7 +39,9 @@
 //
 // This file is generated using generate_template_specializations.py.
 
-#include "ceres/partitioned_matrix_view_impl.h"
+#include "Eigen/Core"
+#include "ceres/partitioned_matrix_view.h"
+#include "ceres/partitioned_matrix_view_impl.h"  // IWYU pragma: keep
 
 namespace ceres::internal {
 

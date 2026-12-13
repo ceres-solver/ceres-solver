@@ -43,6 +43,7 @@
 
 #include <memory>
 
+#include "Eigen/Core"
 #include "absl/log/log.h"
 #include "ceres/linear_solver.h"
 

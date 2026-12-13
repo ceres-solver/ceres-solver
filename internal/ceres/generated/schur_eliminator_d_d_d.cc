@@ -39,7 +39,11 @@
 //
 // This file is generated using generate_template_specializations.py.
 
-#include "ceres/schur_eliminator_impl.h"
+// This include must come before any Eigen header so EigenForCeres takes effect.
+#include "ceres/schur_eliminator_impl.h"  // IWYU pragma: keep
+
+#include "Eigen/Core"
+#include "ceres/schur_eliminator.h"
 
 namespace ceres::internal {
 

@@ -44,7 +44,10 @@
 
 #ifndef CERES_RESTRICT_SCHUR_SPECIALIZATION
 
-#include "ceres/schur_eliminator_impl.h"
+// This include must come before any Eigen header so EigenForCeres takes effect.
+#include "ceres/schur_eliminator_impl.h"  // IWYU pragma: keep
+
+#include "ceres/schur_eliminator.h"
 
 namespace ceres::internal {
 

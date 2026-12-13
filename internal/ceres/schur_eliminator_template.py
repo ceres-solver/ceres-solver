@@ -93,7 +93,11 @@ HEADER = """// Ceres Solver - A fast non-linear least squares minimizer
 """
 
 DYNAMIC_FILE = """
-#include "ceres/schur_eliminator_impl.h"
+// This include must come before any Eigen header so EigenForCeres takes effect.
+#include "ceres/schur_eliminator_impl.h"  // IWYU pragma: keep
+
+#include "Eigen/Core"
+#include "ceres/schur_eliminator.h"
 
 namespace ceres::internal {
 
@@ -108,7 +112,10 @@ SPECIALIZATION_FILE = """
 
 #ifndef CERES_RESTRICT_SCHUR_SPECIALIZATION
 
-#include "ceres/schur_eliminator_impl.h"
+// This include must come before any Eigen header so EigenForCeres takes effect.
+#include "ceres/schur_eliminator_impl.h"  // IWYU pragma: keep
+
+%s#include "ceres/schur_eliminator.h"
 
 namespace ceres::internal {
 
@@ -122,6 +129,7 @@ template class SchurEliminator<%s, %s, %s>;
 FACTORY_FILE_HEADER = """
 #include <memory>
 
+#include "Eigen/Core"
 #include "absl/log/log.h"
 #include "ceres/linear_solver.h"
 #include "ceres/schur_eliminator.h"

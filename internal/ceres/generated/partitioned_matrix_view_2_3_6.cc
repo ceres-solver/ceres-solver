@@ -44,7 +44,8 @@
 
 #ifndef CERES_RESTRICT_SCHUR_SPECIALIZATION
 
-#include "ceres/partitioned_matrix_view_impl.h"
+#include "ceres/partitioned_matrix_view.h"
+#include "ceres/partitioned_matrix_view_impl.h"  // IWYU pragma: keep
 
 namespace ceres::internal {
 
