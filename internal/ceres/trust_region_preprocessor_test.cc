@@ -31,13 +31,18 @@
 #include "ceres/trust_region_preprocessor.h"
 
 #include <array>
-#include <map>
+#include <cstddef>
+#include <limits>
+#include <memory>
 
+#include "ceres/eigen.h"
 #include "ceres/internal/config.h"
 #include "ceres/ordered_groups.h"
+#include "ceres/preprocessor.h"
 #include "ceres/problem_impl.h"
 #include "ceres/sized_cost_function.h"
 #include "ceres/solver.h"
+#include "ceres/types.h"
 #include "gtest/gtest.h"
 
 namespace ceres {

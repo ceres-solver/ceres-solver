@@ -30,7 +30,6 @@
 
 #include "ceres/array_utils.h"
 
-#include <cmath>
 #include <limits>
 #include <vector>
 

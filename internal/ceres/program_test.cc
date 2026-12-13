@@ -30,14 +30,13 @@
 
 #include "ceres/program.h"
 
-#include <cmath>
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
-#include "ceres/internal/integer_sequence_algorithm.h"
+#include "ceres/eigen.h"
 #include "ceres/problem_impl.h"
 #include "ceres/residual_block.h"
 #include "ceres/sized_cost_function.h"

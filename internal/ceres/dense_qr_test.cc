@@ -30,17 +30,18 @@
 
 #include "ceres/dense_qr.h"
 
+#include <Eigen/Core>
+#include <limits>
 #include <memory>
-#include <numeric>
 #include <string>
-#include <tuple>
-#include <vector>
 
 #include "Eigen/Dense"
 #include "absl/strings/str_format.h"
+#include "ceres/context_impl.h"
 #include "ceres/eigen.h"
 #include "ceres/linear_solver.h"
 #include "ceres/test_util.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

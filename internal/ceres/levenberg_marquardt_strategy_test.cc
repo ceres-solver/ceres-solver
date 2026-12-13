@@ -33,9 +33,8 @@
 #include <memory>
 
 #include "absl/log/check.h"
-#include "absl/log/log.h"
 #include "absl/types/span.h"
-#include "ceres/eigen.h"
+#include "ceres/dense_sparse_matrix.h"
 #include "ceres/linear_solver.h"
 #include "ceres/trust_region_strategy.h"
 #include "gmock/gmock.h"

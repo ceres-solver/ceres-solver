@@ -34,6 +34,7 @@
 #include <cstddef>
 
 #include "absl/strings/str_format.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

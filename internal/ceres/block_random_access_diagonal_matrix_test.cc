@@ -30,7 +30,6 @@
 
 #include "ceres/block_random_access_diagonal_matrix.h"
 
-#include <cmath>
 #include <memory>
 #include <vector>
 

@@ -36,17 +36,17 @@
 
 #include <cstddef>
 #include <memory>
+#include <utility>
 
 #include "Eigen/Dense"
 #include "absl/strings/str_format.h"
-#include "ceres/block_random_access_dense_matrix.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/casts.h"
 #include "ceres/context_impl.h"
+#include "ceres/dense_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/linear_least_squares_problems.h"
 #include "ceres/linear_solver.h"
-#include "ceres/schur_eliminator.h"
 #include "ceres/test_util.h"
 #include "ceres/triplet_sparse_matrix.h"
 #include "ceres/types.h"
@@ -55,7 +55,6 @@
 
 namespace ceres {
 namespace internal {
-
 
 const double kEpsilon = 1e-14;
 

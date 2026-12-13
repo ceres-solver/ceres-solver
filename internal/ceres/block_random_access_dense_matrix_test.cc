@@ -33,6 +33,9 @@
 #include <vector>
 
 #include "absl/strings/str_format.h"
+#include "ceres/block_random_access_matrix.h"
+#include "ceres/block_structure.h"
+#include "ceres/context_impl.h"
 #include "ceres/eigen.h"
 #include "gtest/gtest.h"
 

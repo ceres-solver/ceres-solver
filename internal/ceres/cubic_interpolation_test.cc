@@ -30,6 +30,7 @@
 
 #include "ceres/cubic_interpolation.h"
 
+#include <Eigen/Core>
 #include <memory>
 
 #include "absl/strings/str_format.h"

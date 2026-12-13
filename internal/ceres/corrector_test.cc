@@ -30,13 +30,12 @@
 
 #include "ceres/corrector.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <random>
 
 #include "absl/strings/str_format.h"
 #include "ceres/eigen.h"
+#include "ceres/jet.h"
 #include "ceres/test_util.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"

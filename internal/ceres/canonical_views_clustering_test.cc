@@ -31,6 +31,8 @@
 
 #include "ceres/canonical_views_clustering.h"
 
+#include <vector>
+
 #include "absl/container/flat_hash_map.h"
 #include "ceres/graph.h"
 #include "gmock/gmock.h"

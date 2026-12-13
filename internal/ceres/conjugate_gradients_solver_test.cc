@@ -40,7 +40,6 @@
 #include "ceres/preconditioner.h"
 #include "ceres/test_util.h"
 #include "ceres/triplet_sparse_matrix.h"
-#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

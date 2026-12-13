@@ -37,6 +37,7 @@
 #include <random>
 #include <thread>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "absl/algorithm/container.h"
@@ -44,8 +45,10 @@
 #include "absl/strings/str_format.h"
 #include "absl/types/span.h"
 #include "ceres/context_impl.h"
+#include "ceres/eigen.h"
 #include "ceres/internal/config.h"
 #include "ceres/parallel_vector_ops.h"
+#include "ceres/partition_range_for_parallel_for.h"
 #include "ceres/test_util.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"

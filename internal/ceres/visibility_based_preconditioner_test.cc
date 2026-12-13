@@ -28,22 +28,8 @@
 //
 // Author: sameeragarwal@google.com (Sameer Agarwal)
 
-#include "ceres/visibility_based_preconditioner.h"
-
-#include <memory>
-
 #include "Eigen/Dense"
-#include "ceres/block_random_access_dense_matrix.h"
-#include "ceres/block_random_access_sparse_matrix.h"
-#include "ceres/block_sparse_matrix.h"
-#include "ceres/casts.h"
-#include "ceres/eigen.h"
-#include "ceres/file.h"
-#include "ceres/linear_least_squares_problems.h"
-#include "ceres/schur_eliminator.h"
 #include "ceres/test_util.h"
-#include "ceres/types.h"
-#include "gtest/gtest.h"
 
 namespace ceres::internal {
 

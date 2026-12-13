@@ -32,7 +32,6 @@
 #include <memory>
 #include <sstream>
 #include <string>
-#include <tuple>
 
 #include "ceres/casts.h"
 #include "ceres/context_impl.h"

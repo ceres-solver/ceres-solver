@@ -30,10 +30,11 @@
 
 #include "ceres/jet.h"
 
+#include <Eigen/Core>
 #include <Eigen/Dense>
-#include <algorithm>
 #include <cfenv>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <string>
 #include <type_traits>
@@ -42,6 +43,7 @@
 #include "absl/strings/str_format.h"
 #include "absl/types/span.h"
 #include "ceres/internal/accurate_norm.h"
+#include "ceres/internal/port.h"
 #include "ceres/test_util.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"

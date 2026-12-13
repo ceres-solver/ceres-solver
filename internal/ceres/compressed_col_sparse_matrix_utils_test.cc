@@ -30,14 +30,12 @@
 
 #include "ceres/compressed_col_sparse_matrix_utils.h"
 
-#include <algorithm>
-#include <numeric>
 #include <vector>
 
 #include "Eigen/SparseCore"
 #include "absl/types/span.h"
+#include "ceres/block_structure.h"
 #include "ceres/internal/export.h"
-#include "ceres/triplet_sparse_matrix.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

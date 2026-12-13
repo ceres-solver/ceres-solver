@@ -31,10 +31,10 @@
 #include "ceres/concurrent_queue.h"
 
 #include <chrono>
+#include <mutex>
 #include <thread>
 
 #include "ceres/internal/config.h"
-#include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
 namespace ceres::internal {

@@ -30,16 +30,16 @@
 
 #include "ceres/evaluation_callback.h"
 
-#include <cmath>
-#include <limits>
+#include <cstdint>
 #include <memory>
-#include <vector>
 
 #include "ceres/autodiff_cost_function.h"
+#include "ceres/jet.h"
 #include "ceres/problem.h"
 #include "ceres/problem_impl.h"
 #include "ceres/sized_cost_function.h"
 #include "ceres/solver.h"
+#include "ceres/types.h"
 #include "gtest/gtest.h"
 
 namespace ceres::internal {

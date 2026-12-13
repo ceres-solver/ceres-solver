@@ -29,16 +29,16 @@
 // Author: sameeragarwal@google.com (Sameer Agarwal)
 
 #include <memory>
+#include <utility>
 
 #include "Eigen/Cholesky"
-#include "absl/log/check.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/casts.h"
 #include "ceres/context_impl.h"
+#include "ceres/eigen.h"
 #include "ceres/linear_least_squares_problems.h"
 #include "ceres/linear_solver.h"
 #include "ceres/test_util.h"
-#include "ceres/triplet_sparse_matrix.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"

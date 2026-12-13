@@ -30,15 +30,14 @@
 
 #include "ceres/dynamic_compressed_row_sparse_matrix.h"
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
 #include "absl/algorithm/container.h"
 #include "absl/types/span.h"
-#include "ceres/casts.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
-#include "ceres/linear_least_squares_problems.h"
 #include "ceres/test_util.h"
 #include "ceres/triplet_sparse_matrix.h"
 #include "gmock/gmock.h"

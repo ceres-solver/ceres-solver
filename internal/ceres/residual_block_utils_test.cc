@@ -28,11 +28,9 @@
 //
 // Author: sameeragarwal@google.com (Sameer Agarwal)
 
-#include "ceres/residual_block_utils.h"
-
-#include <cmath>
 #include <limits>
 #include <memory>
+#include <vector>
 
 #include "ceres/cost_function.h"
 #include "ceres/parameter_block.h"

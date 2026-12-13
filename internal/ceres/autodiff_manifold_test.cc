@@ -31,9 +31,7 @@
 #include "ceres/autodiff_manifold.h"
 
 #include <cmath>
-#include <limits>
 
-#include "ceres/constants.h"
 #include "ceres/eigen.h"
 #include "ceres/manifold_test_utils.h"
 #include "ceres/quaternion_manifold_test_utils.h"

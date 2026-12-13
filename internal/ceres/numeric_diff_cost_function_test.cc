@@ -31,16 +31,17 @@
 
 #include "ceres/numeric_diff_cost_function.h"
 
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <memory>
 #include <random>
 #include <string>
 #include <vector>
 
 #include "ceres/array_utils.h"
+#include "ceres/cost_function.h"
+#include "ceres/numeric_diff_options.h"
 #include "ceres/numeric_diff_test_utils.h"
+#include "ceres/sized_cost_function.h"
 #include "ceres/test_util.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"

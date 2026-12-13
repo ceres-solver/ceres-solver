@@ -30,7 +30,6 @@
 
 #include "ceres/compressed_row_sparse_matrix.h"
 
-#include <algorithm>
 #include <limits>
 #include <memory>
 #include <numeric>
@@ -39,8 +38,8 @@
 #include <vector>
 
 #include "Eigen/Core"
-#include "Eigen/SparseCore"
 #include "absl/strings/str_format.h"
+#include "ceres/block_structure.h"
 #include "ceres/casts.h"
 #include "ceres/context_impl.h"
 #include "ceres/crs_matrix.h"

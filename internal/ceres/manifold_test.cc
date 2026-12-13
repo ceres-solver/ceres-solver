@@ -31,7 +31,6 @@
 #include "ceres/manifold.h"
 
 #include <cmath>
-#include <limits>
 #include <memory>
 #include <utility>
 
@@ -39,7 +38,6 @@
 #include "Eigen/Geometry"
 #include "ceres/constants.h"
 #include "ceres/eigen.h"
-#include "ceres/internal/port.h"
 #include "ceres/line_manifold.h"
 #include "ceres/manifold_test_utils.h"
 #include "ceres/product_manifold.h"

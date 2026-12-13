@@ -32,6 +32,7 @@
 
 #include "ceres/iteration_callback.h"
 #include "ceres/solver.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

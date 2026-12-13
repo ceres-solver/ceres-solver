@@ -33,7 +33,6 @@
 
 #include <cstddef>
 #include <memory>
-#include <vector>
 
 #include "ceres/dynamic_cost_function_test_utils.h"
 #include "ceres/numeric_diff_options.h"

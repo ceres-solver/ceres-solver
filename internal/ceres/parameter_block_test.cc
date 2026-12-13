@@ -30,8 +30,12 @@
 
 #include "ceres/parameter_block.h"
 
+#include <limits>
+#include <vector>
+
 #include "absl/log/log.h"
 #include "ceres/eigen.h"
+#include "ceres/manifold.h"
 #include "ceres/test_util.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"

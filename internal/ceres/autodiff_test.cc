@@ -30,14 +30,16 @@
 
 #include "ceres/internal/autodiff.h"
 
-#include <iterator>
 #include <random>
 
 #include "absl/algorithm/container.h"
 #include "absl/container/fixed_array.h"
 #include "absl/strings/str_format.h"
 #include "ceres/eigen.h"
+#include "ceres/internal/parameter_dims.h"
+#include "ceres/jet.h"
 #include "ceres/test_util.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

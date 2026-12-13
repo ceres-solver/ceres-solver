@@ -30,8 +30,6 @@
 
 #include "ceres/solver.h"
 
-#include <cmath>
-#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -39,11 +37,14 @@
 #include "absl/log/log.h"
 #include "ceres/autodiff_cost_function.h"
 #include "ceres/evaluation_callback.h"
+#include "ceres/iteration_callback.h"
 #include "ceres/manifold.h"
+#include "ceres/ordered_groups.h"
 #include "ceres/problem.h"
 #include "ceres/problem_impl.h"
 #include "ceres/reorder_program.h"
 #include "ceres/sized_cost_function.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

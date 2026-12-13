@@ -34,9 +34,7 @@
 
 #include <memory>
 #include <utility>
-#include <vector>
 
-#include "ceres/cost_function.h"
 #include "ceres/dynamic_cost_function_test_utils.h"
 #include "ceres/types.h"
 #include "gtest/gtest.h"

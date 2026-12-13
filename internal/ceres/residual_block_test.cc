@@ -35,6 +35,7 @@
 #include <vector>
 
 #include "absl/types/span.h"
+#include "ceres/cost_function.h"
 #include "ceres/eigen.h"
 #include "ceres/manifold.h"
 #include "ceres/parameter_block.h"

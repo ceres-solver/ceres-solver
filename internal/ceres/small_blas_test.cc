@@ -30,6 +30,7 @@
 
 #include "ceres/small_blas.h"
 
+#include <Eigen/Core>
 #include <limits>
 #include <string>
 
@@ -118,8 +119,7 @@ template <int kRowA,
           int kColA,
           int kColB,
           DimType kDimType,
-          template <int, int, int, int, int, DimType>
-          class FunctorTy>
+          template <int, int, int, int, int, DimType> class FunctorTy>
 struct TestMatrixFunctions {
   void operator()() {
     Matrix A(kRowA, kColA);
@@ -218,8 +218,7 @@ template <int kRowA,
           int kColA,
           int kColB,
           DimType kDimType,
-          template <int, int, int, int, int, DimType>
-          class FunctorTy>
+          template <int, int, int, int, int, DimType> class FunctorTy>
 struct TestMatrixTransposeFunctions {
   void operator()() {
     Matrix A(kRowA, kColA);

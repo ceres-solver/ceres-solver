@@ -32,10 +32,8 @@
 
 #include <memory>
 
-#include "ceres/numeric_diff_test_utils.h"
-
-#include "ceres/array_utils.h"
 #include "ceres/first_order_function.h"
+#include "ceres/numeric_diff_test_utils.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"

@@ -35,6 +35,7 @@
 #include "absl/types/span.h"
 #include "ceres/array_utils.h"
 #include "ceres/cost_function.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

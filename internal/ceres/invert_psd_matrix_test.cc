@@ -30,6 +30,8 @@
 
 #include "ceres/invert_psd_matrix.h"
 
+#include <Eigen/Core>
+#include <Eigen/Eigenvalues>
 #include <limits>
 
 #include "ceres/eigen.h"

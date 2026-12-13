@@ -34,12 +34,10 @@
 #include <memory>
 #include <vector>
 
-#include "ceres/cost_function.h"
 #include "ceres/graph.h"
 #include "ceres/problem_impl.h"
 #include "ceres/program.h"
 #include "ceres/sized_cost_function.h"
-#include "ceres/stl_util.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

@@ -33,9 +33,6 @@
                                  // assertions in Eigen.
 #include "ceres/tiny_solver.h"
 
-#include <algorithm>
-#include <cmath>
-
 #include "Eigen/Core"
 #include "ceres/tiny_solver_test_util.h"
 #include "gtest/gtest.h"
@@ -114,7 +111,8 @@ class ExampleAllDynamic {
   }
 };
 
-template <typename Function, typename Vector,
+template <typename Function,
+          typename Vector,
           int kMaxResiduals = Function::NUM_RESIDUALS,
           int kMaxParameters = Function::NUM_PARAMETERS>
 void TestHelper(const Function& f, const Vector& x0) {

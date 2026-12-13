@@ -31,8 +31,12 @@
 #include "ceres/gradient_problem_solver.h"
 
 #include <memory>
+#include <vector>
 
+#include "ceres/first_order_function.h"
 #include "ceres/gradient_problem.h"
+#include "ceres/iteration_callback.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

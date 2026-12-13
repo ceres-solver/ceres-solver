@@ -38,6 +38,7 @@
 #include "ceres/linear_solver.h"
 #include "ceres/test_util.h"
 #include "ceres/trust_region_strategy.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

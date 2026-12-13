@@ -32,6 +32,7 @@
 
 #include <memory>
 
+#include "ceres/first_order_function.h"
 #include "ceres/manifold.h"
 #include "gtest/gtest.h"
 

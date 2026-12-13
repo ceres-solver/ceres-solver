@@ -34,6 +34,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "ceres/jet_fwd.h"
+
 namespace ceres::internal {
 
 using J = Jet<double, 2>;

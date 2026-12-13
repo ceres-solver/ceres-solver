@@ -33,8 +33,15 @@
 #include <memory>
 
 #include "Eigen/Dense"
+#include "ceres/block_sparse_matrix.h"
+#include "ceres/casts.h"
+#include "ceres/eigen.h"
+#include "ceres/implicit_schur_complement.h"
 #include "ceres/linear_least_squares_problems.h"
+#include "ceres/linear_solver.h"
+#include "ceres/preconditioner.h"
 #include "ceres/test_util.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

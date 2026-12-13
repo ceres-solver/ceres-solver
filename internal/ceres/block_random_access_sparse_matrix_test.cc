@@ -30,6 +30,7 @@
 
 #include "ceres/block_random_access_sparse_matrix.h"
 
+#include <Eigen/Core>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -37,6 +38,10 @@
 #include <vector>
 
 #include "absl/container/btree_set.h"
+#include "ceres/block_random_access_matrix.h"
+#include "ceres/block_sparse_matrix.h"
+#include "ceres/block_structure.h"
+#include "ceres/context_impl.h"
 #include "ceres/eigen.h"
 #include "ceres/test_util.h"
 #include "gmock/gmock.h"

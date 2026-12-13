@@ -40,14 +40,9 @@
 #include <utility>
 #include <vector>
 
-#include "Eigen/Cholesky"
-#include "Eigen/Core"
-#include "Eigen/Dense"
 #include "absl/algorithm/container.h"
-#include "absl/log/check.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/compressed_row_sparse_matrix.h"
-#include "ceres/cuda_sparse_cholesky.h"
 #include "ceres/eigen.h"
 #include "ceres/inner_product_computer.h"
 #include "ceres/internal/config.h"
@@ -57,6 +52,10 @@
 #include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+
+#ifndef CERES_NO_CUDA
+#include "ceres/cuda_sparse_cholesky.h"
+#endif
 
 namespace ceres::internal {
 

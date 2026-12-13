@@ -34,7 +34,6 @@
 #include <type_traits>
 #include <vector>
 
-#include "ceres/array_utils.h"
 #include "ceres/first_order_function.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"

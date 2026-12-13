@@ -30,18 +30,22 @@
 
 #include "ceres/subset_preconditioner.h"
 
+#include <limits>
 #include <memory>
 #include <random>
+#include <sstream>
+#include <string>
 #include <tuple>
 
 #include "Eigen/Dense"
-#include "Eigen/SparseCore"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/inner_product_computer.h"
 #include "ceres/internal/config.h"
+#include "ceres/preconditioner.h"
 #include "ceres/test_util.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

@@ -32,8 +32,10 @@
 
 #include "ceres/gradient_checker.h"
 
-#include <cmath>
+#include <Eigen/Core>
+#include <cstddef>
 #include <limits>
+#include <map>
 #include <random>
 #include <utility>
 #include <vector>
@@ -43,11 +45,14 @@
 #include "absl/log/log.h"
 #include "absl/types/span.h"
 #include "ceres/cost_function.h"
+#include "ceres/eigen.h"
+#include "ceres/jet.h"
 #include "ceres/manifold.h"
 #include "ceres/numeric_diff_options.h"
 #include "ceres/problem.h"
 #include "ceres/solver.h"
 #include "ceres/test_util.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

@@ -32,6 +32,9 @@
 
 #include "ceres/conditioned_cost_function.h"
 
+#include <vector>
+
+#include "ceres/cost_function.h"
 #include "ceres/eigen.h"
 #include "ceres/normal_prior.h"
 #include "ceres/test_util.h"

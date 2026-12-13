@@ -37,7 +37,6 @@
 
 #include "absl/log/log.h"
 #include "ceres/internal/config.h"
-#include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
 namespace ceres::internal {

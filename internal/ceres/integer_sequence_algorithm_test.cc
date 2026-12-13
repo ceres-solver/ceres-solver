@@ -35,6 +35,7 @@
 #include <utility>
 
 #include "ceres/internal/jet_traits.h"
+#include "ceres/jet_fwd.h"
 
 namespace ceres::internal {
 

@@ -31,26 +31,29 @@
 
 #include "ceres/problem.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "absl/log/check.h"
 #include "absl/strings/str_format.h"
 #include "ceres/autodiff_cost_function.h"
-#include "ceres/casts.h"
 #include "ceres/cost_function.h"
 #include "ceres/crs_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/evaluator_test_utils.h"
 #include "ceres/loss_function.h"
+#include "ceres/manifold.h"
 #include "ceres/map_util.h"
 #include "ceres/parameter_block.h"
 #include "ceres/problem_impl.h"
 #include "ceres/program.h"
 #include "ceres/sized_cost_function.h"
-#include "ceres/sparse_matrix.h"
 #include "ceres/test_util.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"

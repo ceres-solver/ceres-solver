@@ -32,9 +32,7 @@
 #include "ceres/polynomial.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
-#include <limits>
 #include <vector>
 
 #include "absl/types/span.h"

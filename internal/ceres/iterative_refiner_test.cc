@@ -30,13 +30,19 @@
 
 #include "ceres/iterative_refiner.h"
 
+#include <Eigen/Core>
+#include <cstdio>
+#include <limits>
+#include <string>
 #include <utility>
 
 #include "Eigen/Dense"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/dense_cholesky.h"
 #include "ceres/eigen.h"
+#include "ceres/linear_solver.h"
 #include "ceres/sparse_cholesky.h"
 #include "ceres/sparse_matrix.h"
 #include "ceres/test_util.h"

@@ -30,6 +30,7 @@
 
 #include "ceres/internal/householder_vector.h"
 
+#include <Eigen/Core>
 #include <cmath>
 #include <limits>
 

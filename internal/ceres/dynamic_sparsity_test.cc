@@ -31,7 +31,8 @@
 //
 // Based on examples/ellipse_approximation.cc
 
-#include <cmath>
+#include <Eigen/Core>
+#include <limits>
 #include <utility>
 #include <vector>
 

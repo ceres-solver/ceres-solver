@@ -47,7 +47,6 @@
 #include "ceres/program.h"
 #include "ceres/residual_block.h"
 #include "ceres/sized_cost_function.h"
-#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

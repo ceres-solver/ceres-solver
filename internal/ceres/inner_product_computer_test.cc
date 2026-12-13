@@ -32,14 +32,15 @@
 
 #include <limits>
 #include <memory>
-#include <numeric>
 #include <random>
 #include <string>
+#include <vector>
 
 #include "Eigen/Core"
 #include "Eigen/SparseCore"
 #include "absl/strings/str_format.h"
 #include "ceres/block_sparse_matrix.h"
+#include "ceres/block_structure.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/test_util.h"

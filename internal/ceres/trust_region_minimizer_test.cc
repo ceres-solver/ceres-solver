@@ -35,22 +35,28 @@
 
 #include "ceres/trust_region_minimizer.h"
 
-#include <cmath>
+#include <limits>
 #include <memory>
+#include <vector>
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "ceres/autodiff_cost_function.h"
+#include "ceres/casts.h"
 #include "ceres/constants.h"
 #include "ceres/cost_function.h"
 #include "ceres/dense_qr_solver.h"
 #include "ceres/dense_sparse_matrix.h"
+#include "ceres/eigen.h"
 #include "ceres/evaluator.h"
 #include "ceres/internal/export.h"
+#include "ceres/jet.h"
 #include "ceres/linear_solver.h"
 #include "ceres/minimizer.h"
 #include "ceres/problem.h"
+#include "ceres/solver.h"
 #include "ceres/trust_region_strategy.h"
+#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 

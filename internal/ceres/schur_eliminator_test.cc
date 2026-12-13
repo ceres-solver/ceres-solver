@@ -30,9 +30,11 @@
 
 #include "ceres/schur_eliminator.h"
 
+#include <Eigen/Core>
 #include <algorithm>
 #include <memory>
 #include <random>
+#include <utility>
 #include <vector>
 
 #include "Eigen/Dense"
@@ -44,9 +46,8 @@
 #include "ceres/detect_structure.h"
 #include "ceres/eigen.h"
 #include "ceres/linear_least_squares_problems.h"
+#include "ceres/linear_solver.h"
 #include "ceres/test_util.h"
-#include "ceres/triplet_sparse_matrix.h"
-#include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
