@@ -41,6 +41,7 @@ EXAMPLE_DEPS = [
     "@abseil-cpp//absl/time",
     "@abseil-cpp//absl/log:check",
     "@abseil-cpp//absl/log:initialize",
+    "@abseil-cpp//absl/strings",
 ]
 
 cc_binary(

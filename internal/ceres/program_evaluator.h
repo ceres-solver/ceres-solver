@@ -155,7 +155,7 @@ class ProgramEvaluator final : public Evaluator {
     if (options_.evaluation_callback != nullptr) {
       program_->CopyParameterBlockStateToUserState();
       options_.evaluation_callback->PrepareForEvaluation(
-          /*jacobians=*/(gradient != nullptr || jacobian != nullptr),
+          /*evaluate_jacobians=*/(gradient != nullptr || jacobian != nullptr),
           evaluate_options.new_evaluation_point);
     }
 

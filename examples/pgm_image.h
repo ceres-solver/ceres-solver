@@ -34,6 +34,7 @@
 #define CERES_EXAMPLES_PGM_IMAGE_H_
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -192,7 +193,7 @@ bool PGMImage<Real>::WriteToFile(std::string filename) const {
   int num_pixels = width_ * height_;
   for (int i = 0; i < num_pixels; ++i) {
     // Convert to integer by rounding when writing file
-    outputfile << static_cast<int>(data_[i] + 0.5) << ' ';
+    outputfile << std::lround(data_[i]) << ' ';
   }
 
   return bool(outputfile);  // Returns true/false

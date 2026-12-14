@@ -178,6 +178,10 @@ LinearSolverTerminationType EigenDenseQR::Factorize(int num_rows,
 LinearSolverTerminationType EigenDenseQR::Solve(const double* rhs,
                                                 double* solution,
                                                 std::string* message) {
+  if (!qr_.has_value()) {
+    *message = "Eigen failure. Dense QR factorization has not been performed.";
+    return LinearSolverTerminationType::FAILURE;
+  }
   VectorRef(solution, qr_->cols()) =
       qr_->solve(ConstVectorRef(rhs, qr_->rows()));
   *message = "Success.";

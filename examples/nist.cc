@@ -75,12 +75,11 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <fstream>
 #include <iostream>
-#include <iterator>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "Eigen/Core"
@@ -89,6 +88,8 @@
 #include "absl/log/check.h"
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"
+#include "absl/strings/numbers.h"
+#include "absl/strings/str_split.h"
 #include "ceres/ceres.h"
 #include "ceres/constants.h"
 #include "ceres/tiny_solver.h"
@@ -200,39 +201,29 @@ using Eigen::RowMajor;
 using Vector = Eigen::Matrix<double, Dynamic, 1>;
 using Matrix = Eigen::Matrix<double, Dynamic, Dynamic, RowMajor>;
 
-void SplitStringUsingChar(const std::string& full,
-                          const char delim,
-                          std::vector<std::string>* result) {
-  std::back_insert_iterator<std::vector<std::string>> it(*result);
-
-  const char* p = full.data();
-  const char* end = p + full.size();
-  while (p != end) {
-    if (*p == delim) {
-      ++p;
-    } else {
-      const char* start = p;
-      while (++p != end && *p != delim) {
-        // Skip to the next occurrence of the delimiter.
-      }
-      *it++ = std::string(start, p - start);
-    }
-  }
-}
-
-bool GetAndSplitLine(std::ifstream& ifs, std::vector<std::string>* pieces) {
-  pieces->clear();
-  char buf[256];
-  ifs.getline(buf, 256);
-  SplitStringUsingChar(std::string(buf), ' ', pieces);
-  return true;
+std::vector<std::string> GetAndSplitLine(std::ifstream& ifs) {
+  std::string line;
+  std::getline(ifs, line);
+  return absl::StrSplit(line, ' ', absl::SkipEmpty());
 }
 
 void SkipLines(std::ifstream& ifs, int num_lines) {
-  char buf[256];
+  std::string line;
   for (int i = 0; i < num_lines; ++i) {
-    ifs.getline(buf, 256);
+    std::getline(ifs, line);
   }
+}
+
+int ParseInt(std::string_view text) {
+  int value = 0;
+  CHECK(absl::SimpleAtoi(text, &value)) << "Unable to parse int: " << text;
+  return value;
+}
+
+double ParseDouble(std::string_view text) {
+  double value = 0.0;
+  CHECK(absl::SimpleAtod(text, &value)) << "Unable to parse double: " << text;
+  return value;
 }
 
 class NISTProblem {
@@ -241,25 +232,24 @@ class NISTProblem {
     std::ifstream ifs(filename.c_str(), std::ifstream::in);
     CHECK(ifs) << "Unable to open : " << filename;
 
-    std::vector<std::string> pieces;
     SkipLines(ifs, 24);
-    GetAndSplitLine(ifs, &pieces);
-    const int kNumResponses = std::atoi(pieces[1].c_str());
+    std::vector<std::string> pieces = GetAndSplitLine(ifs);
+    const int kNumResponses = ParseInt(pieces[1]);
 
-    GetAndSplitLine(ifs, &pieces);
-    const int kNumPredictors = std::atoi(pieces[0].c_str());
+    pieces = GetAndSplitLine(ifs);
+    const int kNumPredictors = ParseInt(pieces[0]);
 
-    GetAndSplitLine(ifs, &pieces);
-    const int kNumObservations = std::atoi(pieces[0].c_str());
+    pieces = GetAndSplitLine(ifs);
+    const int kNumObservations = ParseInt(pieces[0]);
 
     SkipLines(ifs, 4);
-    GetAndSplitLine(ifs, &pieces);
-    const int kNumParameters = std::atoi(pieces[0].c_str());
+    pieces = GetAndSplitLine(ifs);
+    const int kNumParameters = ParseInt(pieces[0]);
     SkipLines(ifs, 8);
 
     // Get the first line of initial and final parameter values to
     // determine the number of tries.
-    GetAndSplitLine(ifs, &pieces);
+    pieces = GetAndSplitLine(ifs);
     const int kNumTries = pieces.size() - 4;
 
     predictor_.resize(kNumObservations, kNumPredictors);
@@ -270,39 +260,37 @@ class NISTProblem {
     // Parse the line for parameter b1.
     int parameter_id = 0;
     for (int i = 0; i < kNumTries; ++i) {
-      initial_parameters_(i, parameter_id) = std::atof(pieces[i + 2].c_str());
+      initial_parameters_(i, parameter_id) = ParseDouble(pieces[i + 2]);
     }
-    final_parameters_(0, parameter_id) =
-        std::atof(pieces[2 + kNumTries].c_str());
+    final_parameters_(0, parameter_id) = ParseDouble(pieces[2 + kNumTries]);
 
     // Parse the remaining parameter lines.
     for (int parameter_id = 1; parameter_id < kNumParameters; ++parameter_id) {
-      GetAndSplitLine(ifs, &pieces);
+      pieces = GetAndSplitLine(ifs);
       // b2, b3, ....
       for (int i = 0; i < kNumTries; ++i) {
-        initial_parameters_(i, parameter_id) = std::atof(pieces[i + 2].c_str());
+        initial_parameters_(i, parameter_id) = ParseDouble(pieces[i + 2]);
       }
-      final_parameters_(0, parameter_id) =
-          std::atof(pieces[2 + kNumTries].c_str());
+      final_parameters_(0, parameter_id) = ParseDouble(pieces[2 + kNumTries]);
     }
 
     // Certified cost
     SkipLines(ifs, 1);
-    GetAndSplitLine(ifs, &pieces);
-    certified_cost_ = std::atof(pieces[4].c_str()) / 2.0;
+    pieces = GetAndSplitLine(ifs);
+    certified_cost_ = ParseDouble(pieces[4]) / 2.0;
 
     // Read the observations.
     SkipLines(ifs, 18 - kNumParameters);
     for (int i = 0; i < kNumObservations; ++i) {
-      GetAndSplitLine(ifs, &pieces);
+      pieces = GetAndSplitLine(ifs);
       // Response.
       for (int j = 0; j < kNumResponses; ++j) {
-        response_(i, j) = std::atof(pieces[j].c_str());
+        response_(i, j) = ParseDouble(pieces[j]);
       }
 
       // Predictor variables.
       for (int j = 0; j < kNumPredictors; ++j) {
-        predictor_(i, j) = std::atof(pieces[j + kNumResponses].c_str());
+        predictor_(i, j) = ParseDouble(pieces[j + kNumResponses]);
       }
     }
   }

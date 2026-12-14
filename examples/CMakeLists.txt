@@ -86,7 +86,7 @@ add_executable(powell powell.cc)
 target_link_libraries(powell PRIVATE absl::log_initialize absl::flags absl::flags_parse Ceres::ceres)
 
 add_executable(nist nist.cc)
-target_link_libraries(nist PRIVATE absl::log_initialize absl::flags absl::flags_parse Ceres::ceres)
+target_link_libraries(nist PRIVATE absl::log_initialize absl::flags absl::flags_parse absl::strings Ceres::ceres)
 if (HAVE_BIGOBJ)
   target_compile_options(nist PRIVATE /bigobj)
 endif()

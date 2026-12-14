@@ -167,7 +167,7 @@ LinearSolverTerminationType EigenDenseCholesky::Factorize(
 LinearSolverTerminationType EigenDenseCholesky::Solve(const double* rhs,
                                                       double* solution,
                                                       std::string* message) {
-  if (llt_->info() != Eigen::Success) {
+  if (!llt_.has_value() || llt_->info() != Eigen::Success) {
     *message = "Eigen failure. Unable to perform dense Cholesky factorization.";
     return LinearSolverTerminationType::FAILURE;
   }
