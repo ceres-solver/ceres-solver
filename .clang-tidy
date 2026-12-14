@@ -1,9 +1,50 @@
 ---
 Checks: >
   -*,
-  misc-include-cleaner
+  abseil-*,
+  bugprone-*,
+  -bugprone-branch-clone,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape,
+  -bugprone-float-loop-counter,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-macro-parentheses,
+  -bugprone-narrowing-conversions,
+  -bugprone-random-generator-seed,
+  -bugprone-reserved-identifier,
+  -bugprone-signed-bitwise,
+  -bugprone-throwing-static-initialization,
+  -bugprone-unchecked-string-to-number-conversion,
+  -bugprone-unused-return-value,
+  -bugprone-use-after-move,
+  google-build-namespaces,
+  google-build-using-namespace,
+  google-default-arguments,
+  google-explicit-constructor,
+  google-global-names-in-headers,
+  google-readability-braces-around-statements,
+  misc-definitions-in-headers,
+  misc-include-cleaner,
+  misc-unconventional-assign-operator,
+  misc-uniqueptr-reset-release,
+  misc-unused-alias-decls,
+  misc-unused-using-decls,
+  modernize-deprecated-headers,
+  modernize-make-shared,
+  modernize-make-unique,
+  modernize-redundant-void-arg,
+  modernize-use-emplace,
+  modernize-use-equals-default,
+  modernize-use-equals-delete,
+  modernize-use-nullptr,
+  modernize-use-override,
+  performance-*,
+  -performance-avoid-endl,
+  -performance-enum-size,
+  -performance-use-std-move
+HeaderFilterRegex: '(include/ceres|internal/ceres|examples)/'
 CheckOptions:
   - key: misc-include-cleaner.IgnoreHeaders
-    value: 'ceres/internal/config\.h;ceres/internal/export\.h;absl/base/config\.h;sys/fcntl\.h;__math/.*;Eigen/.*'
+    value: 'ceres/internal/config\.h;ceres/internal/export\.h;absl/base/config\.h;sys/fcntl\.h;__math/.*;Eigen/.*;Accelerate\.h;Sparse/.*'
   - key: misc-include-cleaner.DeduplicateFindings
     value: true
