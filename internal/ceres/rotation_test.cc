@@ -889,8 +889,9 @@ TYPED_TEST(GeneralEulerAngles, EulerAnglesToRotationMatrixAndBack) {
     EulerAnglesToRotation<TypeParam>(euler, matrix);
     ASSERT_THAT(matrix, IsOrthonormal());
     RotationMatrixToEulerAngles<TypeParam>(matrix, round_trip);
-    for (int j = 0; j < 3; ++j)
+    for (int j = 0; j < 3; ++j) {
       ASSERT_NEAR(euler[j], round_trip[j], 128.0 * kLooseTolerance);
+    }
   }
 }
 

@@ -136,11 +136,11 @@ class CERES_EXPORT GradientChecker {
              double relative_precision,
              ProbeResults* results) const;
 
- private:
   GradientChecker() = delete;
   GradientChecker(const GradientChecker&) = delete;
   void operator=(const GradientChecker&) = delete;
 
+ private:
   std::vector<const Manifold*> manifolds_;
   const CostFunction* function_;
   std::unique_ptr<CostFunction> finite_diff_cost_function_;

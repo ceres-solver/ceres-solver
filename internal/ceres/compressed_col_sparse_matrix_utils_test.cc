@@ -69,10 +69,9 @@ static void FillBlock(const std::vector<Block>& row_blocks,
                       std::vector<Eigen::Triplet<double>>* triplets) {
   for (int r = 0; r < row_blocks[row_block_id].size; ++r) {
     for (int c = 0; c < col_blocks[col_block_id].size; ++c) {
-      triplets->push_back(
-          Eigen::Triplet<double>(row_blocks[row_block_id].position + r,
-                                 col_blocks[col_block_id].position + c,
-                                 1.0));
+      triplets->emplace_back(row_blocks[row_block_id].position + r,
+                             col_blocks[col_block_id].position + c,
+                             1.0);
     }
   }
 }

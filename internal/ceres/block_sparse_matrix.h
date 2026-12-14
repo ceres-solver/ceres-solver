@@ -67,14 +67,14 @@ class CERES_NO_EXPORT BlockSparseMatrix final : public SparseMatrix {
   // CompressedRowBlockStructure objects.
   explicit BlockSparseMatrix(CompressedRowBlockStructure* block_structure,
                              bool use_page_locked_memory = false);
-  ~BlockSparseMatrix();
+  ~BlockSparseMatrix() override;
 
   BlockSparseMatrix(const BlockSparseMatrix&) = delete;
   void operator=(const BlockSparseMatrix&) = delete;
 
   // Implementation of SparseMatrix interface.
-  void SetZero() override final;
-  void SetZero(ContextImpl* context, int num_threads) override final;
+  void SetZero() final;
+  void SetZero(ContextImpl* context, int num_threads) final;
   void RightMultiplyAndAccumulate(const double* x, double* y) const final;
   void RightMultiplyAndAccumulate(const double* x,
                                   double* y,

@@ -272,7 +272,10 @@ void SolveProblem(Problem* problem, PGMImage<double>* solution) {
 }  // namespace ceres::examples
 
 int main(int argc, char** argv) {
-  using namespace ceres::examples;
+  using ceres::examples::CreateProblem;
+  using ceres::examples::FieldsOfExperts;
+  using ceres::examples::PGMImage;
+  using ceres::examples::SolveProblem;
   absl::ParseCommandLine(argc, argv);
   absl::InitializeLog();
 

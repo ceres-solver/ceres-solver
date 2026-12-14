@@ -89,7 +89,7 @@ TEST(ConjugateGradientTest, Solves3x3IdentitySystem) {
 }
 
 TEST(ConjugateGradientTest, Solves3x3SymmetricSystem) {
-  std::unique_ptr<TripletSparseMatrix> A(new TripletSparseMatrix(3, 3, 9));
+  auto A = std::make_unique<TripletSparseMatrix>(3, 3, 9);
   Vector b(3);
   Vector x(3);
 

@@ -52,9 +52,7 @@
 
 namespace ceres::internal {
 
-using testing::_;
 using testing::AllOf;
-using testing::AnyNumber;
 using testing::ElementsAreArray;
 using testing::HasSubstr;
 

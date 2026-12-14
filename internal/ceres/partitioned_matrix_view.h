@@ -139,28 +139,24 @@ class CERES_NO_EXPORT PartitionedMatrixView final
                         const BlockSparseMatrix& matrix);
 
   // y += E'x
-  virtual void LeftMultiplyAndAccumulateE(const double* x,
-                                          double* y) const final;
-  virtual void LeftMultiplyAndAccumulateESingleThreaded(const double* x,
-                                                        double* y) const final;
-  virtual void LeftMultiplyAndAccumulateEMultiThreaded(const double* x,
-                                                       double* y) const final;
+  void LeftMultiplyAndAccumulateE(const double* x, double* y) const final;
+  void LeftMultiplyAndAccumulateESingleThreaded(const double* x,
+                                                double* y) const final;
+  void LeftMultiplyAndAccumulateEMultiThreaded(const double* x,
+                                               double* y) const final;
 
   // y += F'x
-  virtual void LeftMultiplyAndAccumulateF(const double* x,
-                                          double* y) const final;
-  virtual void LeftMultiplyAndAccumulateFSingleThreaded(const double* x,
-                                                        double* y) const final;
-  virtual void LeftMultiplyAndAccumulateFMultiThreaded(const double* x,
-                                                       double* y) const final;
+  void LeftMultiplyAndAccumulateF(const double* x, double* y) const final;
+  void LeftMultiplyAndAccumulateFSingleThreaded(const double* x,
+                                                double* y) const final;
+  void LeftMultiplyAndAccumulateFMultiThreaded(const double* x,
+                                               double* y) const final;
 
   // y += Ex
-  virtual void RightMultiplyAndAccumulateE(const double* x,
-                                           double* y) const final;
+  void RightMultiplyAndAccumulateE(const double* x, double* y) const final;
 
   // y += Fx
-  virtual void RightMultiplyAndAccumulateF(const double* x,
-                                           double* y) const final;
+  void RightMultiplyAndAccumulateF(const double* x, double* y) const final;
 
   std::unique_ptr<BlockSparseMatrix> CreateBlockDiagonalEtE() const final;
   std::unique_ptr<BlockSparseMatrix> CreateBlockDiagonalFtF() const final;

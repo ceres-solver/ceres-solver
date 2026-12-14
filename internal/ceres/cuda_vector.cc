@@ -35,7 +35,7 @@
 #include "ceres/internal/config.h"
 // clang-format on
 
-#include <math.h>
+#include <cmath>
 
 #include "absl/log/check.h"
 #include "ceres/context_impl.h"

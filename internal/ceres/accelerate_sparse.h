@@ -118,8 +118,8 @@ class AppleAccelerateCholesky final : public SparseCholesky {
   static std::unique_ptr<SparseCholesky> Create(OrderingType ordering_type);
 
   // SparseCholesky interface.
-  virtual ~AppleAccelerateCholesky();
-  CompressedRowSparseMatrix::StorageType StorageType() const;
+  ~AppleAccelerateCholesky() override;
+  CompressedRowSparseMatrix::StorageType StorageType() const override;
   LinearSolverTerminationType Factorize(CompressedRowSparseMatrix* lhs,
                                         std::string* message) final;
   LinearSolverTerminationType Solve(const double* rhs,

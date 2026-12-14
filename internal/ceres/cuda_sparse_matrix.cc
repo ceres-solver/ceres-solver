@@ -37,8 +37,7 @@
 
 #include "ceres/cuda_sparse_matrix.h"
 
-#include <math.h>
-
+#include <cmath>
 #include <memory>
 
 #include "absl/log/check.h"

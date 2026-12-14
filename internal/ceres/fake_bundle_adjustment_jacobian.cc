@@ -53,13 +53,13 @@ std::unique_ptr<BlockSparseMatrix> CreateFakeBundleAdjustmentJacobian(
   int c = 0;
   // Add column blocks for each point
   for (int i = 0; i < num_points; ++i) {
-    bs->cols.push_back(Block(point_size, c));
+    bs->cols.emplace_back(point_size, c);
     c += point_size;
   }
 
   // Add column blocks for each camera.
   for (int i = 0; i < num_cameras; ++i) {
-    bs->cols.push_back(Block(camera_size, c));
+    bs->cols.emplace_back(camera_size, c);
     c += camera_size;
   }
 

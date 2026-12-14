@@ -416,8 +416,9 @@ bool BruteForcePartition(
     total_cost += costs[last_curr - 1];
     if (total_cost > max_cost) break;
     if (BruteForcePartition(
-            costs, last_curr, end, max_partitions - 1, max_cost))
+            costs, last_curr, end, max_partitions - 1, max_cost)) {
       return true;
+    }
   }
   return false;
 }

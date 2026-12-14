@@ -40,11 +40,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
-using testing::_;
-using testing::AllOf;
-using testing::AnyNumber;
 using testing::DoubleNear;
-using testing::HasSubstr;
 using testing::Pointwise;
 
 namespace ceres {

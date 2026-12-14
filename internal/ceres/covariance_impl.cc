@@ -133,8 +133,7 @@ bool CovarianceImpl::Compute(const std::vector<const double*>& parameter_blocks,
   CovarianceBlocks covariance_blocks;
   for (int i = 0; i < parameter_blocks.size(); ++i) {
     for (int j = i; j < parameter_blocks.size(); ++j) {
-      covariance_blocks.push_back(
-          std::make_pair(parameter_blocks[i], parameter_blocks[j]));
+      covariance_blocks.emplace_back(parameter_blocks[i], parameter_blocks[j]);
     }
   }
 
@@ -435,8 +434,7 @@ bool CovarianceImpl::ComputeCovarianceSparsity(
 
     // Make sure we are constructing a block upper triangular matrix.
     if (index1 > index2) {
-      covariance_blocks.push_back(
-          std::make_pair(block_pair.second, block_pair.first));
+      covariance_blocks.emplace_back(block_pair.second, block_pair.first);
     } else {
       covariance_blocks.push_back(block_pair);
     }

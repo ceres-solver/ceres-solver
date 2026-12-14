@@ -212,10 +212,12 @@ class CostAndJacobianCopyingCostFunction
     // Ensure that we are not using stale Jacobians.
     CHECK(!evaluation_callback_.jacobians_are_stale());
 
-    if (jacobians[0] != nullptr)
+    if (jacobians[0] != nullptr) {
       jacobians[0][0] = evaluation_callback_.jacobians()(index_, 0);
-    if (jacobians[1] != nullptr)
+    }
+    if (jacobians[1] != nullptr) {
       jacobians[1][0] = evaluation_callback_.jacobians()(index_, 1);
+    }
     return true;
   }
 

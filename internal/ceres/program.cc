@@ -437,8 +437,8 @@ Program::CreateJacobianBlockSparsityTranspose(int start_residual_block) const {
   const int num_rows = NumParameterBlocks();
   const int num_cols = NumResidualBlocks() - start_residual_block;
 
-  std::unique_ptr<TripletSparseMatrix> tsm(
-      new TripletSparseMatrix(num_rows, num_cols, 10 * num_cols));
+  auto tsm =
+      std::make_unique<TripletSparseMatrix>(num_rows, num_cols, 10 * num_cols);
   int num_nonzeros = 0;
   int* rows = tsm->mutable_rows();
   int* cols = tsm->mutable_cols();

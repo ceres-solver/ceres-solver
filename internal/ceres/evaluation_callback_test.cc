@@ -289,8 +289,7 @@ struct EvaluationCallbackResidual {
 TEST(EvaluationCallback, EvaluationCallbackIsCalledBeforeFixedCostIsEvaluated) {
   double x = 1;
   double y = 2;
-  std::unique_ptr<IncrementingEvaluationCallback> callback(
-      new IncrementingEvaluationCallback);
+  auto callback = std::make_unique<IncrementingEvaluationCallback>();
   Problem::Options problem_options;
   problem_options.evaluation_callback = callback.get();
   Problem problem(problem_options);

@@ -30,8 +30,7 @@
 
 #include "ceres/cuda_kernels_vector_ops.h"
 
-#include <math.h>
-
+#include <cmath>
 #include <limits>
 #include <string>
 #include <vector>

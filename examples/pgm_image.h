@@ -199,7 +199,7 @@ bool PGMImage<Real>::WriteToFile(const std::string& filename) const {
   return bool(outputfile);  // Returns true/false
 }
 
-namespace {
+namespace internal {
 
 // Helper function to read data from a text file, ignoring "#" comments.
 template <typename T>
@@ -226,7 +226,7 @@ bool GetIgnoreComment(std::istream* in, T& t) {
   }
   return true;
 }
-}  // namespace
+}  // namespace internal
 
 template <typename Real>
 bool PGMImage<Real>::ReadFromFile(const std::string& filename) {
@@ -241,9 +241,9 @@ bool PGMImage<Real>::ReadFromFile(const std::string& filename) {
 
   // Read the image header
   int two_fifty_five;
-  if (!GetIgnoreComment(&inputfile, width_) ||
-      !GetIgnoreComment(&inputfile, height_) ||
-      !GetIgnoreComment(&inputfile, two_fifty_five)) {
+  if (!internal::GetIgnoreComment(&inputfile, width_) ||
+      !internal::GetIgnoreComment(&inputfile, height_) ||
+      !internal::GetIgnoreComment(&inputfile, two_fifty_five)) {
     return false;
   }
   // Assert that the number of grey levels is 255.
@@ -258,7 +258,7 @@ bool PGMImage<Real>::ReadFromFile(const std::string& filename) {
     // Ascii file
     for (int i = 0; i < num_pixels; ++i) {
       int pixel_data;
-      bool res = GetIgnoreComment(&inputfile, pixel_data);
+      bool res = internal::GetIgnoreComment(&inputfile, pixel_data);
       if (!res) {
         return false;
       }
@@ -267,7 +267,7 @@ bool PGMImage<Real>::ReadFromFile(const std::string& filename) {
     // There cannot be anything else in the file (except comments). Try reading
     // another number and return failure if that succeeded.
     int temp;
-    bool res = GetIgnoreComment(&inputfile, temp);
+    bool res = internal::GetIgnoreComment(&inputfile, temp);
     if (res) {
       return false;
     }
