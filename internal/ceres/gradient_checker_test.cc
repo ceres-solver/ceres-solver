@@ -354,7 +354,7 @@ class LinearCostFunction : public CostFunction {
 
   /// Add offset to the given Jacobian before returning it from Evaluate(),
   /// thus introducing an error in the computation.
-  void SetJacobianOffset(size_t index, Matrix offset) {
+  void SetJacobianOffset(size_t index, const Matrix& offset) {
     ASSERT_LT(index, residual_J_params_.size());
     ASSERT_EQ(residual_J_params_[index].rows(), offset.rows());
     ASSERT_EQ(residual_J_params_[index].cols(), offset.cols());

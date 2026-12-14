@@ -578,7 +578,7 @@ void BundleIntrinsicsLogMessage(const int bundle_intrinsics) {
   }                                            \
   (void)0
 
-    APPEND_BUNDLING_INTRINSICS("f", BUNDLE_FOCAL_LENGTH);
+    APPEND_BUNDLING_INTRINSICS('f', BUNDLE_FOCAL_LENGTH);
     APPEND_BUNDLING_INTRINSICS("px, py", BUNDLE_PRINCIPAL_POINT);
     APPEND_BUNDLING_INTRINSICS("k1", BUNDLE_RADIAL_K1);
     APPEND_BUNDLING_INTRINSICS("k2", BUNDLE_RADIAL_K2);

@@ -58,7 +58,7 @@ void FscanfOrDie(FILE* fptr, const char* format, T* value) {
   }
 }
 
-void PerturbPoint3(std::function<double()> dist, double* point) {
+void PerturbPoint3(const std::function<double()>& dist, double* point) {
   for (int i = 0; i < 3; ++i) {
     point[i] += dist();
   }

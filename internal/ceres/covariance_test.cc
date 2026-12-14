@@ -1136,7 +1136,7 @@ INSTANTIATE_TEST_SUITE_P(
     CovarianceBackendTest,
     ::testing::ValuesIn(kAvailableCovarianceBackends),
     [](const ::testing::TestParamInfo<CovarianceBackend>& info) {
-      const std::string algorithm =
+      std::string algorithm =
           CovarianceAlgorithmTypeToString(info.param.algorithm_type);
       if (info.param.algorithm_type == DENSE_SVD) {
         return algorithm;

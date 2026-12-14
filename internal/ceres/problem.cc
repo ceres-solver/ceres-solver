@@ -43,8 +43,8 @@ Problem::Problem() : impl_(new internal::ProblemImpl) {}
 Problem::Problem(const Problem::Options& options)
     : impl_(new internal::ProblemImpl(options)) {}
 // Not inline defaulted in declaration due to use of std::unique_ptr.
-Problem::Problem(Problem&&) = default;
-Problem& Problem::operator=(Problem&&) = default;
+Problem::Problem(Problem&&) noexcept = default;
+Problem& Problem::operator=(Problem&&) noexcept = default;
 Problem::~Problem() = default;
 
 ResidualBlockId Problem::AddResidualBlock(

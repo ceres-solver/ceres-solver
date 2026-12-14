@@ -52,7 +52,7 @@ static void ExpectHouseholderReflectsOntoLastAxis(const Vector& x) {
   using FixedVector = Eigen::Matrix<double, N, 1>;
   using FixedMatrix = Eigen::Matrix<double, N, N>;
 
-  const FixedVector fixed_x = x;
+  const FixedVector fixed_x = x;  // NOLINT(performance-unnecessary-copy-initialization)
   FixedVector v(x.rows());
   double beta;
 

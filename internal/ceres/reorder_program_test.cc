@@ -62,6 +62,7 @@ using ::testing::UnorderedElementsAreArray;
 static std::vector<const double*> UserStates(
     const std::vector<ParameterBlock*>& parameter_blocks) {
   std::vector<const double*> user_states;
+  user_states.reserve(parameter_blocks.size());
   for (const ParameterBlock* parameter_block : parameter_blocks) {
     user_states.push_back(parameter_block->user_state());
   }

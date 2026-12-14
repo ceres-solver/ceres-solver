@@ -379,6 +379,7 @@ static void ReorderSchurComplementColumnsUsingSuiteSparse(
   std::vector<int> constraints;
   std::vector<ParameterBlock*>& parameter_blocks =
       *(program->mutable_parameter_blocks());
+  constraints.reserve(parameter_blocks.size());
 
   for (auto* parameter_block : parameter_blocks) {
     constraints.push_back(parameter_block_ordering.GroupId(

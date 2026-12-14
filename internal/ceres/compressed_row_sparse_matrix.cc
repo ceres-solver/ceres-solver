@@ -762,8 +762,8 @@ CompressedRowSparseMatrix::CreateRandomMatrix(
   auto matrix = CompressedRowSparseMatrix::FromTripletSparseMatrix(
       TripletSparseMatrix(num_rows, num_cols, tsm_rows, tsm_cols, tsm_values),
       kDoNotTranspose);
-  (*matrix->mutable_row_blocks()) = row_blocks;
-  (*matrix->mutable_col_blocks()) = col_blocks;
+  (*matrix->mutable_row_blocks()) = std::move(row_blocks);
+  (*matrix->mutable_col_blocks()) = std::move(col_blocks);
   matrix->set_storage_type(options.storage_type);
   return matrix;
 }

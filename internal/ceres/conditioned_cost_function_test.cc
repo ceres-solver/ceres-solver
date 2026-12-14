@@ -96,6 +96,7 @@ TEST(ConditionedCostFunction, NormalOperation) {
   auto* difference_cost_function = new NormalPrior(identity, v2_vector);
 
   std::vector<CostFunction*> conditioners;
+  conditioners.reserve(kTestCostFunctionSize);
   for (int i = 0; i < kTestCostFunctionSize; i++) {
     conditioners.push_back(new LinearCostFunction(i + 2, i * 7));
   }
@@ -136,6 +137,7 @@ TEST(ConditionedCostFunction, SharedConditionersDoNotTriggerDoubleFree) {
   auto* difference_cost_function = new NormalPrior(identity, v2_vector);
   CostFunction* conditioner = new LinearCostFunction(2, 7);
   std::vector<CostFunction*> conditioners;
+  conditioners.reserve(kTestCostFunctionSize);
   for (int i = 0; i < kTestCostFunctionSize; i++) {
     conditioners.push_back(conditioner);
   }

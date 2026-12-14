@@ -758,7 +758,7 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingDenseSVD() {
 
   event_logger.AddEvent("SingularValueDecomposition");
 
-  const Vector singular_values = svd.singularValues();
+  const Vector& singular_values = svd.singularValues();
   const int num_singular_values = singular_values.rows();
   Vector inverse_squared_singular_values(num_singular_values);
   inverse_squared_singular_values.setZero();

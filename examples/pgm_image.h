@@ -52,7 +52,7 @@ class PGMImage {
   // Create an empty image
   PGMImage(int width, int height);
   // Load an image from file
-  explicit PGMImage(std::string filename);
+  explicit PGMImage(const std::string& filename);
   // Sets an image to a constant
   void Set(double constant);
 
@@ -76,8 +76,8 @@ class PGMImage {
   void operator*=(Real a);
 
   // File access
-  bool WriteToFile(std::string filename) const;
-  bool ReadFromFile(std::string filename);
+  bool WriteToFile(const std::string& filename) const;
+  bool ReadFromFile(const std::string& filename);
 
   // Accessing the image data directly
   bool SetData(const std::vector<Real>& new_data);
@@ -95,7 +95,7 @@ PGMImage<Real>::PGMImage(int width, int height)
     : height_(height), width_(width), data_(width * height, 0.0) {}
 
 template <typename Real>
-PGMImage<Real>::PGMImage(std::string filename) {
+PGMImage<Real>::PGMImage(const std::string& filename) {
   if (!ReadFromFile(filename)) {
     height_ = 0;
     width_ = 0;
@@ -181,7 +181,7 @@ void PGMImage<Real>::operator*=(Real a) {
 }
 
 template <typename Real>
-bool PGMImage<Real>::WriteToFile(std::string filename) const {
+bool PGMImage<Real>::WriteToFile(const std::string& filename) const {
   std::ofstream outputfile(filename.c_str());
   outputfile << "P2" << std::endl;
   outputfile << "# PGM format" << std::endl;
@@ -229,7 +229,7 @@ bool GetIgnoreComment(std::istream* in, T& t) {
 }  // namespace
 
 template <typename Real>
-bool PGMImage<Real>::ReadFromFile(std::string filename) {
+bool PGMImage<Real>::ReadFromFile(const std::string& filename) {
   std::ifstream inputfile(filename.c_str());
 
   // File must start with "P2"

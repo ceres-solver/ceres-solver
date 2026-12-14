@@ -178,8 +178,8 @@ class CERES_EXPORT Problem {
   explicit Problem(const Options& options);
 
   // Move constructor and assignment.
-  Problem(Problem&&);
-  Problem& operator=(Problem&&);
+  Problem(Problem&&) noexcept;
+  Problem& operator=(Problem&&) noexcept;
 
   Problem(const Problem&) = delete;
   Problem& operator=(const Problem&) = delete;

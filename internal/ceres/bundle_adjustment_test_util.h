@@ -57,7 +57,7 @@ const bool kUserOrdering = false;
 // problem is hard coded in the constructor.
 class BundleAdjustmentProblem {
  public:
-  explicit BundleAdjustmentProblem(const std::string input_file) {
+  explicit BundleAdjustmentProblem(const std::string& input_file) {
     ReadData(input_file);
     BuildProblem();
   }

@@ -161,7 +161,7 @@ TEST_F(CompressedRowSparseMatrixTest, AppendAndDeleteBlockDiagonalMatrix) {
                              row_and_column_blocks.begin(),
                              row_and_column_blocks.end());
 
-  std::vector<Block> expected_col_blocks = pre_col_blocks;
+  const std::vector<Block>& expected_col_blocks = pre_col_blocks;
 
   EXPECT_EQ(expected_row_blocks, crsm->row_blocks());
   EXPECT_EQ(expected_col_blocks, crsm->col_blocks());
