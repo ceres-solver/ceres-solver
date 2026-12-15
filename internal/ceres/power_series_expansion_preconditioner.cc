@@ -49,7 +49,9 @@ PowerSeriesExpansionPreconditioner::PowerSeriesExpansionPreconditioner(
     : isc_(isc),
       max_num_spse_iterations_(max_num_spse_iterations),
       spse_tolerance_(spse_tolerance),
-      options_(options) {}
+      options_(options),
+      series_term_(isc->num_rows()),
+      previous_series_term_(isc->num_rows()) {}
 
 PowerSeriesExpansionPreconditioner::~PowerSeriesExpansionPreconditioner() =
     default;
@@ -59,31 +61,67 @@ bool PowerSeriesExpansionPreconditioner::Update(const LinearOperator& /*A*/,
   return true;
 }
 
-void PowerSeriesExpansionPreconditioner::RightMultiplyAndAccumulate(
-    const double* x, double* y) const {
+int PowerSeriesExpansionPreconditioner::ApplyImpl(const double* x,
+                                                  double* y,
+                                                  bool accumulate) const {
   VectorRef yref(y, num_rows());
-  Vector series_term(num_rows());
-  Vector previous_series_term(num_rows());
-  ParallelSetZero(options_.context, options_.num_threads, yref);
-  isc_->block_diagonal_FtF_inverse()->RightMultiplyAndAccumulate(
-      x, y, options_.context, options_.num_threads);
-  ParallelAssign(
-      options_.context, options_.num_threads, previous_series_term, yref);
-
-  const double norm_threshold =
-      spse_tolerance_ * Norm(yref, options_.context, options_.num_threads);
-
-  for (int i = 1;; i++) {
-    ParallelSetZero(options_.context, options_.num_threads, series_term);
-    isc_->InversePowerSeriesOperatorRightMultiplyAccumulate(
-        previous_series_term.data(), series_term.data());
+  if (accumulate) {
+    ParallelSetZero(
+        options_.context, options_.num_threads, previous_series_term_);
+    isc_->block_diagonal_FtF_inverse()->RightMultiplyAndAccumulate(
+        x,
+        previous_series_term_.data(),
+        options_.context,
+        options_.num_threads);
+    ParallelAssign(options_.context,
+                   options_.num_threads,
+                   yref,
+                   yref + previous_series_term_);
+  } else {
+    ParallelSetZero(options_.context, options_.num_threads, yref);
+    isc_->block_diagonal_FtF_inverse()->RightMultiplyAndAccumulate(
+        x, y, options_.context, options_.num_threads);
     ParallelAssign(
-        options_.context, options_.num_threads, yref, yref + series_term);
-    if (i >= max_num_spse_iterations_ || series_term.norm() < norm_threshold) {
+        options_.context, options_.num_threads, previous_series_term_, yref);
+  }
+
+  const bool check_tolerance = spse_tolerance_ > 0.0;
+  const double norm_threshold =
+      check_tolerance
+          ? spse_tolerance_ *
+                Norm(previous_series_term_,
+                     options_.context,
+                     options_.num_threads)
+          : 0.0;
+
+  int num_iterations = 0;
+  for (int i = 1; i <= max_num_spse_iterations_; ++i) {
+    ParallelSetZero(options_.context, options_.num_threads, series_term_);
+    isc_->InversePowerSeriesOperatorRightMultiplyAccumulate(
+        previous_series_term_.data(), series_term_.data());
+    ParallelAssign(
+        options_.context, options_.num_threads, yref, yref + series_term_);
+    num_iterations = i;
+    if (check_tolerance &&
+        Norm(series_term_, options_.context, options_.num_threads) <
+            norm_threshold) {
       break;
     }
-    std::swap(previous_series_term, series_term);
+    if (i < max_num_spse_iterations_) {
+      std::swap(previous_series_term_, series_term_);
+    }
   }
+  return num_iterations;
+}
+
+int PowerSeriesExpansionPreconditioner::Apply(const double* x,
+                                              double* y) const {
+  return ApplyImpl(x, y, /*accumulate=*/false);
+}
+
+void PowerSeriesExpansionPreconditioner::RightMultiplyAndAccumulate(
+    const double* x, double* y) const {
+  ApplyImpl(x, y, /*accumulate=*/true);
 }
 
 int PowerSeriesExpansionPreconditioner::num_rows() const {

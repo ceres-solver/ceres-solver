@@ -56,14 +56,22 @@ class CERES_NO_EXPORT PowerSeriesExpansionPreconditioner
   ~PowerSeriesExpansionPreconditioner() override;
 
   void RightMultiplyAndAccumulate(const double* x, double* y) const final;
+  // Applies the power series expansion to x, storing the result in y (which is
+  // overwritten). Returns the number of power-series terms applied beyond the
+  // 0th term.
+  int Apply(const double* x, double* y) const;
   bool Update(const LinearOperator& A, const double* D) final;
   int num_rows() const final;
 
  private:
+  int ApplyImpl(const double* x, double* y, bool accumulate) const;
+
   const ImplicitSchurComplement* isc_;
   const int max_num_spse_iterations_;
   const double spse_tolerance_;
   const Preconditioner::Options options_;
+  mutable Vector series_term_;
+  mutable Vector previous_series_term_;
 };
 
 }  // namespace ceres::internal

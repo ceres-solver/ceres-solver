@@ -183,4 +183,19 @@ TEST_F(PowerSeriesExpansionPreconditionerTest,
   }
 }
 
+TEST_F(PowerSeriesExpansionPreconditionerTest,
+       RightMultiplyAndAccumulatePreservesExistingY) {
+  const double spse_tolerance = 0.0;
+  const int max_num_iterations = 50;
+  PowerSeriesExpansionPreconditioner preconditioner(
+      isc_.get(), max_num_iterations, spse_tolerance, preconditioner_options_);
+
+  Vector x = Vector::Zero(num_f_cols_);
+  x(0) = 1.0;
+  const Vector y_initial = Vector::Constant(num_f_cols_, 3.5);
+  Vector y = y_initial;
+  preconditioner.RightMultiplyAndAccumulate(x.data(), y.data());
+  EXPECT_THAT(y, NormNear(y_initial + sc_inverse_expected_.col(0), kEpsilon));
+}
+
 }  // namespace ceres::internal
