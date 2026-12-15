@@ -135,6 +135,12 @@ LinearSolver::Summary ConjugateGradientsSolver(
     return summary;
   }
 
+  if (options.max_num_iterations == 0) {
+    summary.termination_type = LinearSolverTerminationType::SUCCESS;
+    summary.message = "Zero CG iterations requested.";
+    return summary;
+  }
+
   const double tol_r = options.r_tolerance * norm_rhs;
 
   SetZero(tmp, options.context, options.num_threads);

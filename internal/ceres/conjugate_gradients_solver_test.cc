@@ -151,4 +151,42 @@ TEST(ConjugateGradientTest, Solves3x3SymmetricSystem) {
   EXPECT_THAT(x, MatrixPointwise(DoubleEq(), Eigen::Vector3d(0.0, 1.0, 2.0)));
 }
 
+TEST(ConjugateGradientTest, ZeroMaxIterationsLeavesSolutionUntouched) {
+  auto A = std::make_unique<TripletSparseMatrix>(3, 3, 3);
+  int* Ai = A->mutable_rows();
+  int* Aj = A->mutable_cols();
+  double* Ax = A->mutable_values();
+  for (int i = 0; i < 3; ++i) {
+    Ai[i] = i;
+    Aj[i] = i;
+    Ax[i] = 2.0;
+  }
+  A->set_num_nonzeros(3);
+
+  Vector b(3);
+  b << 2.0, 4.0, 6.0;
+  Vector x(3);
+  x << 7.0, 8.0, 9.0;
+
+  ConjugateGradientsSolverOptions cg_options;
+  cg_options.min_num_iterations = 0;
+  cg_options.max_num_iterations = 0;
+
+  Vector scratch[4];
+  for (auto& s : scratch) {
+    s = Vector::Zero(3);
+  }
+  Vector* scratch_array[4] = {
+      &scratch[0], &scratch[1], &scratch[2], &scratch[3]};
+  IdentityPreconditioner identity(3);
+  LinearOperatorAdapter lhs(*A);
+  LinearOperatorAdapter preconditioner(identity);
+
+  const auto summary = ConjugateGradientsSolver(
+      cg_options, lhs, b, preconditioner, scratch_array, x);
+  EXPECT_EQ(summary.termination_type, LinearSolverTerminationType::SUCCESS);
+  EXPECT_EQ(summary.num_iterations, 0);
+  EXPECT_THAT(x, MatrixPointwise(DoubleEq(), Eigen::Vector3d(7.0, 8.0, 9.0)));
+}
+
 }  // namespace ceres::internal

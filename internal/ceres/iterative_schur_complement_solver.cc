@@ -103,9 +103,19 @@ LinearSolver::Summary IterativeSchurComplementSolver::SolveImpl(
         options_.max_num_spse_iterations,
         options_.spse_tolerance,
         preconditioner_options);
-    pse_solver.RightMultiplyAndAccumulate(
+    const int spse_iterations = pse_solver.Apply(
         schur_complement_->rhs().data(),
         reduced_linear_system_solution_.data());
+    if (options_.max_num_iterations == 0) {
+      LinearSolver::Summary summary;
+      summary.num_iterations = spse_iterations;
+      summary.termination_type = LinearSolverTerminationType::SUCCESS;
+      summary.message = "SPSE initialization completed with 0 CG iterations.";
+      schur_complement_->BackSubstitute(reduced_linear_system_solution_.data(),
+                                        x);
+      event_logger.AddEvent("Solve");
+      return summary;
+    }
   }
 
   CreatePreconditioner(A);

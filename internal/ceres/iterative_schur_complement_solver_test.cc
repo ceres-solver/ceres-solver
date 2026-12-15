@@ -152,5 +152,32 @@ TEST_F(IterativeSchurComplementSolverTest, ProblemWithNoFBlocks) {
   ExpectSolutionMatchesDenseQR(D_.get(), SCHUR_JACOBI, false);
 }
 
+TEST_F(IterativeSchurComplementSolverTest,
+       StandalonePowerSeriesExpansionZeroCgIterations) {
+  SetUpProblem(5);
+  LinearSolver::Options options;
+  options.type = ITERATIVE_SCHUR;
+  options.preconditioner_type = IDENTITY;
+  options.use_spse_initialization = true;
+  options.min_num_iterations = 0;
+  options.max_num_iterations = 0;
+  options.max_num_spse_iterations = 50;
+  options.spse_tolerance = 1e-12;
+  options.elimination_groups.push_back(num_eliminate_blocks_);
+  options.elimination_groups.push_back(0);
+  ContextImpl context;
+  options.context = &context;
+
+  std::unique_ptr<LinearSolver> solver(LinearSolver::Create(options));
+  LinearSolver::PerSolveOptions per_solve_options;
+  per_solve_options.D = D_.get();
+  Vector x(num_cols_);
+  const LinearSolver::Summary summary =
+      solver->Solve(A_.get(), b_.get(), per_solve_options, x.data());
+  EXPECT_EQ(summary.termination_type, LinearSolverTerminationType::SUCCESS);
+  EXPECT_GT(summary.num_iterations, 0);
+  EXPECT_LE(summary.num_iterations, 50);
+}
+
 }  // namespace internal
 }  // namespace ceres
