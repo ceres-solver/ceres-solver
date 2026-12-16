@@ -30,13 +30,16 @@
 
 #include "ceres/thread_pool.h"
 
+#include <atomic>
 #include <chrono>
-#include <condition_variable>
-#include <mutex>
+#include <memory>
 #include <thread>
+#include <utility>
+#include <vector>
 
-#include "absl/log/log.h"
-#include "ceres/internal/config.h"
+#include "absl/synchronization/blocking_counter.h"
+#include "absl/synchronization/mutex.h"
+#include "absl/synchronization/notification.h"
 #include "gtest/gtest.h"
 
 namespace ceres::internal {
@@ -48,19 +51,17 @@ TEST(ThreadPool, AddTask) {
   {
     ThreadPool thread_pool(2);
 
-    std::condition_variable condition;
-    std::mutex mutex;
+    absl::Mutex mutex;
 
     for (int i = 0; i < num_tasks; ++i) {
       thread_pool.AddTask([&]() {
-        std::lock_guard<std::mutex> lock(mutex);
+        absl::MutexLock lock(mutex);
         ++value;
-        condition.notify_all();
       });
     }
 
-    std::unique_lock<std::mutex> lock(mutex);
-    condition.wait(lock, [&]() { return value == num_tasks; });
+    const auto all_done = [&]() { return value == num_tasks; };
+    absl::MutexLock lock(mutex, absl::Condition(&all_done));
   }
 
   EXPECT_EQ(num_tasks, value);
@@ -78,21 +79,18 @@ TEST(ThreadPool, ResizingDuringExecution) {
   {
     ThreadPool thread_pool(/*num_threads=*/2);
 
-    std::condition_variable condition;
-    std::mutex mutex;
+    absl::Mutex mutex;
 
     // Acquire a lock on the mutex to prevent the threads from finishing their
     // execution so we can test resizing the thread pool while the workers are
     // executing a task.
-    std::unique_lock<std::mutex> lock(mutex);
+    absl::MutexLock lock(mutex);
 
     // The same task for all of the workers to execute.
     auto task = [&]() {
-      // This will block until the mutex is released inside the condition
-      // variable.
-      std::lock_guard<std::mutex> lock(mutex);
+      // This will block until the mutex is released inside Await.
+      absl::MutexLock task_lock(mutex);
       ++value;
-      condition.notify_all();
     };
 
     // Add the initial set of tasks to run.
@@ -110,7 +108,8 @@ TEST(ThreadPool, ResizingDuringExecution) {
 
     // Unlock the mutex to unblock all of the threads and wait until all of the
     // tasks are completed.
-    condition.wait(lock, [&]() { return value == num_tasks; });
+    const auto all_done = [&]() { return value == num_tasks; };
+    mutex.Await(absl::Condition(&all_done));
   }
 
   EXPECT_EQ(num_tasks, value);
@@ -121,18 +120,16 @@ TEST(ThreadPool, ResizingDuringExecution) {
 TEST(ThreadPool, Destructor) {
   // Ensure the hardware supports more than 1 thread to ensure the test will
   // pass.
-  const int num_hardware_threads = std::thread::hardware_concurrency();
+  const int num_hardware_threads = ThreadPool::MaxNumThreadsAvailable();
   if (num_hardware_threads <= 1) {
-    LOG(ERROR)
-        << "Test not supported, the hardware does not support threading.";
-    return;
+    GTEST_SKIP() << "Requires more than 1 hardware thread.";
   }
 
-  std::condition_variable condition;
-  std::mutex mutex;
+  absl::Mutex mutex;
   // Lock the mutex to ensure the tasks are blocked.
-  std::unique_lock<std::mutex> master_lock(mutex);
+  mutex.lock();
   int value = 0;
+  absl::Notification entering_destructor;
 
   // Create a thread that will instantiate and delete the thread pool.  This is
   // required because we need to block on the thread pool being deleted and
@@ -142,22 +139,21 @@ TEST(ThreadPool, Destructor) {
 
     for (int i = 0; i < 100; ++i) {
       thread_pool.AddTask([&]() {
-        // This will block until the mutex is released inside the condition
-        // variable.
-        std::lock_guard<std::mutex> lock(mutex);
+        // This will block until the mutex is released.
+        absl::MutexLock lock(mutex);
         ++value;
-        condition.notify_all();
       });
     }
+    entering_destructor.Notify();
     // The thread pool should be deleted.
   });
 
-  // Give the thread pool time to start, add all the tasks, and then delete
-  // itself.
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  entering_destructor.WaitForNotification();
+  // Give the destructor time to enter join() before unlocking the tasks.
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
 
   // Unlock the tasks.
-  master_lock.unlock();
+  mutex.unlock();
 
   // Wait for the thread to complete.
   thread.join();
@@ -168,11 +164,9 @@ TEST(ThreadPool, Destructor) {
 TEST(ThreadPool, Resize) {
   // Ensure the hardware supports more than 1 thread to ensure the test will
   // pass.
-  const int num_hardware_threads = std::thread::hardware_concurrency();
+  const int num_hardware_threads = ThreadPool::MaxNumThreadsAvailable();
   if (num_hardware_threads <= 1) {
-    LOG(ERROR)
-        << "Test not supported, the hardware does not support threading.";
-    return;
+    GTEST_SKIP() << "Requires more than 1 hardware thread.";
   }
 
   ThreadPool thread_pool(1);
@@ -186,6 +180,92 @@ TEST(ThreadPool, Resize) {
   // Try reducing the thread pool size and verify it stays the same size.
   thread_pool.Resize(1);
   EXPECT_EQ(2, thread_pool.Size());
+}
+
+TEST(ThreadPool, ZeroThreadPoolLifecycle) {
+  // Pending tasks added to a zero-thread pool run once Resize() spawns workers.
+  {
+    ThreadPool pool;
+    EXPECT_EQ(pool.Size(), 0);
+
+    absl::BlockingCounter done(4);
+    std::atomic<int> count{0};
+    for (int i = 0; i < 4; ++i) {
+      pool.AddTask([&]() {
+        count.fetch_add(1, std::memory_order_relaxed);
+        done.DecrementCount();
+      });
+    }
+    EXPECT_EQ(count.load(), 0);
+    pool.Resize(2);
+    done.Wait();
+    EXPECT_EQ(count.load(), 4);
+  }
+
+  // Destroying a zero-thread pool with pending tasks destroys the tasks cleanly
+  // without hanging.
+  std::weak_ptr<int> weak_token;
+  {
+    ThreadPool pool;
+    auto token = std::make_shared<int>(7);
+    weak_token = token;
+    pool.AddTask([token = std::move(token)]() {});
+    EXPECT_FALSE(weak_token.expired());
+  }
+  EXPECT_TRUE(weak_token.expired());
+}
+
+TEST(ThreadPool, TaskCallsResizeAndSizeDuringDestruction) {
+  absl::Notification entering_destructor;
+  std::atomic<bool> task_finished{false};
+
+  {
+    ThreadPool pool(/*num_threads=*/1);
+    pool.AddTask([&]() {
+      entering_destructor.WaitForNotification();
+      // ~ThreadPool() sets Size() to 0 before joining workers, so waiting for
+      // Size() == 0 deterministically places Resize() inside ~ThreadPool().
+      while (pool.Size() != 0) {
+        std::this_thread::yield();
+      }
+      pool.Resize(4);
+      EXPECT_EQ(pool.Size(), 0);
+      task_finished.store(true, std::memory_order_release);
+    });
+    entering_destructor.Notify();
+  }
+
+  EXPECT_TRUE(task_finished.load(std::memory_order_acquire));
+}
+
+TEST(ThreadPool, ConcurrentAddTaskAndResize) {
+  constexpr int kNumCallers = 4;
+  constexpr int kTasksPerCaller = 1000;
+  constexpr int kTotalTasks = kNumCallers * kTasksPerCaller;
+
+  ThreadPool pool(/*num_threads=*/1);
+  absl::BlockingCounter done(kTotalTasks);
+  std::atomic<int> sum{0};
+
+  std::vector<std::thread> callers;
+  callers.reserve(kNumCallers);
+  for (int c = 0; c < kNumCallers; ++c) {
+    callers.emplace_back([&, c]() {
+      pool.Resize(c + 2);
+      for (int i = 0; i < kTasksPerCaller; ++i) {
+        pool.AddTask([&]() {
+          sum.fetch_add(1, std::memory_order_relaxed);
+          done.DecrementCount();
+        });
+      }
+    });
+  }
+
+  for (std::thread& caller : callers) {
+    caller.join();
+  }
+  done.Wait();
+  EXPECT_EQ(sum.load(), kTotalTasks);
 }
 
 }  // namespace ceres::internal

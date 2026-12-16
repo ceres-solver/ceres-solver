@@ -42,77 +42,59 @@
 
 namespace ceres::internal {
 
-// A thread-safe thread pool with an unbounded task queue and a resizable number
-// of workers.  The size of the thread pool can be increased but never decreased
-// in order to support the largest number of threads requested.  The ThreadPool
-// has three states:
+// A thread-safe worker pool with an unbounded FIFO task queue.
 //
-//  (1) The thread pool size is zero.  Tasks may be added to the thread pool via
-//  AddTask but they will not be executed until the thread pool is resized.
+// The pool starts with zero worker threads (so single-threaded Ceres pays no
+// thread-creation cost) and grows on demand via Resize() up to
+// MaxNumThreadsAvailable(); it never shrinks. Tasks added while Size() == 0
+// remain queued until Resize() spawns workers, or are discarded if the pool is
+// destroyed first.
 //
-//  (2) The thread pool size is greater than zero.  Tasks may be added to the
-//  thread pool and will be executed as soon as a worker is available.  The
-//  thread pool may be resized while the thread pool is running.
-//
-//  (3) The thread pool is destructing.  The thread pool will signal all the
-//  workers to stop.  The workers will finish all of the tasks that have already
-//  been added to the thread pool.
-//
+// Resize() is safe to call concurrently with AddTask() and from running tasks
+// (it becomes a no-op once destruction begins). ~ThreadPool() drains all queued
+// tasks on active workers and joins them. Tasks passed to AddTask() must be
+// non-null and must not throw exceptions.
 class CERES_NO_EXPORT ThreadPool {
  public:
-  // Returns the maximum number of hardware threads.
+  // Returns std::thread::hardware_concurrency(), or INT_MAX if unknown.
   static int MaxNumThreadsAvailable();
 
-  // Default constructor with no active threads.  We allow instantiating a
-  // thread pool with no threads to support the use case of single threaded
-  // Ceres where everything will be executed on the main thread. For single
-  // threaded execution this has two benefits: avoid any overhead as threads
-  // are expensive to create, and no unused threads shown in the debugger.
+  // Creates a pool with zero workers.
   ThreadPool();
 
-  // Instantiates a thread pool with min(MaxNumThreadsAvailable, num_threads)
-  // number of threads.
+  // Creates a pool with num_threads workers, clamped to
+  // [0, MaxNumThreadsAvailable()].
   explicit ThreadPool(int num_threads);
 
-  // Signals the workers to stop and waits for them to finish any tasks that
-  // have been scheduled.
+  ThreadPool(const ThreadPool&) = delete;
+  ThreadPool& operator=(const ThreadPool&) = delete;
+
+  // Drains queued tasks on active workers and joins them.
   ~ThreadPool();
 
-  // Resizes the thread pool if it is currently less than the requested number
-  // of threads.  The thread pool will be resized to min(MaxNumThreadsAvailable,
-  // num_threads) number of threads.  Resize does not support reducing the
-  // thread pool size.  If a smaller number of threads is requested, the thread
-  // pool remains the same size.  The thread pool is reused within Ceres with
-  // different number of threads, and we need to ensure we can support the
-  // largest number of threads requested.  It is safe to resize the thread pool
-  // while the workers are executing tasks, and the resizing is guaranteed to
-  // complete upon return.
+  // Grows the pool to num_threads workers, clamped to
+  // [0, MaxNumThreadsAvailable()]; never shrinks.
   void Resize(int num_threads);
 
-  // Adds a task to the queue and wakes up a blocked thread.  If the thread pool
-  // size is greater than zero, then the task will be executed by a currently
-  // idle thread or when a thread becomes available.  If the thread pool has no
-  // threads, then the task will never be executed and the user should use
-  // Resize() to create a non-empty thread pool.
+  // Enqueues a non-null, non-throwing task to run on a worker thread.
   void AddTask(const std::function<void()>& func);
 
-  // Returns the current size of the thread pool.
+  // Returns the current number of active worker threads (0 during shutdown).
   int Size();
 
  private:
-  // Main loop for the threads which blocks on the task queue until work becomes
-  // available.  It will return if and only if Stop has been called.
-  void ThreadMainLoop();
+  // Worker entry point: pops and runs tasks until task_queue_.WaitAndPop()
+  // returns std::nullopt after Close() has drained the queue.
+  void WorkerLoop();
 
-  // Signal all the threads to stop.  It does not block until the threads are
-  // finished.
-  void Stop();
-
-  // The queue that stores the units of work available for the thread pool.  The
-  // task queue maintains its own thread safety.
+  // Member order invariant: task_queue_ is declared before thread_pool_ so it
+  // is constructed before any worker can start and outlives all worker threads
+  // (which are explicitly joined in ~ThreadPool()).
   ConcurrentQueue<std::function<void()>> task_queue_;
+
   absl::Mutex thread_pool_mutex_;
   std::vector<std::thread> thread_pool_ ABSL_GUARDED_BY(thread_pool_mutex_);
+  bool stopped_ ABSL_GUARDED_BY(thread_pool_mutex_){false};
 };
 
 }  // namespace ceres::internal

@@ -36,21 +36,16 @@
 #include <optional>
 #include <thread>
 #include <utility>
+#include <vector>
 
+#include "absl/log/check.h"
 #include "absl/synchronization/mutex.h"
 
 namespace ceres::internal {
-namespace {
-
-// Constrain the total number of threads to the amount the hardware can support.
-int GetNumAllowedThreads(int requested_num_threads) {
-  return std::min(requested_num_threads, ThreadPool::MaxNumThreadsAvailable());
-}
-
-}  // namespace
 
 int ThreadPool::MaxNumThreadsAvailable() {
-  const int num_hardware_threads = std::thread::hardware_concurrency();
+  const int num_hardware_threads =
+      static_cast<int>(std::thread::hardware_concurrency());
   // hardware_concurrency() can return 0 if the value is not well defined or not
   // computable.
   return num_hardware_threads == 0 ? std::numeric_limits<int>::max()
@@ -62,46 +57,51 @@ ThreadPool::ThreadPool() = default;
 ThreadPool::ThreadPool(int num_threads) { Resize(num_threads); }
 
 ThreadPool::~ThreadPool() {
-  absl::MutexLock lock(thread_pool_mutex_);
-  // Signal the thread workers to stop and wait for them to finish all scheduled
-  // tasks.
-  Stop();
-  for (std::thread& thread : thread_pool_) {
+  std::vector<std::thread> threads = [this] {
+    absl::MutexLock lock(thread_pool_mutex_);
+    stopped_ = true;
+    return std::exchange(thread_pool_, {});
+  }();
+  // Release thread_pool_mutex_ before closing the queue and joining workers so
+  // a running task calling Resize() or Size() sees stopped_ == true and returns
+  // instead of deadlocking against join().
+  task_queue_.Close();
+  for (std::thread& thread : threads) {
     thread.join();
   }
 }
 
 void ThreadPool::Resize(int num_threads) {
   absl::MutexLock lock(thread_pool_mutex_);
-
-  const int num_current_threads = thread_pool_.size();
-  if (num_current_threads >= num_threads) {
+  if (stopped_) {
     return;
   }
 
-  const int create_num_threads =
-      GetNumAllowedThreads(num_threads) - num_current_threads;
+  const int target = std::clamp(num_threads, 0, MaxNumThreadsAvailable());
+  const int num_current_threads = static_cast<int>(thread_pool_.size());
+  if (num_current_threads >= target) {
+    return;
+  }
 
-  for (int i = 0; i < create_num_threads; ++i) {
-    thread_pool_.emplace_back(&ThreadPool::ThreadMainLoop, this);
+  for (int i = num_current_threads; i < target; ++i) {
+    thread_pool_.emplace_back(&ThreadPool::WorkerLoop, this);
   }
 }
 
 void ThreadPool::AddTask(const std::function<void()>& func) {
+  DCHECK(func != nullptr);
   task_queue_.Push(func);
 }
 
 int ThreadPool::Size() {
   absl::MutexLock lock(thread_pool_mutex_);
-  return thread_pool_.size();
+  return static_cast<int>(thread_pool_.size());
 }
 
-void ThreadPool::ThreadMainLoop() {
+void ThreadPool::WorkerLoop() {
   while (auto task = task_queue_.WaitAndPop()) {
     std::move(*task)();
   }
 }
-
-void ThreadPool::Stop() { task_queue_.Close(); }
 
 }  // namespace ceres::internal
