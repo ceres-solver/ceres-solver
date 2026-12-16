@@ -33,10 +33,11 @@
 #include <algorithm>
 #include <functional>
 #include <limits>
-#include <mutex>
+#include <optional>
 #include <thread>
+#include <utility>
 
-#include "ceres/internal/config.h"
+#include "absl/synchronization/mutex.h"
 
 namespace ceres::internal {
 namespace {
@@ -61,7 +62,7 @@ ThreadPool::ThreadPool() = default;
 ThreadPool::ThreadPool(int num_threads) { Resize(num_threads); }
 
 ThreadPool::~ThreadPool() {
-  std::lock_guard<std::mutex> lock(thread_pool_mutex_);
+  absl::MutexLock lock(thread_pool_mutex_);
   // Signal the thread workers to stop and wait for them to finish all scheduled
   // tasks.
   Stop();
@@ -71,7 +72,7 @@ ThreadPool::~ThreadPool() {
 }
 
 void ThreadPool::Resize(int num_threads) {
-  std::lock_guard<std::mutex> lock(thread_pool_mutex_);
+  absl::MutexLock lock(thread_pool_mutex_);
 
   const int num_current_threads = thread_pool_.size();
   if (num_current_threads >= num_threads) {
@@ -91,17 +92,16 @@ void ThreadPool::AddTask(const std::function<void()>& func) {
 }
 
 int ThreadPool::Size() {
-  std::lock_guard<std::mutex> lock(thread_pool_mutex_);
+  absl::MutexLock lock(thread_pool_mutex_);
   return thread_pool_.size();
 }
 
 void ThreadPool::ThreadMainLoop() {
-  std::function<void()> task;
-  while (task_queue_.Wait(&task)) {
-    task();
+  while (auto task = task_queue_.WaitAndPop()) {
+    std::move(*task)();
   }
 }
 
-void ThreadPool::Stop() { task_queue_.StopWaiters(); }
+void ThreadPool::Stop() { task_queue_.Close(); }
 
 }  // namespace ceres::internal

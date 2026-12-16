@@ -32,10 +32,11 @@
 #define CERES_INTERNAL_THREAD_POOL_H_
 
 #include <functional>
-#include <mutex>
 #include <thread>
 #include <vector>
 
+#include "absl/base/thread_annotations.h"
+#include "absl/synchronization/mutex.h"
 #include "ceres/concurrent_queue.h"
 #include "ceres/internal/export.h"
 
@@ -110,8 +111,8 @@ class CERES_NO_EXPORT ThreadPool {
   // The queue that stores the units of work available for the thread pool.  The
   // task queue maintains its own thread safety.
   ConcurrentQueue<std::function<void()>> task_queue_;
-  std::vector<std::thread> thread_pool_;
-  std::mutex thread_pool_mutex_;
+  absl::Mutex thread_pool_mutex_;
+  std::vector<std::thread> thread_pool_ ABSL_GUARDED_BY(thread_pool_mutex_);
 };
 
 }  // namespace ceres::internal

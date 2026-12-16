@@ -30,270 +30,221 @@
 
 #include "ceres/concurrent_queue.h"
 
+#include <atomic>
 #include <chrono>
-#include <mutex>
+#include <memory>
+#include <optional>
 #include <thread>
+#include <vector>
 
-#include "ceres/internal/config.h"
+#include "absl/synchronization/blocking_counter.h"
+#include "absl/synchronization/mutex.h"
+#include "absl/synchronization/notification.h"
 #include "gtest/gtest.h"
 
 namespace ceres::internal {
 
-// A basic test of push and pop.
-TEST(ConcurrentQueue, PushPop) {
+TEST(ConcurrentQueue, PushWaitAndPopFifoOrder) {
   ConcurrentQueue<int> queue;
 
-  const int num_to_add = 10;
-  for (int i = 0; i < num_to_add; ++i) {
+  constexpr int kNumItems = 10;
+  for (int i = 0; i < kNumItems; ++i) {
     queue.Push(i);
   }
 
-  for (int i = 0; i < num_to_add; ++i) {
-    int value;
-    ASSERT_TRUE(queue.Pop(&value));
-    EXPECT_EQ(i, value);
+  for (int i = 0; i < kNumItems; ++i) {
+    EXPECT_EQ(queue.WaitAndPop(), i);
   }
 }
 
-// Push and pop elements from the queue after StopWaiters has been called.
-TEST(ConcurrentQueue, PushPopAfterStopWaiters) {
+TEST(ConcurrentQueue, WaitAndPopAfterClose) {
   ConcurrentQueue<int> queue;
 
-  const int num_to_add = 10;
-  int value;
-
-  // Pop should return immediately with false with an empty queue.
-  ASSERT_FALSE(queue.Pop(&value));
-
-  for (int i = 0; i < num_to_add; ++i) {
-    queue.Push(i);
-  }
-
-  // Call stop waiters to ensure we can still Push and Pop from the queue.
-  queue.StopWaiters();
-
-  for (int i = 0; i < num_to_add; ++i) {
-    ASSERT_TRUE(queue.Pop(&value));
-    EXPECT_EQ(i, value);
-  }
-
-  // Pop should return immediately with false with an empty queue.
-  ASSERT_FALSE(queue.Pop(&value));
-
-  // Ensure we can still push onto the queue after StopWaiters has been called.
-  const int offset = 123;
-  for (int i = 0; i < num_to_add; ++i) {
-    queue.Push(i + offset);
-  }
-
-  for (int i = 0; i < num_to_add; ++i) {
-    int value;
-    ASSERT_TRUE(queue.Pop(&value));
-    EXPECT_EQ(i + offset, value);
-  }
-
-  // Pop should return immediately with false with an empty queue.
-  ASSERT_FALSE(queue.Pop(&value));
-
-  // Try calling StopWaiters again to ensure nothing changes.
-  queue.StopWaiters();
-
   queue.Push(13456);
-  ASSERT_TRUE(queue.Pop(&value));
-  EXPECT_EQ(13456, value);
-}
+  EXPECT_EQ(queue.WaitAndPop(), 13456);
 
-// Push and pop elements after StopWaiters and EnableWaiters has been called.
-TEST(ConcurrentQueue, PushPopStopAndStart) {
-  ConcurrentQueue<int> queue;
+  queue.Close();
 
-  int value;
+  // WaitAndPop returns std::nullopt once empty and closed.
+  EXPECT_EQ(queue.WaitAndPop(), std::nullopt);
+  EXPECT_EQ(queue.WaitAndPop(), std::nullopt);
 
-  queue.Push(13456);
-  queue.Push(256);
+  // Calling Close multiple times is idempotent.
+  queue.Close();
+  EXPECT_EQ(queue.WaitAndPop(), std::nullopt);
 
-  queue.StopWaiters();
-
-  ASSERT_TRUE(queue.Pop(&value));
-  EXPECT_EQ(13456, value);
-
-  queue.EnableWaiters();
-
-  // Try adding another entry after enable has been called.
-  queue.Push(989);
-
-  // Ensure we can pop both elements off.
-  ASSERT_TRUE(queue.Pop(&value));
-  EXPECT_EQ(256, value);
-
-  ASSERT_TRUE(queue.Pop(&value));
-  EXPECT_EQ(989, value);
-
-  // Re-enable waiting.
-  queue.EnableWaiters();
-
-  // Pop should return immediately with false with an empty queue.
-  ASSERT_FALSE(queue.Pop(&value));
-}
-
-// A basic test for Wait.
-TEST(ConcurrentQueue, Wait) {
-  ConcurrentQueue<int> queue;
-
-  int value;
-
-  queue.Push(13456);
-
-  ASSERT_TRUE(queue.Wait(&value));
-  EXPECT_EQ(13456, value);
-
-  queue.StopWaiters();
-
-  // Ensure waiting returns immediately after StopWaiters.
-  EXPECT_FALSE(queue.Wait(&value));
-  EXPECT_FALSE(queue.Wait(&value));
-
-  EXPECT_FALSE(queue.Pop(&value));
-
-  // Calling StopWaiters multiple times does not change anything.
-  queue.StopWaiters();
-
-  EXPECT_FALSE(queue.Wait(&value));
-  EXPECT_FALSE(queue.Wait(&value));
-
+  // Items pushed after Close are still returned in FIFO order before WaitAndPop
+  // returns std::nullopt again.
   queue.Push(989);
   queue.Push(789);
-
-  ASSERT_TRUE(queue.Wait(&value));
-  EXPECT_EQ(989, value);
-
-  ASSERT_TRUE(queue.Wait(&value));
-  EXPECT_EQ(789, value);
+  EXPECT_EQ(queue.WaitAndPop(), 989);
+  EXPECT_EQ(queue.WaitAndPop(), 789);
+  EXPECT_EQ(queue.WaitAndPop(), std::nullopt);
 }
 
-// Ensure wait blocks until an element is pushed. Also ensure wait does not
-// block after StopWaiters is called and there is no value in the queue.
-// Finally, ensures EnableWaiters re-enables waiting.
-TEST(ConcurrentQueue, EnsureWaitBlocks) {
+TEST(ConcurrentQueue, WaitAndPopBlocksUntilPush) {
   ConcurrentQueue<int> queue;
 
-  int value = 0;
-  bool valid_value = false;
+  std::optional<int> value;
   bool waiting = false;
-  std::mutex mutex;
+  absl::Mutex mutex;
+  absl::Notification started;
 
   std::thread thread([&]() {
     {
-      std::lock_guard<std::mutex> lock(mutex);
+      absl::MutexLock lock(mutex);
       waiting = true;
     }
+    started.Notify();
 
-    int element = 87987;
-    bool valid = queue.Wait(&element);
+    std::optional<int> element = queue.WaitAndPop();
 
     {
-      std::lock_guard<std::mutex> lock(mutex);
+      absl::MutexLock lock(mutex);
       waiting = false;
       value = element;
-      valid_value = valid;
     }
   });
 
-  // Give the thread time to start and wait.
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
+  started.WaitForNotification();
+  // Give the thread time to enter WaitAndPop() and verify it remains blocked.
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
 
-  // Ensure nothing is has been popped off the queue
   {
-    std::lock_guard<std::mutex> lock(mutex);
+    absl::MutexLock lock(mutex);
     EXPECT_TRUE(waiting);
-    ASSERT_FALSE(valid_value);
-    ASSERT_EQ(0, value);
+    EXPECT_EQ(value, std::nullopt);
   }
 
   queue.Push(13456);
-
-  // Wait for the thread to pop the value.
   thread.join();
 
-  EXPECT_TRUE(valid_value);
-  EXPECT_EQ(13456, value);
+  EXPECT_EQ(value, 13456);
 }
 
-TEST(ConcurrentQueue, StopAndEnableWaiters) {
+TEST(ConcurrentQueue, MoveOnlyElements) {
+  ConcurrentQueue<std::unique_ptr<int>> queue;
+  queue.Push(std::make_unique<int>(42));
+  queue.Push(std::make_unique<int>(99));
+
+  std::optional<std::unique_ptr<int>> first = queue.WaitAndPop();
+  ASSERT_TRUE(first.has_value());
+  ASSERT_NE(*first, nullptr);
+  EXPECT_EQ(**first, 42);
+
+  std::optional<std::unique_ptr<int>> second = queue.WaitAndPop();
+  ASSERT_TRUE(second.has_value());
+  ASSERT_NE(*second, nullptr);
+  EXPECT_EQ(**second, 99);
+}
+
+TEST(ConcurrentQueue, MultipleWaitersUnblockedByClose) {
+  constexpr int kNumWaiters = 8;
   ConcurrentQueue<int> queue;
+  absl::BlockingCounter started(kNumWaiters);
+  std::atomic<int> exited_without_value{0};
 
-  int value = 0;
-  bool valid_value = false;
-  bool waiting = false;
-  std::mutex mutex;
-
-  auto task = [&]() {
-    {
-      std::lock_guard<std::mutex> lock(mutex);
-      waiting = true;
-    }
-
-    int element = 87987;
-    bool valid = queue.Wait(&element);
-
-    {
-      std::lock_guard<std::mutex> lock(mutex);
-      waiting = false;
-      value = element;
-      valid_value = valid;
-    }
-  };
-
-  std::thread thread_1(task);
-
-  // Give the thread time to start and wait.
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
-
-  // Ensure the thread is waiting.
-  {
-    std::lock_guard<std::mutex> lock(mutex);
-    EXPECT_TRUE(waiting);
+  std::vector<std::thread> threads;
+  threads.reserve(kNumWaiters);
+  for (int i = 0; i < kNumWaiters; ++i) {
+    threads.emplace_back([&]() {
+      started.DecrementCount();
+      if (!queue.WaitAndPop().has_value()) {
+        exited_without_value.fetch_add(1, std::memory_order_relaxed);
+      }
+    });
   }
 
-  // Unblock the thread.
-  queue.StopWaiters();
+  started.Wait();
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  queue.Close();
 
-  thread_1.join();
+  for (std::thread& thread : threads) {
+    thread.join();
+  }
+  EXPECT_EQ(exited_without_value.load(), kNumWaiters);
+}
 
-  // Ensure nothing has been popped off the queue.
-  EXPECT_FALSE(valid_value);
-  EXPECT_EQ(87987, value);
+TEST(ConcurrentQueue, CloseDrainsRemainingItems) {
+  constexpr int kNumItems = 1000;
+  constexpr int kNumConsumers = 8;
+  ConcurrentQueue<int> queue;
+  for (int i = 0; i < kNumItems; ++i) {
+    queue.Push(i);
+  }
+  queue.Close();
 
-  // Ensure another call to Wait returns immediately.
-  EXPECT_FALSE(queue.Wait(&value));
-
-  queue.EnableWaiters();
-
-  value = 0;
-  valid_value = false;
-  waiting = false;
-
-  // Start another task waiting for an element to be pushed.
-  std::thread thread_2(task);
-
-  // Give the thread time to start and wait.
-  std::this_thread::sleep_for(std::chrono::milliseconds(500));
-
-  // Ensure nothing is popped off the queue.
-  {
-    std::lock_guard<std::mutex> lock(mutex);
-    EXPECT_TRUE(waiting);
-    ASSERT_FALSE(valid_value);
-    ASSERT_EQ(0, value);
+  std::vector<std::atomic<int>> seen(kNumItems);
+  for (auto& count : seen) {
+    count.store(0, std::memory_order_relaxed);
   }
 
-  queue.Push(13456);
+  std::vector<std::thread> consumers;
+  consumers.reserve(kNumConsumers);
+  for (int i = 0; i < kNumConsumers; ++i) {
+    consumers.emplace_back([&]() {
+      while (std::optional<int> value = queue.WaitAndPop()) {
+        ASSERT_GE(*value, 0);
+        ASSERT_LT(*value, kNumItems);
+        seen[*value].fetch_add(1, std::memory_order_relaxed);
+      }
+    });
+  }
 
-  // Wait for the thread to pop the value.
-  thread_2.join();
+  for (std::thread& consumer : consumers) {
+    consumer.join();
+  }
+  for (int i = 0; i < kNumItems; ++i) {
+    EXPECT_EQ(seen[i].load(), 1) << "item " << i;
+  }
+}
 
-  EXPECT_TRUE(valid_value);
-  EXPECT_EQ(13456, value);
+TEST(ConcurrentQueue, MultiProducerMultiConsumerStress) {
+  constexpr int kNumProducers = 4;
+  constexpr int kNumConsumers = 4;
+  constexpr int kItemsPerProducer = 2500;
+  constexpr int kTotalItems = kNumProducers * kItemsPerProducer;
+
+  ConcurrentQueue<int> queue;
+  std::vector<std::atomic<int>> seen(kTotalItems);
+  for (auto& count : seen) {
+    count.store(0, std::memory_order_relaxed);
+  }
+
+  std::vector<std::thread> consumers;
+  consumers.reserve(kNumConsumers);
+  for (int c = 0; c < kNumConsumers; ++c) {
+    consumers.emplace_back([&]() {
+      while (std::optional<int> value = queue.WaitAndPop()) {
+        ASSERT_GE(*value, 0);
+        ASSERT_LT(*value, kTotalItems);
+        seen[*value].fetch_add(1, std::memory_order_relaxed);
+      }
+    });
+  }
+
+  std::vector<std::thread> producers;
+  producers.reserve(kNumProducers);
+  for (int p = 0; p < kNumProducers; ++p) {
+    producers.emplace_back([&, p]() {
+      const int base = p * kItemsPerProducer;
+      for (int i = 0; i < kItemsPerProducer; ++i) {
+        queue.Push(base + i);
+      }
+    });
+  }
+
+  for (std::thread& producer : producers) {
+    producer.join();
+  }
+  queue.Close();
+  for (std::thread& consumer : consumers) {
+    consumer.join();
+  }
+
+  for (int i = 0; i < kTotalItems; ++i) {
+    EXPECT_EQ(seen[i].load(), 1) << "item " << i;
+  }
 }
 
 }  // namespace ceres::internal
