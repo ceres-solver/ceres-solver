@@ -30,7 +30,7 @@
 
 #include "ceres/thread_pool.h"
 
-#include <algorithm>
+#include <atomic>
 #include <functional>
 #include <limits>
 #include <optional>
@@ -52,32 +52,35 @@ int ThreadPool::MaxNumThreadsAvailable() {
                                    : num_hardware_threads;
 }
 
-ThreadPool::ThreadPool() = default;
+ThreadPool::ThreadPool() : max_threads_(MaxNumThreadsAvailable()) {}
 
-ThreadPool::ThreadPool(int num_threads) { Resize(num_threads); }
+ThreadPool::ThreadPool(int num_threads)
+    : max_threads_(MaxNumThreadsAvailable()) {
+  Resize(num_threads);
+}
 
 ThreadPool::~ThreadPool() {
   std::vector<std::thread> threads = [this] {
     absl::MutexLock lock(thread_pool_mutex_);
     stopped_ = true;
+    num_threads_.store(0, std::memory_order_relaxed);
     return std::exchange(thread_pool_, {});
   }();
   // Release thread_pool_mutex_ before closing the queue and joining workers so
-  // a running task calling Resize() or Size() sees stopped_ == true and returns
-  // instead of deadlocking against join().
+  // a running task calling Resize() sees stopped_ == true and returns instead
+  // of deadlocking against join().
   task_queue_.Close();
   for (std::thread& thread : threads) {
     thread.join();
   }
 }
 
-void ThreadPool::Resize(int num_threads) {
+void ThreadPool::ResizeLocked(int target) {
   absl::MutexLock lock(thread_pool_mutex_);
   if (stopped_) {
     return;
   }
 
-  const int target = std::clamp(num_threads, 0, MaxNumThreadsAvailable());
   const int num_current_threads = static_cast<int>(thread_pool_.size());
   if (num_current_threads >= target) {
     return;
@@ -86,16 +89,13 @@ void ThreadPool::Resize(int num_threads) {
   for (int i = num_current_threads; i < target; ++i) {
     thread_pool_.emplace_back(&ThreadPool::WorkerLoop, this);
   }
+  num_threads_.store(static_cast<int>(thread_pool_.size()),
+                     std::memory_order_relaxed);
 }
 
 void ThreadPool::AddTask(const std::function<void()>& func) {
   DCHECK(func != nullptr);
   task_queue_.Push(func);
-}
-
-int ThreadPool::Size() {
-  absl::MutexLock lock(thread_pool_mutex_);
-  return static_cast<int>(thread_pool_.size());
 }
 
 void ThreadPool::WorkerLoop() {

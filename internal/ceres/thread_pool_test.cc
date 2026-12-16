@@ -215,6 +215,25 @@ TEST(ThreadPool, ZeroThreadPoolLifecycle) {
   EXPECT_TRUE(weak_token.expired());
 }
 
+TEST(ThreadPool, ResizeEdgeCases) {
+  ThreadPool pool;
+  EXPECT_EQ(pool.MaxThreads(), ThreadPool::MaxNumThreadsAvailable());
+  pool.Resize(0);
+  EXPECT_EQ(pool.Size(), 0);
+  pool.Resize(-5);
+  EXPECT_EQ(pool.Size(), 0);
+
+  const int max_threads = ThreadPool::MaxNumThreadsAvailable();
+  if (max_threads <= 64) {
+    pool.Resize(max_threads + 4);
+    EXPECT_EQ(pool.Size(), max_threads);
+    // Repeated Resize() at or above MaxThreads() takes the lock-free fast path
+    // without changing Size().
+    pool.Resize(max_threads + 8);
+    EXPECT_EQ(pool.Size(), max_threads);
+  }
+}
+
 TEST(ThreadPool, TaskCallsResizeAndSizeDuringDestruction) {
   absl::Notification entering_destructor;
   std::atomic<bool> task_finished{false};

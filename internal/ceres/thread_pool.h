@@ -31,6 +31,8 @@
 #ifndef CERES_INTERNAL_THREAD_POOL_H_
 #define CERES_INTERNAL_THREAD_POOL_H_
 
+#include <algorithm>
+#include <atomic>
 #include <functional>
 #include <thread>
 #include <vector>
@@ -45,10 +47,9 @@ namespace ceres::internal {
 // A thread-safe worker pool with an unbounded FIFO task queue.
 //
 // The pool starts with zero worker threads (so single-threaded Ceres pays no
-// thread-creation cost) and grows on demand via Resize() up to
-// MaxNumThreadsAvailable(); it never shrinks. Tasks added while Size() == 0
-// remain queued until Resize() spawns workers, or are discarded if the pool is
-// destroyed first.
+// thread-creation cost) and grows on demand via Resize() up to MaxThreads();
+// it never shrinks. Tasks added while Size() == 0 remain queued until Resize()
+// spawns workers, or are discarded if the pool is destroyed first.
 //
 // Resize() is safe to call concurrently with AddTask() and from running tasks
 // (it becomes a no-op once destruction begins). ~ThreadPool() drains all queued
@@ -62,8 +63,7 @@ class CERES_NO_EXPORT ThreadPool {
   // Creates a pool with zero workers.
   ThreadPool();
 
-  // Creates a pool with num_threads workers, clamped to
-  // [0, MaxNumThreadsAvailable()].
+  // Creates a pool with num_threads workers, clamped to [0, MaxThreads()].
   explicit ThreadPool(int num_threads);
 
   ThreadPool(const ThreadPool&) = delete;
@@ -72,20 +72,35 @@ class CERES_NO_EXPORT ThreadPool {
   // Drains queued tasks on active workers and joins them.
   ~ThreadPool();
 
-  // Grows the pool to num_threads workers, clamped to
-  // [0, MaxNumThreadsAvailable()]; never shrinks.
-  void Resize(int num_threads);
+  // Grows the pool to num_threads workers, clamped to [0, MaxThreads()];
+  // never shrinks.
+  void Resize(int num_threads) {
+    const int target = std::clamp(num_threads, 0, max_threads_);
+    if (target <= num_threads_.load(std::memory_order_relaxed)) {
+      return;
+    }
+    ResizeLocked(target);
+  }
 
   // Enqueues a non-null, non-throwing task to run on a worker thread.
   void AddTask(const std::function<void()>& func);
 
   // Returns the current number of active worker threads (0 during shutdown).
-  int Size();
+  int Size() const { return num_threads_.load(std::memory_order_relaxed); }
+
+  // Returns the upper bound on worker count.
+  int MaxThreads() const { return max_threads_; }
 
  private:
+  void ResizeLocked(int target);
+
   // Worker entry point: pops and runs tasks until task_queue_.WaitAndPop()
   // returns std::nullopt after Close() has drained the queue.
   void WorkerLoop();
+
+  // Cached once at construction so hot-path Resize() checks avoid calling
+  // std::thread::hardware_concurrency() (which may invoke a syscall).
+  const int max_threads_;
 
   // Member order invariant: task_queue_ is declared before thread_pool_ so it
   // is constructed before any worker can start and outlives all worker threads
@@ -95,6 +110,7 @@ class CERES_NO_EXPORT ThreadPool {
   absl::Mutex thread_pool_mutex_;
   std::vector<std::thread> thread_pool_ ABSL_GUARDED_BY(thread_pool_mutex_);
   bool stopped_ ABSL_GUARDED_BY(thread_pool_mutex_){false};
+  std::atomic<int> num_threads_{0};
 };
 
 }  // namespace ceres::internal
