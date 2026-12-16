@@ -105,7 +105,6 @@ CERES_SRCS = ["internal/ceres/" + filename for filename in [
     "manifold.cc",
     "minimizer.cc",
     "normal_prior.cc",
-    "parallel_invoke.cc",
     "parallel_utils.cc",
     "parallel_vector_ops.cc",
     "parameter_block_ordering.cc",
