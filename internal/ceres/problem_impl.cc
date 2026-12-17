@@ -66,6 +66,7 @@
 #include "ceres/residual_block.h"
 #include "ceres/scratch_evaluate_preparer.h"
 #include "ceres/stl_util.h"
+#include "ceres/thread_pool.h"
 #include "ceres/types.h"
 
 namespace ceres::internal {
@@ -591,6 +592,8 @@ bool ProblemImpl::Evaluate(const Problem::EvaluateOptions& evaluate_options,
                            std::vector<double>* residuals,
                            std::vector<double>* gradient,
                            CRSMatrix* jacobian) {
+  CHECK_GT(evaluate_options.num_threads, 0);
+
   if (cost == nullptr && residuals == nullptr && gradient == nullptr &&
       jacobian == nullptr) {
     return true;
@@ -674,7 +677,8 @@ bool ProblemImpl::Evaluate(const Problem::EvaluateOptions& evaluate_options,
   // decides the storage for the Jacobian based on the type of linear solver
   // being used.
   evaluator_options.linear_solver_type = SPARSE_NORMAL_CHOLESKY;
-  evaluator_options.num_threads = evaluate_options.num_threads;
+  evaluator_options.num_threads = std::min(
+      evaluate_options.num_threads, ThreadPool::MaxNumThreadsAvailable());
 
   context_impl_->EnsureMinimumThreads(evaluator_options.num_threads);
   evaluator_options.context = context_impl_;

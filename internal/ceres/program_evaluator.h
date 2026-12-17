@@ -92,6 +92,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "ceres/eigen.h"
 #include "ceres/evaluation_callback.h"
@@ -121,12 +122,12 @@ class ProgramEvaluator final : public Evaluator {
       : options_(options),
         program_(program),
         jacobian_writer_(options, program),
-        evaluate_preparers_(std::move(
-            jacobian_writer_.CreateEvaluatePreparers(options.num_threads))),
         num_parameters_(program->NumEffectiveParameters()) {
+    CHECK_GT(options.num_threads, 0);
+    evaluate_preparers_ =
+        jacobian_writer_.CreateEvaluatePreparers(options.num_threads);
     BuildResidualLayout(*program, &residual_layout_);
-    evaluate_scratch_ = std::move(CreateEvaluatorScratch(
-        *program, static_cast<unsigned>(options.num_threads)));
+    evaluate_scratch_ = CreateEvaluatorScratch(*program, options.num_threads);
   }
 
   // Implementation of Evaluator interface.
@@ -362,7 +363,8 @@ class ProgramEvaluator final : public Evaluator {
 
   // Create scratch space for each thread evaluating the program.
   static std::unique_ptr<EvaluateScratch[]> CreateEvaluatorScratch(
-      const Program& program, unsigned num_threads) {
+      const Program& program, int num_threads) {
+    CHECK_GT(num_threads, 0);
     int max_parameters_per_residual_block =
         program.MaxParametersPerResidualBlock();
     int max_scratch_doubles_needed_for_evaluate =

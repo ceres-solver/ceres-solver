@@ -42,6 +42,7 @@
 
 #include "absl/strings/str_format.h"
 #include "ceres/autodiff_cost_function.h"
+#include "ceres/context_impl.h"
 #include "ceres/cost_function.h"
 #include "ceres/crs_matrix.h"
 #include "ceres/eigen.h"
@@ -54,6 +55,7 @@
 #include "ceres/program.h"
 #include "ceres/sized_cost_function.h"
 #include "ceres/test_util.h"
+#include "ceres/thread_pool.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -2198,6 +2200,57 @@ TEST(ProblemEvaluateResidualBlock, OldPointCallsEvaluationCallback) {
                                             &actual_cost,
                                             actual_f.data(),
                                             jacobians));
+}
+
+TEST(ProblemEvaluate, NumThreadsExceedsHardwareConcurrencyMatchesSingleThread) {
+  ContextImpl context;
+  Problem::Options problem_options;
+  problem_options.context = &context;
+  Problem problem(problem_options);
+  constexpr int kNumBlocks = 32;
+  std::vector<double> x(2 * kNumBlocks, 1.5);
+  std::vector<double> y(3 * kNumBlocks, -2.5);
+  for (int i = 0; i < kNumBlocks; ++i) {
+    problem.AddResidualBlock(
+        IdentityFunctor::Create(), nullptr, &x[2 * i], &y[3 * i]);
+  }
+
+  Problem::EvaluateOptions single_options;
+  single_options.num_threads = 1;
+  double expected_cost = 0.0;
+  std::vector<double> expected_residuals;
+  std::vector<double> expected_gradient;
+  CRSMatrix expected_jacobian;
+  ASSERT_TRUE(problem.Evaluate(single_options,
+                               &expected_cost,
+                               &expected_residuals,
+                               &expected_gradient,
+                               &expected_jacobian));
+
+  const int max_threads = ThreadPool::MaxNumThreadsAvailable();
+  if (max_threads > std::numeric_limits<int>::max() - 4) {
+    GTEST_SKIP() << "Platform hardware_concurrency is unbounded.";
+  }
+
+  Problem::EvaluateOptions multi_options;
+  multi_options.num_threads = max_threads + 4;
+  double actual_cost = 0.0;
+  std::vector<double> actual_residuals;
+  std::vector<double> actual_gradient;
+  CRSMatrix actual_jacobian;
+  ASSERT_TRUE(problem.Evaluate(multi_options,
+                               &actual_cost,
+                               &actual_residuals,
+                               &actual_gradient,
+                               &actual_jacobian));
+
+  EXPECT_DOUBLE_EQ(actual_cost, expected_cost);
+  EXPECT_EQ(actual_residuals, expected_residuals);
+  EXPECT_EQ(actual_gradient, expected_gradient);
+  EXPECT_EQ(actual_jacobian.rows, expected_jacobian.rows);
+  EXPECT_EQ(actual_jacobian.cols, expected_jacobian.cols);
+  EXPECT_EQ(actual_jacobian.values, expected_jacobian.values);
+  EXPECT_LE(context.thread_pool.Size(), max_threads - 1);
 }
 
 }  // namespace ceres::internal
