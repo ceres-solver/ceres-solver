@@ -79,7 +79,7 @@ class CERES_NO_EXPORT ThreadPool {
     if (target <= num_threads_.load(std::memory_order_relaxed)) {
       return;
     }
-    ResizeLocked(target);
+    ResizeImpl(target);
   }
 
   // Enqueues a non-null, non-throwing task to run on a worker thread.
@@ -92,7 +92,7 @@ class CERES_NO_EXPORT ThreadPool {
   int MaxThreads() const { return max_threads_; }
 
  private:
-  void ResizeLocked(int target);
+  void ResizeImpl(int target) ABSL_LOCKS_EXCLUDED(thread_pool_mutex_);
 
   // Worker entry point: pops and runs tasks until task_queue_.WaitAndPop()
   // returns std::nullopt after Close() has drained the queue.

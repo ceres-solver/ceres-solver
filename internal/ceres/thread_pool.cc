@@ -75,7 +75,7 @@ ThreadPool::~ThreadPool() {
   }
 }
 
-void ThreadPool::ResizeLocked(int target) {
+void ThreadPool::ResizeImpl(int target) {
   absl::MutexLock lock(thread_pool_mutex_);
   if (stopped_) {
     return;
