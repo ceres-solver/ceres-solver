@@ -494,4 +494,64 @@ TEST(ParallelAssign, SetZero) {
   }
 }
 
+TEST(ParallelFor, LazyResizeAndOversubscribedPool) {
+  // Single-threaded ParallelFor on a fresh ContextImpl must not spawn workers.
+  {
+    ContextImpl context;
+    ASSERT_EQ(context.thread_pool.Size(), 0);
+    std::vector<int> out(32, 0);
+    ParallelFor(&context, 0, 32, 1, [&](int thread_id, int i) {
+      EXPECT_EQ(thread_id, 0);
+      out[i] = i + 1;
+    });
+    EXPECT_EQ(context.thread_pool.Size(), 0);
+    for (int i = 0; i < 32; ++i) {
+      EXPECT_EQ(out[i], i + 1);
+    }
+
+    // Multi-threaded ParallelFor on a fresh ContextImpl grows the pool on
+    // demand to min(num_threads - 1, max(0, MaxThreads() - 1)).
+    std::fill(out.begin(), out.end(), 0);
+    ParallelFor(&context, 0, 32, 4, [&](int thread_id, int i) {
+      EXPECT_GE(thread_id, 0);
+      EXPECT_LT(thread_id, 4);
+      out[i] = i + 2;
+    });
+    EXPECT_EQ(context.thread_pool.Size(),
+              std::min(3, std::max(0, context.thread_pool.MaxThreads() - 1)));
+    for (int i = 0; i < 32; ++i) {
+      EXPECT_EQ(out[i], i + 2);
+    }
+  }
+
+  // EnsureMinimumThreads(num_threads) sizes the worker pool to
+  // min(num_threads - 1, max(0, MaxThreads() - 1)) because the calling thread
+  // participates.
+  {
+    ContextImpl context;
+    context.EnsureMinimumThreads(1);
+    EXPECT_EQ(context.thread_pool.Size(), 0);
+    context.EnsureMinimumThreads(4);
+    EXPECT_EQ(context.thread_pool.Size(),
+              std::min(3, std::max(0, context.thread_pool.MaxThreads() - 1)));
+  }
+
+  // Requesting more threads than hardware concurrency + 1 must clamp cleanly
+  // without hanging or violating thread_id bounds.
+  {
+    ContextImpl context;
+    const int oversubscribed =
+        std::min(64, context.thread_pool.MaxThreads()) + 8;
+    for (int iter = 0; iter < 50; ++iter) {
+      std::vector<int> hits(64, 0);
+      ParallelFor(&context, 0, 64, oversubscribed, [&](int thread_id, int i) {
+        EXPECT_GE(thread_id, 0);
+        EXPECT_LT(thread_id, oversubscribed);
+        hits[i] += 1;
+      });
+      EXPECT_THAT(hits, testing::Each(1));
+    }
+  }
+}
+
 }  // namespace ceres::internal

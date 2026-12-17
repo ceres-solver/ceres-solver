@@ -208,8 +208,4 @@ ContextImpl::~ContextImpl() {
 #endif  // CERES_NO_CUDA
 }
 
-void ContextImpl::EnsureMinimumThreads(int num_threads) {
-  thread_pool.Resize(num_threads);
-}
-
 }  // namespace ceres::internal

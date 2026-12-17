@@ -676,8 +676,7 @@ bool ProblemImpl::Evaluate(const Problem::EvaluateOptions& evaluate_options,
   evaluator_options.linear_solver_type = SPARSE_NORMAL_CHOLESKY;
   evaluator_options.num_threads = evaluate_options.num_threads;
 
-  // The main thread also does work so we only need to launch num_threads - 1.
-  context_impl_->EnsureMinimumThreads(evaluator_options.num_threads - 1);
+  context_impl_->EnsureMinimumThreads(evaluator_options.num_threads);
   evaluator_options.context = context_impl_;
   evaluator_options.evaluation_callback =
       program_->mutable_evaluation_callback();

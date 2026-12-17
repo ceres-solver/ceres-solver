@@ -36,6 +36,7 @@
 #include "ceres/internal/config.h"
 // clang-format on
 
+#include <algorithm>
 #include <string>
 
 #include "ceres/context.h"
@@ -63,10 +64,14 @@ class CERES_NO_EXPORT ContextImpl final : public Context {
   ContextImpl(const ContextImpl&) = delete;
   void operator=(const ContextImpl&) = delete;
 
-  // When compiled with C++ threading support, resize the thread pool to have
-  // at min(num_thread, num_hardware_threads) where num_hardware_threads is
-  // defined by the hardware.  Otherwise this call is a no-op.
-  void EnsureMinimumThreads(int num_threads);
+  // Ensures the thread pool can support up to `num_threads` concurrent threads
+  // (including the calling thread), spawning at most `num_threads - 1` workers
+  // capped at hardware concurrency. Optional: ParallelFor grows the pool on
+  // demand, so callers only need this to pay thread-creation cost up front.
+  void EnsureMinimumThreads(int num_threads) {
+    const int max_workers = std::max(0, thread_pool.MaxThreads() - 1);
+    thread_pool.Resize(std::clamp(num_threads - 1, 0, max_workers));
+  }
 
   ThreadPool thread_pool;
 

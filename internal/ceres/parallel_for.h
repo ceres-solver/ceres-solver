@@ -153,6 +153,14 @@ class ParallelForRunner {
   absl::BlockingCounter remaining_blocks_;
 };
 
+// Grows `context->thread_pool` for up to `num_threads` total threads and
+// returns the effective concurrency (active workers plus the calling thread).
+inline int EnsureEffectiveNumThreads(ContextImpl* context, int num_threads) {
+  CHECK(context != nullptr);
+  context->EnsureMinimumThreads(num_threads);
+  return std::min(num_threads, context->thread_pool.Size() + 1);
+}
+
 // Splits [start, end) into up to num_threads * kWorkBlocksPerThread blocks
 // (each of size at least min_block_size), enqueues at most num_threads - 1
 // worker tasks, runs the same work-stealing loop on the calling thread, and
@@ -227,10 +235,17 @@ void ParallelFor(ContextImpl* context,
   }
 
   CHECK(context != nullptr);
+  const int effective_num_threads =
+      EnsureEffectiveNumThreads(context, num_threads);
+  if (effective_num_threads == 1) {
+    InvokeOnSegment(0, std::make_tuple(start, end), std::forward<F>(function));
+    return;
+  }
+
   ParallelInvoke(context,
                  start,
                  end,
-                 num_threads,
+                 effective_num_threads,
                  std::forward<F>(function),
                  min_block_size);
 }
@@ -310,19 +325,30 @@ void ParallelFor(ContextImpl* context,
     ParallelFor(context, start, end, num_threads, std::forward<F>(function));
     return;
   }
+  const int effective_num_threads =
+      EnsureEffectiveNumThreads(context, num_threads);
+  if (effective_num_threads == 1) {
+    ParallelFor(context, start, end, 1, std::forward<F>(function));
+    return;
+  }
   // Creating several partitions allows us to tolerate imperfections of
   // partitioning and user-supplied iteration costs up to a certain extent
   constexpr int kNumPartitionsPerThread = 4;
-  const int kMaxPartitions = num_threads * kNumPartitionsPerThread;
+  const int max_partitions = static_cast<int>(std::min<int64_t>(
+      int64_t{effective_num_threads} * kNumPartitionsPerThread, end - start));
   const auto& partitions = PartitionRangeForParallelFor(
       start,
       end,
-      kMaxPartitions,
+      max_partitions,
       cumulative_cost_data,
       std::forward<CumulativeCostFun>(cumulative_cost_fun));
   CHECK_GT(partitions.size(), 1);
-  ParallelFor(
-      context, start, end, num_threads, std::forward<F>(function), partitions);
+  ParallelFor(context,
+              start,
+              end,
+              effective_num_threads,
+              std::forward<F>(function),
+              partitions);
 }
 }  // namespace ceres::internal
 
