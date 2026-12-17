@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <map>
@@ -66,6 +67,7 @@
 #include "ceres/problem_impl.h"
 #include "ceres/residual_block.h"
 #include "ceres/suitesparse.h"
+#include "ceres/thread_pool.h"
 #include "ceres/types.h"
 
 #ifndef CERES_NO_SUITESPARSE
@@ -80,6 +82,9 @@ using CovarianceBlocks = std::vector<std::pair<const double*, const double*>>;
 
 CovarianceImpl::CovarianceImpl(const Covariance::Options& options)
     : options_(options), is_computed_(false), is_valid_(false) {
+  CHECK_GT(options_.num_threads, 0);
+  options_.num_threads =
+      std::min(options_.num_threads, ThreadPool::MaxNumThreadsAvailable());
   evaluate_options_.num_threads = options_.num_threads;
   evaluate_options_.apply_loss_function = options_.apply_loss_function;
 }
@@ -322,8 +327,11 @@ bool CovarianceImpl::GetCovarianceMatrixInTangentOrAmbientSpace(
   // Assemble the blocks in the covariance matrix.
   MatrixRef covariance(covariance_matrix, covariance_size, covariance_size);
   const int num_threads = options_.num_threads;
-  auto workspace = std::make_unique<double[]>(
-      num_threads * max_covariance_block_size * max_covariance_block_size);
+  const size_t block_workspace_size =
+      static_cast<size_t>(max_covariance_block_size) *
+      static_cast<size_t>(max_covariance_block_size);
+  auto workspace = std::make_unique<double[]>(static_cast<size_t>(num_threads) *
+                                              block_workspace_size);
 
   std::atomic<bool> success(true);
 
@@ -344,8 +352,8 @@ bool CovarianceImpl::GetCovarianceMatrixInTangentOrAmbientSpace(
                 int size_i = parameter_sizes[i];
                 int size_j = parameter_sizes[j];
                 double* covariance_block =
-                    workspace.get() + thread_id * max_covariance_block_size *
-                                          max_covariance_block_size;
+                    workspace.get() +
+                    static_cast<size_t>(thread_id) * block_workspace_size;
                 if (!GetCovarianceBlockInTangentOrAmbientSpace(
                         parameters[i],
                         parameters[j],
@@ -688,7 +696,8 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingSuiteSparseQR() {
   // Since the covariance matrix is symmetric, the i^th row and column
   // are equal.
   const int num_threads = options_.num_threads;
-  auto workspace = std::make_unique<double[]>(num_threads * num_cols);
+  auto workspace = std::make_unique<double[]>(static_cast<size_t>(num_threads) *
+                                              static_cast<size_t>(num_cols));
 
   problem_->context()->EnsureMinimumThreads(num_threads);
   ParallelFor(
@@ -696,7 +705,9 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingSuiteSparseQR() {
         const int row_begin = rows[r];
         const int row_end = rows[r + 1];
         if (row_end != row_begin) {
-          double* solution = workspace.get() + thread_id * num_cols;
+          double* solution =
+              workspace.get() +
+              static_cast<size_t>(thread_id) * static_cast<size_t>(num_cols);
           SolveRTRWithSparseRHS<int64_t>(num_cols,
                                          static_cast<int64_t*>(R->i),
                                          static_cast<int64_t*>(R->p),
@@ -895,7 +906,8 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingEigenSparseQR() {
   // are equal.
   const int num_cols = jacobian.num_cols;
   const int num_threads = options_.num_threads;
-  auto workspace = std::make_unique<double[]>(num_threads * num_cols);
+  auto workspace = std::make_unique<double[]>(static_cast<size_t>(num_threads) *
+                                              static_cast<size_t>(num_cols));
 
   problem_->context()->EnsureMinimumThreads(num_threads);
   ParallelFor(
@@ -903,7 +915,9 @@ bool CovarianceImpl::ComputeCovarianceValuesUsingEigenSparseQR() {
         const int row_begin = rows[r];
         const int row_end = rows[r + 1];
         if (row_end != row_begin) {
-          double* solution = workspace.get() + thread_id * num_cols;
+          double* solution =
+              workspace.get() +
+              static_cast<size_t>(thread_id) * static_cast<size_t>(num_cols);
           SolveRTRWithSparseRHS<int>(num_cols,
                                      qr.matrixR().innerIndexPtr(),
                                      qr.matrixR().outerIndexPtr(),

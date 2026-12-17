@@ -45,6 +45,7 @@
 #include "absl/types/span.h"
 #include "ceres/autodiff_cost_function.h"
 #include "ceres/compressed_row_sparse_matrix.h"
+#include "ceres/context_impl.h"
 #include "ceres/cost_function.h"
 #include "ceres/covariance_impl.h"
 #include "ceres/eigen.h"
@@ -54,6 +55,7 @@
 #include "ceres/problem_impl.h"
 #include "ceres/sized_cost_function.h"
 #include "ceres/test_util.h"
+#include "ceres/thread_pool.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -1439,6 +1441,35 @@ TEST_F(LargeScaleCovarianceTest, Parallel) {
 }
 
 #endif  // !defined(CERES_NO_SUITESPARSE)
+
+TEST_F(CovarianceTest, NumThreadsExceedsHardwareConcurrency) {
+  const int max_threads = ThreadPool::MaxNumThreadsAvailable();
+  if (max_threads > std::numeric_limits<int>::max() - 4) {
+    GTEST_SKIP() << "Platform hardware_concurrency is unbounded.";
+  }
+
+  std::vector<const double*> parameters = {
+      parameters_, parameters_ + 2, parameters_ + 5};
+
+  Covariance::Options single_options;
+  single_options.algorithm_type = SPARSE_QR;
+  single_options.sparse_linear_algebra_library_type = EIGEN_SPARSE;
+  single_options.num_threads = 1;
+  Covariance single_cov(single_options);
+  ASSERT_TRUE(single_cov.Compute(all_covariance_blocks_, &problem_));
+  Matrix expected(6, 6);
+  ASSERT_TRUE(single_cov.GetCovarianceMatrix(parameters, expected.data()));
+
+  Covariance::Options multi_options = single_options;
+  multi_options.num_threads = max_threads + 4;
+  Covariance multi_cov(multi_options);
+  ASSERT_TRUE(multi_cov.Compute(all_covariance_blocks_, &problem_));
+  Matrix actual(6, 6);
+  ASSERT_TRUE(multi_cov.GetCovarianceMatrix(parameters, actual.data()));
+  EXPECT_NEAR((expected - actual).norm(), 0.0, 1e-12);
+  EXPECT_LE(problem_.mutable_impl()->context()->thread_pool.Size(),
+            max_threads - 1);
+}
 
 }  // namespace internal
 }  // namespace ceres
