@@ -46,6 +46,8 @@ static void SchedulerBenchmark(benchmark::State& state) {
   for (auto _ : state) {
     ParallelFor(
         &context, 0, vector_size, num_threads, [&x](int id) { x[id] = 0.; });
+    benchmark::DoNotOptimize(x.data());
+    benchmark::ClobberMemory();
   }
   CHECK_EQ(x.squaredNorm(), 0.);
 }

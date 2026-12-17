@@ -55,7 +55,7 @@ namespace ceres::internal {
 // ParallelFor(..., 0, actual_work_items, num_threads,
 //   [](int thread_id, int k) {
 //     int i, j;
-//     UnfoldIteration(k, n, &i, &j);
+//     LinearIndexToUpperTriangularIndex(k, n, &i, &j);
 //     ...
 //    });
 // which in each iteration will produce i and j satisfying

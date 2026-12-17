@@ -68,8 +68,8 @@ void ChangeNumThreadsIfNeeded(Solver::Options* options) {
   const int num_threads_available = ThreadPool::MaxNumThreadsAvailable();
   if (options->num_threads > num_threads_available) {
     LOG(WARNING) << "Specified options.num_threads: " << options->num_threads
-                 << " exceeds maximum available from the threading model Ceres "
-                 << "was compiled with: " << num_threads_available
+                 << " exceeds maximum hardware threads available: "
+                 << num_threads_available
                  << ".  Bounding to maximum number available.";
     options->num_threads = num_threads_available;
   }
