@@ -120,7 +120,7 @@ bool Program::Plus(const double* state,
       parameter_blocks_.size(),
       num_threads,
       [&abort, state, delta, state_plus_delta, parameter_blocks](int block_id) {
-        if (abort) {
+        if (abort.load(std::memory_order_relaxed)) {
           return;
         }
         auto parameter_block = parameter_blocks[block_id];
@@ -131,10 +131,10 @@ bool Program::Plus(const double* state,
             state_plus_delta + parameter_block->state_offset();
         if (!parameter_block->Plus(
                 block_state, block_delta, block_state_plus_delta)) {
-          abort = true;
+          abort.store(true, std::memory_order_relaxed);
         }
       });
-  return abort == false;
+  return !abort.load(std::memory_order_relaxed);
 }
 
 void Program::SetParameterOffsetsAndIndex() {
