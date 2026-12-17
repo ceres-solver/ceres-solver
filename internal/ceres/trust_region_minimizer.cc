@@ -267,7 +267,8 @@ bool TrustRegionMinimizer::EvaluateGradientAndJacobian(
       // conditioning of the Jacobian.
       //
       // jacobian_scaling_ = diag(J'J)^{-1}
-      jacobian_->SquaredColumnNorm(jacobian_scaling_.data());
+      jacobian_->SquaredColumnNorm(
+          jacobian_scaling_.data(), options_.context, options_.num_threads);
       for (int i = 0; i < jacobian_->num_cols(); ++i) {
         // Add one to the denominator to prevent division by zero.
         jacobian_scaling_[i] = 1.0 / (1.0 + sqrt(jacobian_scaling_[i]));

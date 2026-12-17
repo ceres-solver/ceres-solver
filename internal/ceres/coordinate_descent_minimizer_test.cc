@@ -333,5 +333,31 @@ TEST_F(CoordinateDescentMinimizerTest, KeepsExcludedParameterBlockFixed) {
   EXPECT_NEAR(4.0, state_[1], kStateTolerance);
 }
 
+TEST_F(CoordinateDescentMinimizerTest,
+       NestedParallelismWithMoreThreadsThanProblems) {
+  // Two independent parameter blocks in one group, each with many residuals,
+  // solved with num_threads = 4 > num_problems = 2 so both the outer
+  // independent-set ParallelFor (2 threads) and each inner TrustRegionMinimizer
+  // (2 threads) execute in parallel on the shared ContextImpl.
+  constexpr int kNumResidualsPerBlock = 32;
+  for (int i = 0; i < kNumResidualsPerBlock; ++i) {
+    problem_.AddResidualBlock(new UnaryResidual(2.0), nullptr, &x_);
+    problem_.AddResidualBlock(new UnaryResidual(-3.0), nullptr, &y_);
+  }
+
+  ParameterBlockOrdering ordering;
+  ordering.AddElementToGroup(&x_, 0);
+  ordering.AddElementToGroup(&y_, 0);
+  ASSERT_TRUE(InitMinimizer(ordering)) << error_;
+
+  Minimize(/*num_threads=*/4);
+
+  EXPECT_THAT(problem_.program().parameter_blocks(),
+              ElementsAre(RestoresBlockMetadata(metadata_[0], state_.data()),
+                          RestoresBlockMetadata(metadata_[1], state_.data())));
+  EXPECT_NEAR(2.0, state_[0], kStateTolerance);
+  EXPECT_NEAR(-3.0, state_[1], kStateTolerance);
+}
+
 }  // namespace
 }  // namespace ceres::internal

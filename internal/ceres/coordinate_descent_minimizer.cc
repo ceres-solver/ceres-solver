@@ -221,6 +221,8 @@ void CoordinateDescentMinimizer::Solve(Program* program,
   std::string error;
 
   Minimizer::Options minimizer_options;
+  minimizer_options.context = context_;
+  minimizer_options.num_threads = evaluator_options_.num_threads;
   minimizer_options.evaluator =
       Evaluator::Create(evaluator_options_, program, &error);
   CHECK(minimizer_options.evaluator != nullptr);
@@ -229,6 +231,8 @@ void CoordinateDescentMinimizer::Solve(Program* program,
 
   TrustRegionStrategy::Options trs_options;
   trs_options.linear_solver = linear_solver;
+  trs_options.context = context_;
+  trs_options.num_threads = evaluator_options_.num_threads;
   minimizer_options.trust_region_strategy =
       TrustRegionStrategy::Create(trs_options);
   CHECK(minimizer_options.trust_region_strategy != nullptr);
