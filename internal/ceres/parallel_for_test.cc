@@ -30,25 +30,25 @@
 
 #include "ceres/parallel_for.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <numeric>
 #include <random>
 #include <thread>
-#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "absl/algorithm/container.h"
-#include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 #include "absl/synchronization/mutex.h"
 #include "absl/types/span.h"
 #include "ceres/context_impl.h"
 #include "ceres/eigen.h"
-#include "ceres/internal/config.h"
 #include "ceres/parallel_vector_ops.h"
 #include "ceres/partition_range_for_parallel_for.h"
 #include "ceres/test_util.h"
+#include "ceres/thread_pool.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
@@ -92,11 +92,24 @@ TEST(ParallelForWithRange, NumThreads) {
 
   for (int num_threads = 1; num_threads <= 8; ++num_threads) {
     std::vector<int> values(size, 0);
-    ParallelFor(
-        &context, 0, size, num_threads, [&values](std::tuple<int, int> range) {
-          auto [start, end] = range;
-          for (int i = start; i < end; ++i) values[i] = std::sqrt(i);
+    ParallelForRange(
+        &context, 0, size, num_threads, [&values](int start, int end) {
+          for (int i = start; i < end; ++i) {
+            values[i] = std::sqrt(i);
+          }
         });
+    EXPECT_THAT(values, ElementsAreArray(expected_results));
+
+    std::fill(values.begin(), values.end(), 0);
+    ParallelForRange(&context,
+                     0,
+                     size,
+                     num_threads,
+                     [&values](int /*thread_id*/, int start, int end) {
+                       for (int i = start; i < end; ++i) {
+                         values[i] = std::sqrt(i);
+                       }
+                     });
     EXPECT_THAT(values, ElementsAreArray(expected_results));
   }
 }
@@ -110,13 +123,12 @@ TEST(ParallelForWithRange, MinimalSize) {
 
   for (int size = kMinBlockSize; size <= 25; ++size) {
     std::atomic<bool> failed(false);
-    ParallelFor(
+    ParallelForRange(
         &context,
         0,
         size,
         kNumThreads,
-        [&failed, kMinBlockSize](std::tuple<int, int> range) {
-          auto [start, end] = range;
+        [&failed, kMinBlockSize](int start, int end) {
           if (end - start < kMinBlockSize) failed = true;
         },
         kMinBlockSize);
@@ -184,30 +196,28 @@ TEST(ParallelForWithThreadId, NestedParallelForDeadlock) {
 }
 
 TEST(ParallelForWithThreadId, UniqueThreadIds) {
-  // Ensure the hardware supports more than 1 thread to ensure the test will
-  // pass.
-  const int num_hardware_threads = std::thread::hardware_concurrency();
-  if (num_hardware_threads <= 1) {
-    LOG(ERROR)
-        << "Test not supported, the hardware does not support threading.";
-    return;
+  const int num_hardware_threads = ThreadPool::MaxNumThreadsAvailable();
+  const int num_threads = std::min(4, num_hardware_threads);
+  if (num_threads <= 1) {
+    GTEST_SKIP() << "Requires more than 1 hardware thread.";
   }
 
   ContextImpl context;
-  context.EnsureMinimumThreads(/*num_threads=*/2);
-  // Increment each element in the 2D matrix.
-  std::vector<int> x(2, -1);
+  context.EnsureMinimumThreads(num_threads);
+  std::vector<int> observed_ids(num_threads, -1);
   absl::Mutex mutex;
-  int count = 0;
-  ParallelFor(&context, 0, 2, 2, [&x, &mutex, &count](int thread_id, int i) {
+  int arrived = 0;
+  ParallelFor(&context, 0, num_threads, num_threads, [&](int thread_id, int i) {
     absl::MutexLock lock(mutex);
-    x[i] = thread_id;
-    ++count;
-    const auto all_arrived = [&]() { return count == 2; };
+    observed_ids[i] = thread_id;
+    ++arrived;
+    const auto all_arrived = [&]() { return arrived == num_threads; };
     mutex.Await(absl::Condition(&all_arrived));
   });
 
-  EXPECT_THAT(x, UnorderedElementsAreArray({0, 1}));
+  std::vector<int> expected_ids(num_threads);
+  std::iota(expected_ids.begin(), expected_ids.end(), 0);
+  EXPECT_THAT(observed_ids, UnorderedElementsAreArray(expected_ids));
 }
 
 // Helper function for partition tests
@@ -494,6 +504,50 @@ TEST(ParallelAssign, SetZero) {
   }
 }
 
+TEST(ParallelFor, RvalueFunctorDestroyedBeforeReturn) {
+  ContextImpl context;
+  context.EnsureMinimumThreads(4);
+
+  // Regression test: ParallelForRunner must not take ownership of an rvalue
+  // callable inside the runner, otherwise ~F() can execute on a tardy worker
+  // after ParallelFor has returned and caller state is gone.
+  struct GuardedFunctor {
+    int* destroy_count;
+    std::vector<int>* out;
+    ~GuardedFunctor() { ++(*destroy_count); }
+    void operator()(int i) const { (*out)[i] = i; }
+  };
+
+  for (int iter = 0; iter < 200; ++iter) {
+    int destroy_count = 0;
+    std::vector<int> out(16, -1);
+    ParallelFor(&context, 0, 16, 4, GuardedFunctor{&destroy_count, &out});
+    ASSERT_EQ(destroy_count, 1);
+    for (int i = 0; i < 16; ++i) {
+      EXPECT_EQ(out[i], i);
+    }
+  }
+}
+
+TEST(ParallelFor, NonMovableRvalueFunctor) {
+  ContextImpl context;
+  context.EnsureMinimumThreads(4);
+
+  struct NonMovableFunctor {
+    std::vector<int>* out;
+    explicit NonMovableFunctor(std::vector<int>* out) : out(out) {}
+    NonMovableFunctor(const NonMovableFunctor&) = delete;
+    NonMovableFunctor(NonMovableFunctor&&) = delete;
+    void operator()(int i) const { (*out)[i] = i * 2; }
+  };
+
+  std::vector<int> out(32, -1);
+  ParallelFor(&context, 0, 32, 4, NonMovableFunctor(&out));
+  for (int i = 0; i < 32; ++i) {
+    EXPECT_EQ(out[i], i * 2);
+  }
+}
+
 TEST(ParallelFor, LazyResizeAndOversubscribedPool) {
   // Single-threaded ParallelFor on a fresh ContextImpl must not spawn workers.
   {
@@ -549,6 +603,250 @@ TEST(ParallelFor, LazyResizeAndOversubscribedPool) {
         EXPECT_LT(thread_id, oversubscribed);
         hits[i] += 1;
       });
+      EXPECT_THAT(hits, testing::Each(1));
+    }
+  }
+}
+
+TEST(ParallelFor, EdgeRangesAndExactOnceVisitation) {
+  ContextImpl context;
+  context.EnsureMinimumThreads(4);
+
+  // Empty and inverted ranges must never invoke the callback.
+  for (int num_threads : {1, 4}) {
+    std::atomic<int> called{0};
+    ParallelFor(&context, 5, 5, num_threads, [&](int) { called.fetch_add(1); });
+    ParallelFor(
+        &context, 10, 3, num_threads, [&](int) { called.fetch_add(1); });
+    ParallelForRange(
+        &context, 5, 5, num_threads, [&](int, int) { called.fetch_add(1); });
+    ParallelForRange(&context, 10, 3, num_threads, [&](int, int, int) {
+      called.fetch_add(1);
+    });
+    EXPECT_EQ(called.load(), 0);
+  }
+
+  // Single-element, non-zero start, and negative start ranges across all four
+  // callback signatures.
+  const std::vector<std::pair<int, int>> ranges = {
+      {0, 1}, {7, 8}, {10, 57}, {-17, 19}};
+  for (const auto& range : ranges) {
+    const int start = range.first;
+    const int end = range.second;
+    const int size = end - start;
+    for (int num_threads : {1, 2, 4, 8}) {
+      // ParallelFor: (int index)
+      {
+        std::vector<int> hits(size, 0);
+        ParallelFor(&context, start, end, num_threads, [&](int i) {
+          ASSERT_GE(i, start);
+          ASSERT_LT(i, end);
+          hits[i - start] += 1;
+        });
+        EXPECT_THAT(hits, testing::Each(1));
+      }
+      // ParallelFor: (int thread_id, int index)
+      {
+        std::vector<int> hits(size, 0);
+        ParallelFor(
+            &context, start, end, num_threads, [&](int thread_id, int i) {
+              EXPECT_GE(thread_id, 0);
+              EXPECT_LT(thread_id, num_threads);
+              ASSERT_GE(i, start);
+              ASSERT_LT(i, end);
+              hits[i - start] += 1;
+            });
+        EXPECT_THAT(hits, testing::Each(1));
+      }
+      // ParallelForRange: (int seg_start, int seg_end)
+      {
+        std::vector<int> hits(size, 0);
+        ParallelForRange(
+            &context, start, end, num_threads, [&](int seg_start, int seg_end) {
+              EXPECT_LT(seg_start, seg_end);
+              for (int i = seg_start; i < seg_end; ++i) {
+                ASSERT_GE(i, start);
+                ASSERT_LT(i, end);
+                hits[i - start] += 1;
+              }
+            });
+        EXPECT_THAT(hits, testing::Each(1));
+      }
+      // ParallelForRange: (int thread_id, int seg_start, int seg_end)
+      {
+        std::vector<int> hits(size, 0);
+        ParallelForRange(&context,
+                         start,
+                         end,
+                         num_threads,
+                         [&](int thread_id, int seg_start, int seg_end) {
+                           EXPECT_GE(thread_id, 0);
+                           EXPECT_LT(thread_id, num_threads);
+                           EXPECT_LT(seg_start, seg_end);
+                           for (int i = seg_start; i < seg_end; ++i) {
+                             ASSERT_GE(i, start);
+                             ASSERT_LT(i, end);
+                             hits[i - start] += 1;
+                           }
+                         });
+        EXPECT_THAT(hits, testing::Each(1));
+      }
+    }
+  }
+}
+
+TEST(ParallelForWithRange, MinBlockSizeBoundaries) {
+  ContextImpl context;
+  context.EnsureMinimumThreads(4);
+  constexpr int kMinBlockSize = 8;
+
+  for (int size : {1, 7, 8, 15, 16, 17, 63, 64, 65}) {
+    std::vector<int> hits(size, 0);
+    std::atomic<bool> block_too_small{false};
+    ParallelForRange(
+        &context,
+        0,
+        size,
+        4,
+        [&](int thread_id, int start, int end) {
+          EXPECT_GE(thread_id, 0);
+          EXPECT_LT(thread_id, 4);
+          if (size >= kMinBlockSize && end - start < kMinBlockSize) {
+            block_too_small.store(true, std::memory_order_relaxed);
+          }
+          for (int i = start; i < end; ++i) {
+            hits[i] += 1;
+          }
+        },
+        kMinBlockSize);
+    EXPECT_FALSE(block_too_small.load());
+    EXPECT_THAT(hits, testing::Each(1));
+  }
+}
+
+TEST(ParallelFor, DeepNestedParallelForSaturation) {
+  // With num_threads = 4, the pool grows to at most 3 workers, so the outer
+  // loop alone can occupy every worker while nested loops still complete
+  // without deadlocking.
+  ContextImpl context;
+
+  constexpr int kDim = 4;
+  std::vector<int> grid(kDim * kDim * kDim, 0);
+  ParallelFor(&context, 0, kDim, 4, [&](int i) {
+    ParallelFor(&context, 0, kDim, 4, [&](int j) {
+      ParallelFor(&context, 0, kDim, 4, [&](int k) {
+        grid[(i * kDim + j) * kDim + k] += 1;
+      });
+    });
+  });
+  EXPECT_THAT(grid, testing::Each(1));
+}
+
+TEST(ParallelFor, ConcurrentCallersSharedContext) {
+  ContextImpl context;
+  context.EnsureMinimumThreads(4);
+
+  constexpr int kNumCallers = 4;
+  constexpr int kIters = 100;
+  constexpr int kSize = 64;
+
+  std::vector<std::thread> callers;
+  callers.reserve(kNumCallers);
+  for (int c = 0; c < kNumCallers; ++c) {
+    callers.emplace_back([&, c]() {
+      for (int iter = 0; iter < kIters; ++iter) {
+        std::vector<int> values(kSize, 0);
+        ParallelFor(&context, 0, kSize, 4, [&](int thread_id, int i) {
+          EXPECT_GE(thread_id, 0);
+          EXPECT_LT(thread_id, 4);
+          values[i] = c * 1000 + iter + i;
+        });
+        for (int i = 0; i < kSize; ++i) {
+          ASSERT_EQ(values[i], c * 1000 + iter + i);
+        }
+      }
+    });
+  }
+
+  for (std::thread& caller : callers) {
+    caller.join();
+  }
+}
+
+TEST(GuidedParallelFor, ExplicitPartitionsEdgeCases) {
+  ContextImpl context;
+  context.EnsureMinimumThreads(4);
+
+  // Single partition {start, end} with non-zero start.
+  {
+    const std::vector<int> partitions = {10, 30};
+    std::vector<int> hits(20, 0);
+    ParallelFor(
+        &context,
+        10,
+        30,
+        4,
+        [&](int thread_id, int i) {
+          EXPECT_GE(thread_id, 0);
+          EXPECT_LT(thread_id, 4);
+          hits[i - 10] += 1;
+        },
+        partitions);
+    EXPECT_THAT(hits, testing::Each(1));
+  }
+
+  // Fewer partitions than threads, with non-zero start, for both ParallelFor
+  // callback signatures.
+  {
+    const std::vector<int> partitions = {5, 12, 25};
+    std::vector<int> hits(20, 0);
+    ParallelFor(
+        &context, 5, 25, 8, [&](int i) { hits[i - 5] += 1; }, partitions);
+    EXPECT_THAT(hits, testing::Each(1));
+
+    std::fill(hits.begin(), hits.end(), 0);
+    ParallelFor(
+        &context,
+        5,
+        25,
+        8,
+        [&](int thread_id, int i) {
+          EXPECT_GE(thread_id, 0);
+          EXPECT_LT(thread_id, 8);
+          hits[i - 5] += 1;
+        },
+        partitions);
+    EXPECT_THAT(hits, testing::Each(1));
+  }
+
+  // Cost-guided ParallelFor with non-zero start exercises reading
+  // cumulative_cost_data[start - 1] for the prefix cost offset end-to-end.
+  {
+    constexpr int kTotal = 30;
+    constexpr int kStart = 5;
+    constexpr int kEnd = 25;
+    std::vector<int> cumulative_costs(kTotal);
+    int running = 0;
+    for (int i = 0; i < kTotal; ++i) {
+      running += (i + 1) * (i + 1);
+      cumulative_costs[i] = running;
+    }
+    for (int num_threads : {1, 2, 4, 8}) {
+      std::vector<int> hits(kEnd - kStart, 0);
+      ParallelFor(
+          &context,
+          kStart,
+          kEnd,
+          num_threads,
+          [&](int thread_id, int i) {
+            EXPECT_GE(thread_id, 0);
+            EXPECT_LT(thread_id, num_threads);
+            ASSERT_GE(i, kStart);
+            ASSERT_LT(i, kEnd);
+            hits[i - kStart] += 1;
+          },
+          cumulative_costs.data(),
+          [](int v) { return v; });
       EXPECT_THAT(hits, testing::Each(1));
     }
   }

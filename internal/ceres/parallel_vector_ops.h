@@ -61,13 +61,12 @@ void ParallelAssign(ContextImpl* context,
   static_assert(RhsExpression::ColsAtCompileTime == 1);
   CHECK_EQ(lhs.rows(), rhs.rows());
   const int num_rows = lhs.rows();
-  ParallelFor(
+  ParallelForRange(
       context,
       0,
       num_rows,
       num_threads,
-      [&lhs, &rhs](const std::tuple<int, int>& range) {
-        auto [start, end] = range;
+      [&lhs, &rhs](int start, int end) {
         lhs.segment(start, end - start) = rhs.segment(start, end - start);
       },
       kMinBlockSizeParallelVectorOps);

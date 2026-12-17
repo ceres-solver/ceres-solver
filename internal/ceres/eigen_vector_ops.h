@@ -49,13 +49,12 @@ inline double Norm(const Eigen::DenseBase<Derived>& x,
                    ContextImpl* context,
                    int num_threads) {
   absl::FixedArray<double> norms(num_threads, 0.);
-  ParallelFor(
+  ParallelForRange(
       context,
       0,
       x.rows(),
       num_threads,
-      [&x, &norms](int thread_id, std::tuple<int, int> range) {
-        auto [start, end] = range;
+      [&x, &norms](int thread_id, int start, int end) {
         norms[thread_id] += x.segment(start, end - start).squaredNorm();
       },
       kMinBlockSizeParallelVectorOps);
@@ -79,13 +78,12 @@ inline double Dot(const VectorLikeX& x,
                   ContextImpl* context,
                   int num_threads) {
   absl::FixedArray<double> dots(num_threads, 0.);
-  ParallelFor(
+  ParallelForRange(
       context,
       0,
       x.rows(),
       num_threads,
-      [&x, &y, &dots](int thread_id, std::tuple<int, int> range) {
-        auto [start, end] = range;
+      [&x, &y, &dots](int thread_id, int start, int end) {
         const int block_size = end - start;
         const auto& x_block = x.segment(start, block_size);
         const auto& y_block = y.segment(start, block_size);

@@ -36,7 +36,6 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
-#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -44,53 +43,79 @@
 #include "absl/log/check.h"
 #include "absl/synchronization/blocking_counter.h"
 #include "ceres/context_impl.h"
-#include "ceres/eigen.h"
-#include "ceres/internal/export.h"
 #include "ceres/partition_range_for_parallel_for.h"
 
 namespace ceres::internal {
 
-// InvokeWithThreadId handles passing thread_id to the function
-template <typename F, typename... Args>
-void InvokeWithThreadId(int thread_id, F&& function, Args&&... args) {
-  constexpr bool kPassThreadId = std::is_invocable_v<F, int, Args...>;
-
-  if constexpr (kPassThreadId) {
-    function(thread_id, std::forward<Args>(args)...);
-  } else {
-    function(std::forward<Args>(args)...);
-  }
-}
-
-// InvokeOnSegment either runs a loop over segment indices or passes it to the
-// function
-template <typename F>
-void InvokeOnSegment(int thread_id, std::tuple<int, int> range, F&& function) {
-  constexpr bool kExplicitLoop =
-      std::is_invocable_v<F, int> || std::is_invocable_v<F, int, int>;
-
-  if constexpr (kExplicitLoop) {
-    const auto [start, end] = range;
-    for (int i = start; i != end; ++i) {
-      InvokeWithThreadId(thread_id, std::forward<F>(function), i);
-    }
-  } else {
-    InvokeWithThreadId(thread_id, std::forward<F>(function), range);
-  }
-}
-
-// Coordinates and executes a single parallel loop invocation.
+// Parallel loop primitives over [start, end):
 //
-// Splits [start, end) into `num_work_blocks` contiguous disjoint blocks whose
-// sizes differ by at most 1. Worker threads and the calling thread call Run()
-// to claim and execute blocks until all blocks are finished.
+//   ParallelFor       invokes a per-index callback for each `i` in [start, end):
+//                       [](int i) or [](int thread_id, int i)
+//   ParallelForRange  invokes a callback over contiguous, disjoint subranges
+//                     [seg_start, seg_end) covering [start, end):
+//                       [](int start, int end) or
+//                       [](int thread_id, int start, int end)
+//
+// Work runs on `context->thread_pool` plus the calling thread, growing the pool
+// on demand up to hardware concurrency. Because the calling thread executes
+// blocks itself and waits on completed blocks rather than queued tasks, calling
+// ParallelFor or ParallelForRange from inside another callback on the same
+// `context` will not deadlock even if all pool workers are busy.
+//
+// Caller requirements: `num_threads > 0`; `context != nullptr` whenever
+// `num_threads > 1` (may be null when `num_threads == 1` or `start >= end`);
+// and `function` must be const-callable, thread-safe, and non-throwing. If
+// `start >= end`, the call returns immediately. `thread_id` is unique among
+// concurrently active workers in [0, num_threads), though `thread_id == 0` is
+// not guaranteed to be the calling thread.
+
+// Target number of work blocks per thread. Multiple blocks per thread let
+// faster workers steal remaining work from stragglers while keeping atomic
+// claiming overhead low.
+inline constexpr int kWorkBlocksPerThread = 4;
+
+// Invokes `function(thread_id, args...)` if const-callable with a leading
+// `thread_id`, or `function(args...)` otherwise.
+template <typename F, typename... Args>
+void InvokeWithThreadId(int thread_id, const F& function, Args... args) {
+  constexpr bool kTakesThreadId = std::is_invocable_v<const F&, int, Args...>;
+  constexpr bool kTakesArgsOnly = std::is_invocable_v<const F&, Args...>;
+  static_assert(kTakesThreadId || kTakesArgsOnly,
+                "Callback must be const-callable with the expected arguments "
+                "(with or without a leading int thread_id).");
+  if constexpr (kTakesThreadId) {
+    function(thread_id, args...);
+  } else if constexpr (kTakesArgsOnly) {
+    function(args...);
+  }
+}
+
+// Grows `context->thread_pool` for up to `num_threads` total threads and
+// returns the effective concurrency (active workers plus the calling thread).
+inline int EnsureEffectiveNumThreads(ContextImpl* context, int num_threads) {
+  CHECK(context != nullptr);
+  context->EnsureMinimumThreads(num_threads);
+  return std::min(num_threads, context->thread_pool.Size() + 1);
+}
+
+// Coordinates and executes a single ParallelForRange invocation.
+//
+// Worker threads and the calling thread call Run() to claim and execute blocks
+// from [start, end) until all `num_work_blocks` blocks are finished.
+// `remaining_blocks_` counts completed blocks rather than queued tasks so
+// nested parallel loops cannot deadlock when the thread pool is saturated.
 template <typename F>
 class ParallelForRunner {
  public:
-  ParallelForRunner(int start, int end, int num_work_blocks, F* function)
+  ParallelForRunner(int start,
+                    int end,
+                    int num_work_blocks,
+                    int num_threads,
+                    const F* function)
       : start_(start),
         end_(end),
         num_work_blocks_(num_work_blocks),
+        num_threads_(num_threads),
         function_(function),
         next_block_id_(0),
         next_thread_id_(0),
@@ -111,6 +136,7 @@ class ParallelForRunner {
 
     const int thread_id =
         next_thread_id_.fetch_add(1, std::memory_order_relaxed);
+    DCHECK_LT(thread_id, num_threads_);
 
     while (true) {
       const int block_id =
@@ -119,7 +145,8 @@ class ParallelForRunner {
         break;
       }
 
-      InvokeOnSegment(thread_id, BlockRange(block_id), *function_);
+      const auto [curr_start, curr_end] = BlockRange(block_id);
+      InvokeWithThreadId(thread_id, *function_, curr_start, curr_end);
       remaining_blocks_.DecrementCount();
     }
   }
@@ -132,7 +159,7 @@ class ParallelForRunner {
   // [0, num_work_blocks_). Partitioning via floor(b * N / K) produces
   // contiguous, disjoint blocks covering [start_, end_) whose sizes differ by
   // at most 1.
-  std::tuple<int, int> BlockRange(int block) const {
+  std::pair<int, int> BlockRange(int block) const {
     const int64_t num_items = int64_t{end_} - start_;
     const int curr_start =
         start_ + static_cast<int>((int64_t{block} * num_items) /
@@ -146,51 +173,59 @@ class ParallelForRunner {
   const int start_;
   const int end_;
   const int num_work_blocks_;
-  F* const function_;
+  const int num_threads_;
+  const F* const function_;
 
   std::atomic<int> next_block_id_;
   std::atomic<int> next_thread_id_;
   absl::BlockingCounter remaining_blocks_;
 };
 
-// Grows `context->thread_pool` for up to `num_threads` total threads and
-// returns the effective concurrency (active workers plus the calling thread).
-inline int EnsureEffectiveNumThreads(ContextImpl* context, int num_threads) {
-  CHECK(context != nullptr);
-  context->EnsureMinimumThreads(num_threads);
-  return std::min(num_threads, context->thread_pool.Size() + 1);
-}
-
-// Splits [start, end) into up to num_threads * kWorkBlocksPerThread blocks
-// (each of size at least min_block_size), enqueues at most num_threads - 1
-// worker tasks, runs the same work-stealing loop on the calling thread, and
-// waits until all blocks finish.
+// Executes `function` over contiguous, disjoint subranges covering [start, end)
+// using at most `num_threads` threads. Runs inline on the calling thread if
+// `num_threads == 1` or `(end - start) / 2 < min_block_size`; otherwise each
+// subrange has size at least `min_block_size` (which must be positive).
 template <typename F>
-void ParallelInvoke(ContextImpl* context,
-                    int start,
-                    int end,
-                    int num_threads,
-                    F&& function,
-                    int min_block_size) {
-  CHECK(context != nullptr);
+void ParallelForRange(ContextImpl* context,
+                      int start,
+                      int end,
+                      int num_threads,
+                      const F& function,
+                      int min_block_size = 1) {
+  CHECK_GT(num_threads, 0);
+  CHECK_GT(min_block_size, 0);
+  if (start >= end) {
+    return;
+  }
+  if (num_threads > 1) {
+    CHECK(context != nullptr);
+  }
 
-  constexpr int kWorkBlocksPerThread = 4;
-  const int num_work_blocks = std::min((end - start) / min_block_size,
-                                       num_threads * kWorkBlocksPerThread);
+  const int effective_num_threads =
+      (num_threads == 1 || (end - start) / 2 < min_block_size)
+          ? 1
+          : EnsureEffectiveNumThreads(context, num_threads);
+  if (effective_num_threads == 1) {
+    InvokeWithThreadId(0, function, start, end);
+    return;
+  }
 
-  // Allocate the runner on the heap because this function returns as soon as
+  const int num_work_blocks = static_cast<int>(
+      std::min<int64_t>((end - start) / min_block_size,
+                        int64_t{effective_num_threads} * kWorkBlocksPerThread));
+
+  // Allocate the runner on the heap because ParallelForRange returns as soon as
   // runner->Wait() finishes, even if some queued worker tasks have not yet been
   // popped from the thread pool. Tardy workers see AllBlocksClaimed() and exit
-  // without dereferencing `function`.
-  using Fn = std::remove_reference_t<F>;
-  auto runner = std::make_shared<ParallelForRunner<Fn>>(
-      start, end, num_work_blocks, std::addressof(function));
+  // without dereferencing `function_`.
+  const int num_active_threads =
+      std::min(effective_num_threads, num_work_blocks);
+  auto runner = std::make_shared<ParallelForRunner<F>>(
+      start, end, num_work_blocks, num_active_threads, std::addressof(function));
 
-  // Enqueue at most min(num_threads, num_work_blocks) - 1 worker tasks; the
-  // calling thread acts as the final worker via runner->Run() below. Each task
-  // captures only the 16-byte std::shared_ptr so absl::AnyInvocable stores it
-  // inline without heap allocation.
-  const int num_worker_tasks = std::min(num_threads, num_work_blocks) - 1;
+  // Enqueue at most num_active_threads - 1 worker tasks; the calling thread
+  // acts as the final worker via runner->Run() below.
+  const int num_worker_tasks = num_active_threads - 1;
   for (int i = 0; i < num_worker_tasks; ++i) {
     if (runner->AllBlocksClaimed()) {
       break;
@@ -202,154 +237,109 @@ void ParallelInvoke(ContextImpl* context,
   runner->Wait();
 }
 
-// Execute the function for every element in the range [start, end) with at most
-// num_threads. It will execute all the work on the calling thread if
-// num_threads or (end - start) is equal to 1.
-// Depending on function signature, it will be supplied with either loop index
-// or a range of loop indices; function can also be supplied with thread_id.
-// The following function signatures are supported:
-//  - Functions accepting a single loop index:
-//     - [](int index) { ... }
-//     - [](int thread_id, int index) { ... }
-//  - Functions accepting a range of loop index:
-//     - [](std::tuple<int, int> index) { ... }
-//     - [](int thread_id, std::tuple<int, int> index) { ... }
-//
-// When distributing workload between threads, it is assumed that each loop
-// iteration takes approximately equal time to complete.
+// Executes `function` for every index in [start, end) using at most
+// `num_threads` threads. Assumes each iteration takes approximately equal time;
+// for uneven costs, use the partitioned or cumulative-cost overloads below.
 template <typename F>
 void ParallelFor(ContextImpl* context,
                  int start,
                  int end,
                  int num_threads,
-                 F&& function,
-                 int min_block_size = 1) {
-  CHECK_GT(num_threads, 0);
-  if (start >= end) {
-    return;
-  }
-
-  if (num_threads == 1 || end - start < min_block_size * 2) {
-    InvokeOnSegment(0, std::make_tuple(start, end), std::forward<F>(function));
-    return;
-  }
-
-  CHECK(context != nullptr);
-  const int effective_num_threads =
-      EnsureEffectiveNumThreads(context, num_threads);
-  if (effective_num_threads == 1) {
-    InvokeOnSegment(0, std::make_tuple(start, end), std::forward<F>(function));
-    return;
-  }
-
-  ParallelInvoke(context,
-                 start,
-                 end,
-                 effective_num_threads,
-                 std::forward<F>(function),
-                 min_block_size);
+                 const F& function) {
+  ParallelForRange(context,
+                   start,
+                   end,
+                   num_threads,
+                   [&function](int thread_id, int seg_start, int seg_end) {
+                     for (int i = seg_start; i < seg_end; ++i) {
+                       InvokeWithThreadId(thread_id, function, i);
+                     }
+                   });
 }
 
-// Execute function for every element in the range [start, end) with at most
-// num_threads, using user-provided partitions array.
-// When distributing workload between threads, it is assumed that each segment
-// bounded by adjacent elements of partitions array takes approximately equal
-// time to process.
+// Executes `function` for every index in [start, end), splitting work along
+// precomputed `partitions` boundaries (for example, from
+// PartitionRangeForParallelFor()) under the assumption that each segment
+// [partitions[k], partitions[k + 1]) takes roughly equal time. `partitions`
+// must be strictly increasing with size > 1, `partitions.front() == start`, and
+// `partitions.back() == end`.
 template <typename F>
 void ParallelFor(ContextImpl* context,
                  int start,
                  int end,
                  int num_threads,
-                 F&& function,
+                 const F& function,
                  const std::vector<int>& partitions) {
   CHECK_GT(num_threads, 0);
   if (start >= end) {
     return;
   }
+  CHECK_GT(partitions.size(), 1);
   CHECK_EQ(partitions.front(), start);
   CHECK_EQ(partitions.back(), end);
   if (num_threads == 1 || end - start <= num_threads) {
-    ParallelFor(context, start, end, num_threads, std::forward<F>(function));
+    ParallelFor(context, start, end, num_threads, function);
     return;
   }
-  CHECK_GT(partitions.size(), 1);
-  const int num_partitions = partitions.size() - 1;
-  ParallelFor(context,
-              0,
-              num_partitions,
-              num_threads,
-              [&function, &partitions](int thread_id,
-                                       std::tuple<int, int> partition_ids) {
-                // partition_ids is a range of partition indices
-                const auto [partition_start, partition_end] = partition_ids;
-                // Execution over several adjacent segments is equivalent
-                // to execution over union of those segments (which is also a
-                // contiguous segment)
-                const int range_start = partitions[partition_start];
-                const int range_end = partitions[partition_end];
-                // Range of original loop indices
-                const auto range = std::make_tuple(range_start, range_end);
-                InvokeOnSegment(thread_id, range, function);
-              });
+
+  const int num_partitions = static_cast<int>(partitions.size()) - 1;
+  ParallelForRange(
+      context,
+      0,
+      num_partitions,
+      num_threads,
+      [&function, &partitions](
+          int thread_id, int partition_start, int partition_end) {
+        const int seg_start = partitions[partition_start];
+        const int seg_end = partitions[partition_end];
+        DCHECK_LT(seg_start, seg_end);
+        for (int i = seg_start; i < seg_end; ++i) {
+          InvokeWithThreadId(thread_id, function, i);
+        }
+      });
 }
 
-// Execute function for every element in the range [start, end) with at most
-// num_threads, taking into account user-provided integer cumulative costs of
-// iterations. Cumulative costs of iteration for indices in range [0, end) are
-// stored in objects from cumulative_cost_data. User-provided
-// cumulative_cost_fun returns non-decreasing integer values corresponding to
-// inclusive cumulative cost of loop iterations, provided with a reference to
-// user-defined object. Only indices from [start, end) will be referenced. This
-// routine assumes that cumulative_cost_fun is non-decreasing (in other words,
-// all costs are non-negative);
-// When distributing workload between threads, input range of loop indices will
-// be partitioned into disjoint contiguous intervals, with the maximal cost
-// being minimized.
-// For example, with iteration costs of [1, 1, 5, 3, 1, 4] cumulative_cost_fun
-// should return [1, 2, 7, 10, 11, 15], and with num_threads = 4 this range
-// will be split into segments [0, 2) [2, 3) [3, 5) [5, 6) with costs
-// [2, 5, 4, 4].
+// Executes `function` for every index in [start, end) (with `start >= 0`),
+// partitioning the range into roughly equal-cost segments before scheduling.
+//
+// `cumulative_cost_data` is an array of length at least `end`;
+// `cumulative_cost_fun(cumulative_cost_data[i])` must return a non-decreasing
+// integer equal to the inclusive cumulative cost of iterations [0, i] (for
+// example, for per-iteration costs [1, 1, 5, 3, 1, 4], it returns
+// [1, 2, 7, 10, 11, 15]). Entries in [max(0, start - 1), end) may be read.
 template <typename F, typename CumulativeCostData, typename CumulativeCostFun>
 void ParallelFor(ContextImpl* context,
                  int start,
                  int end,
                  int num_threads,
-                 F&& function,
+                 const F& function,
                  const CumulativeCostData* cumulative_cost_data,
                  CumulativeCostFun&& cumulative_cost_fun) {
   CHECK_GT(num_threads, 0);
   if (start >= end) {
     return;
   }
-  if (num_threads == 1 || end - start <= num_threads) {
-    ParallelFor(context, start, end, num_threads, std::forward<F>(function));
-    return;
-  }
+  CHECK_GE(start, 0);
+  CHECK(cumulative_cost_data != nullptr);
   const int effective_num_threads =
-      EnsureEffectiveNumThreads(context, num_threads);
-  if (effective_num_threads == 1) {
-    ParallelFor(context, start, end, 1, std::forward<F>(function));
+      num_threads == 1 ? 1 : EnsureEffectiveNumThreads(context, num_threads);
+  if (effective_num_threads == 1 || end - start <= effective_num_threads) {
+    ParallelFor(context, start, end, effective_num_threads, function);
     return;
   }
-  // Creating several partitions allows us to tolerate imperfections of
-  // partitioning and user-supplied iteration costs up to a certain extent
-  constexpr int kNumPartitionsPerThread = 4;
+
   const int max_partitions = static_cast<int>(std::min<int64_t>(
-      int64_t{effective_num_threads} * kNumPartitionsPerThread, end - start));
-  const auto& partitions = PartitionRangeForParallelFor(
+      int64_t{effective_num_threads} * kWorkBlocksPerThread, end - start));
+  const std::vector<int> partitions = PartitionRangeForParallelFor(
       start,
       end,
       max_partitions,
       cumulative_cost_data,
       std::forward<CumulativeCostFun>(cumulative_cost_fun));
   CHECK_GT(partitions.size(), 1);
-  ParallelFor(context,
-              start,
-              end,
-              effective_num_threads,
-              std::forward<F>(function),
-              partitions);
+  ParallelFor(context, start, end, effective_num_threads, function, partitions);
 }
+
 }  // namespace ceres::internal
 
 #endif  // CERES_INTERNAL_PARALLEL_FOR_H_

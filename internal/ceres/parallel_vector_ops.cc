@@ -29,7 +29,6 @@
 #include "ceres/parallel_vector_ops.h"
 
 #include <algorithm>
-#include <tuple>
 
 #include "ceres/context_impl.h"
 #include "ceres/parallel_for.h"
@@ -39,13 +38,12 @@ void ParallelSetZero(ContextImpl* context,
                      int num_threads,
                      double* values,
                      int num_values) {
-  ParallelFor(
+  ParallelForRange(
       context,
       0,
       num_values,
       num_threads,
-      [values](std::tuple<int, int> range) {
-        auto [start, end] = range;
+      [values](int start, int end) {
         std::fill(values + start, values + end, 0.);
       },
       kMinBlockSizeParallelVectorOps);
