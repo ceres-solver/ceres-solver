@@ -30,13 +30,17 @@
 
 #include "ceres/block_random_access_dense_matrix.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "absl/log/check.h"
 #include "ceres/block_random_access_matrix.h"
 #include "ceres/block_structure.h"
 #include "ceres/context_impl.h"
+#include "ceres/parallel_for.h"
 #include "ceres/parallel_vector_ops.h"
 
 namespace ceres::internal {
@@ -44,15 +48,18 @@ namespace ceres::internal {
 BlockRandomAccessDenseMatrix::BlockRandomAccessDenseMatrix(
     std::vector<Block> blocks, ContextImpl* context, int num_threads)
     : blocks_(std::move(blocks)), context_(context), num_threads_(num_threads) {
-  const int num_blocks = blocks_.size();
+  CHECK_GT(num_threads_, 0);
+  CHECK(num_threads_ == 1 || context_ != nullptr);
+  const size_t num_blocks = blocks_.size();
   num_rows_ = NumScalarEntries(blocks_);
-  values_ = std::make_unique<double[]>(num_rows_ * num_rows_);
-  cell_infos_ = std::make_unique<CellInfo[]>(num_blocks * num_blocks);
-  for (int i = 0; i < num_blocks * num_blocks; ++i) {
+  // std::make_unique<double[]> value-initializes all entries to 0.0.
+  values_ =
+      std::make_unique<double[]>(static_cast<size_t>(num_rows_) * num_rows_);
+  const size_t num_cells = num_blocks * num_blocks;
+  cell_infos_ = std::make_unique<CellInfo[]>(num_cells);
+  for (size_t i = 0; i < num_cells; ++i) {
     cell_infos_[i].values = values_.get();
   }
-
-  SetZero();
 }
 
 CellInfo* BlockRandomAccessDenseMatrix::GetCell(const int row_block_id,
@@ -65,13 +72,29 @@ CellInfo* BlockRandomAccessDenseMatrix::GetCell(const int row_block_id,
   *col = blocks_[col_block_id].position;
   *row_stride = num_rows_;
   *col_stride = num_rows_;
-  return &cell_infos_[row_block_id * blocks_.size() + col_block_id];
+  return &cell_infos_[static_cast<size_t>(row_block_id) * blocks_.size() +
+                      static_cast<size_t>(col_block_id)];
 }
 
 // Assume that the user does not hold any locks on any cell blocks
 // when they are calling SetZero.
 void BlockRandomAccessDenseMatrix::SetZero() {
-  ParallelSetZero(context_, num_threads_, values_.get(), num_rows_ * num_rows_);
+  if (num_rows_ == 0) {
+    return;
+  }
+  const int min_rows_per_block =
+      std::max(1, kMinBlockSizeParallelVectorOps / num_rows_);
+  ParallelForRange(
+      context_,
+      0,
+      num_rows_,
+      num_threads_,
+      [this](int row_start, int row_end) {
+        std::fill_n(values_.get() + static_cast<size_t>(row_start) * num_rows_,
+                    static_cast<size_t>(row_end - row_start) * num_rows_,
+                    0.0);
+      },
+      min_rows_per_block);
 }
 
 }  // namespace ceres::internal

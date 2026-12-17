@@ -115,4 +115,24 @@ TEST(BlockRandomAccessDenseMatrix, WriteCell) {
   }
 }
 
+TEST(BlockRandomAccessDenseMatrix, InitiallyZeroAndParallelSetZero) {
+  ContextImpl context;
+  context.EnsureMinimumThreads(4);
+  std::vector<Block> blocks;
+  constexpr int kNumBlocks = 100;
+  constexpr int kBlockSize = 4;
+  blocks.reserve(kNumBlocks);
+  for (int i = 0; i < kNumBlocks; ++i) {
+    blocks.emplace_back(kBlockSize, i * kBlockSize);
+  }
+  const int num_rows = kNumBlocks * kBlockSize;
+  BlockRandomAccessDenseMatrix m(blocks, &context, 4);
+  EXPECT_EQ(ConstVectorRef(m.values(), num_rows * num_rows).norm(), 0.0);
+
+  VectorRef(m.mutable_values(), num_rows * num_rows).setOnes();
+  EXPECT_GT(ConstVectorRef(m.values(), num_rows * num_rows).norm(), 0.0);
+  m.SetZero();
+  EXPECT_EQ(ConstVectorRef(m.values(), num_rows * num_rows).norm(), 0.0);
+}
+
 }  // namespace ceres::internal
