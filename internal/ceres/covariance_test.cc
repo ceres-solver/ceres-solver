@@ -1044,6 +1044,26 @@ TEST_F(CovarianceTest, DenseCovarianceMatrixFromSetOfParametersThreaded) {
   ComputeAndCompareCovarianceBlocks(options, expected_covariance);
 }
 
+TEST_F(CovarianceTest, GetCovarianceMatrixMissingBlocksThreaded) {
+  Covariance::Options options;
+  options.num_threads = 4;
+  Covariance covariance(options);
+  double* x = parameters_;
+  double* y = x + 2;
+  double* z = y + 3;
+
+  // Compute only the diagonal blocks, then request the full dense matrix so
+  // multiple off-diagonal pairs fail concurrently inside ParallelFor.
+  std::vector<std::pair<const double*, const double*>> diagonal_blocks = {
+      {x, x}, {y, y}, {z, z}};
+  ASSERT_TRUE(covariance.Compute(diagonal_blocks, &problem_));
+
+  std::vector<const double*> parameter_blocks = {x, y, z};
+  double dense_covariance[36] = {};
+  EXPECT_FALSE(
+      covariance.GetCovarianceMatrix(parameter_blocks, dense_covariance));
+}
+
 TEST_F(CovarianceTest, DenseCovarianceMatrixFromSetOfParametersInTangentSpace) {
   Covariance::Options options;
   Covariance covariance(options);

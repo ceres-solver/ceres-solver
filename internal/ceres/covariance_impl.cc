@@ -31,6 +31,7 @@
 #include "ceres/covariance_impl.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -196,7 +197,7 @@ bool CovarianceImpl::GetCovarianceBlockInTangentOrAmbientSpace(
   // vector to determine where the set of columns corresponding to the
   // covariance block begin.
   int offset = 0;
-  while (cols_begin[offset] != col_begin && offset < row_size) {
+  while (offset < row_size && cols_begin[offset] != col_begin) {
     ++offset;
   }
 
@@ -299,7 +300,6 @@ bool CovarianceImpl::GetCovarianceMatrixInTangentOrAmbientSpace(
       << "returned false.";
 
   const ProblemImpl::ParameterMap& parameter_map = problem_->parameter_map();
-  // For OpenMP compatibility we need to define these vectors in advance
   const int num_parameters = parameters.size();
   std::vector<int> parameter_sizes;
   std::vector<int> cum_parameter_size;
@@ -325,7 +325,7 @@ bool CovarianceImpl::GetCovarianceMatrixInTangentOrAmbientSpace(
   auto workspace = std::make_unique<double[]>(
       num_threads * max_covariance_block_size * max_covariance_block_size);
 
-  bool success = true;
+  std::atomic<bool> success(true);
 
   // Technically the following code is a double nested loop where
   // i = 1:n, j = i:n.
@@ -351,7 +351,8 @@ bool CovarianceImpl::GetCovarianceMatrixInTangentOrAmbientSpace(
                         parameters[j],
                         lift_covariance_to_ambient_space,
                         covariance_block)) {
-                  success = false;
+                  success.store(false, std::memory_order_relaxed);
+                  return;
                 }
 
                 covariance.block(
@@ -364,7 +365,7 @@ bool CovarianceImpl::GetCovarianceMatrixInTangentOrAmbientSpace(
                       MatrixRef(covariance_block, size_i, size_j).transpose();
                 }
               });
-  return success;
+  return success.load(std::memory_order_relaxed);
 }
 
 // Determine the sparsity pattern of the covariance matrix based on
