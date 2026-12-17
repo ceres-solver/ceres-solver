@@ -83,8 +83,8 @@ class PartitionedMatrixViewTest : public ::testing::TestWithParam<Param> {
 
     LinearSolver::Options options_single_threaded = options_;
     options_single_threaded.num_threads = 1;
-    pmv_single_threaded_ =
-        PartitionedMatrixViewBase::Create(options_, *block_sparse);
+    pmv_single_threaded_ = PartitionedMatrixViewBase::Create(
+        options_single_threaded, *block_sparse);
 
     EXPECT_EQ(pmv_->num_col_blocks_e(), problem->num_eliminate_blocks);
     EXPECT_EQ(pmv_->num_col_blocks_f(),
