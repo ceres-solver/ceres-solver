@@ -516,6 +516,45 @@ TEST_P(CompressedRowSparseMatrixParallelTest,
     }
   }
 }
+
+TEST_P(CompressedRowSparseMatrixParallelTest, SetZeroAndScaleColumns) {
+  const int num_threads = GetParam();
+  CompressedRowSparseMatrix::RandomMatrixOptions options;
+  // Choose dimensions large enough so nnz > 2 * kMinBlockSizeParallelVectorOps
+  // and ParallelForRange actually exercises multi-threaded partitioning.
+  options.num_col_blocks = 80;
+  options.min_col_block_size = 3;
+  options.max_col_block_size = 5;
+  options.num_row_blocks = 300;
+  options.min_row_block_size = 3;
+  options.max_row_block_size = 5;
+  options.block_density = 0.5;
+  options.storage_type = CompressedRowSparseMatrix::StorageType::UNSYMMETRIC;
+
+  std::mt19937 prng(1234);
+  auto matrix = CompressedRowSparseMatrix::CreateRandomMatrix(options, prng);
+  ASSERT_GT(matrix->num_nonzeros(), 131072);
+
+  std::uniform_real_distribution<double> dist(-2.0, 2.0);
+  Vector scale =
+      Vector::NullaryExpr(matrix->num_cols(), [&]() { return dist(prng); });
+
+  Vector expected_values(matrix->num_nonzeros());
+  for (int idx = 0; idx < matrix->num_nonzeros(); ++idx) {
+    expected_values[idx] = matrix->values()[idx] * scale[matrix->cols()[idx]];
+  }
+
+  matrix->ScaleColumns(scale.data(), &context_, num_threads);
+  EXPECT_NEAR(
+      (expected_values - ConstVectorRef(matrix->values(), matrix->num_nonzeros()))
+          .norm(),
+      0.0,
+      1e-12);
+
+  matrix->SetZero(&context_, num_threads);
+  EXPECT_EQ(
+      ConstVectorRef(matrix->values(), matrix->num_nonzeros()).norm(), 0.0);
+}
 INSTANTIATE_TEST_SUITE_P(ParallelProducts,
                          CompressedRowSparseMatrixParallelTest,
                          ::testing::Values(1, 2, 4, 8),

@@ -47,6 +47,7 @@
 #include "ceres/eigen.h"
 #include "ceres/internal/export.h"
 #include "ceres/parallel_for.h"
+#include "ceres/parallel_vector_ops.h"
 #include "ceres/triplet_sparse_matrix.h"
 
 namespace ceres::internal {
@@ -281,6 +282,11 @@ CompressedRowSparseMatrix::~CompressedRowSparseMatrix() = default;
 
 void CompressedRowSparseMatrix::SetZero() { absl::c_fill(values_, 0); }
 
+void CompressedRowSparseMatrix::SetZero(ContextImpl* context, int num_threads) {
+  ParallelSetZero(
+      context, num_threads, values_.data(), static_cast<int>(values_.size()));
+}
+
 // TODO(sameeragarwal): Make RightMultiplyAndAccumulate and
 // LeftMultiplyAndAccumulate block-aware for higher performance.
 void CompressedRowSparseMatrix::RightMultiplyAndAccumulate(
@@ -296,11 +302,11 @@ void CompressedRowSparseMatrix::RightMultiplyAndAccumulate(
 
   ParallelFor(
       context, 0, num_rows_, num_threads, [values, rows, cols, x, y](int row) {
+        double sum = 0.0;
         for (int idx = rows[row]; idx < rows[row + 1]; ++idx) {
-          const int c = cols[idx];
-          const double v = values[idx];
-          y[row] += v * x[c];
+          sum += values[idx] * x[cols[idx]];
         }
+        y[row] += sum;
       });
 }
 
@@ -440,6 +446,26 @@ void CompressedRowSparseMatrix::ScaleColumns(const double* scale) {
   for (int idx = 0; idx < rows_[num_rows_]; ++idx) {
     values_[idx] *= scale[cols_[idx]];
   }
+}
+
+void CompressedRowSparseMatrix::ScaleColumns(const double* scale,
+                                             ContextImpl* context,
+                                             int num_threads) {
+  CHECK(scale != nullptr);
+  const int nnz = rows_[num_rows_];
+  double* values = values_.data();
+  const int* cols = cols_.data();
+  ParallelForRange(
+      context,
+      0,
+      nnz,
+      num_threads,
+      [values, cols, scale](int start, int end) {
+        for (int idx = start; idx < end; ++idx) {
+          values[idx] *= scale[cols[idx]];
+        }
+      },
+      kMinBlockSizeParallelVectorOps);
 }
 
 void CompressedRowSparseMatrix::ToDenseMatrix(Matrix* dense_matrix) const {

@@ -102,6 +102,7 @@ class CERES_NO_EXPORT CompressedRowSparseMatrix : public SparseMatrix {
   // SparseMatrix interface.
   ~CompressedRowSparseMatrix() override;
   void SetZero() final;
+  void SetZero(ContextImpl* context, int num_threads) final;
   void RightMultiplyAndAccumulate(const double* x, double* y) const final;
   void RightMultiplyAndAccumulate(const double* x,
                                   double* y,
@@ -110,6 +111,9 @@ class CERES_NO_EXPORT CompressedRowSparseMatrix : public SparseMatrix {
   void LeftMultiplyAndAccumulate(const double* x, double* y) const final;
   void SquaredColumnNorm(double* x) const final;
   void ScaleColumns(const double* scale) final;
+  void ScaleColumns(const double* scale,
+                    ContextImpl* context,
+                    int num_threads) final;
   void ToDenseMatrix(Matrix* dense_matrix) const final;
   void ToTextFile(FILE* file) const final;
   int num_rows() const final { return num_rows_; }
