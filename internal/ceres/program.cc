@@ -291,7 +291,7 @@ std::unique_ptr<Program> Program::CreateReducedProgram(
   CHECK(fixed_cost != nullptr);
   CHECK(error != nullptr);
 
-  std::unique_ptr<Program> reduced_program = std::make_unique<Program>(*this);
+  auto reduced_program = std::make_unique<Program>(*this);
   if (!reduced_program->RemoveFixedBlocks(
           removed_parameter_blocks, fixed_cost, error)) {
     return nullptr;

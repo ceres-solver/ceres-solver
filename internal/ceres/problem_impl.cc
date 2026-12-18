@@ -602,7 +602,7 @@ bool ProblemImpl::Evaluate(const Problem::EvaluateOptions& evaluate_options,
   // take the residual blocks from the underlying program.
   Program program;
   *program.mutable_residual_blocks() =
-      ((evaluate_options.residual_blocks.size() > 0)
+      (!evaluate_options.residual_blocks.empty()
            ? evaluate_options.residual_blocks
            : program_->residual_blocks());
 
@@ -613,7 +613,7 @@ bool ProblemImpl::Evaluate(const Problem::EvaluateOptions& evaluate_options,
   std::vector<ParameterBlock*>& parameter_blocks =
       *program.mutable_parameter_blocks();
 
-  if (parameter_block_ptrs.size() == 0) {
+  if (parameter_block_ptrs.empty()) {
     // The user did not provide any parameter blocks, so default to
     // using all the parameter blocks in the order that they are in
     // the underlying program object.

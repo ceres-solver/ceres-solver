@@ -162,8 +162,7 @@ void TrustRegionMinimizer::Init(const Minimizer::Options& options,
   strategy_ = options_.trust_region_strategy.get();
 
   is_not_silent_ = !options.is_silent;
-  inner_iterations_are_enabled_ =
-      options.inner_iteration_minimizer.get() != nullptr;
+  inner_iterations_are_enabled_ = options.inner_iteration_minimizer != nullptr;
   inner_iterations_were_useful_ = false;
 
   num_parameters_ = evaluator_->NumParameters();

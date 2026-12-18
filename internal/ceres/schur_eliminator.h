@@ -282,7 +282,7 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
       const BlockSparseMatrixData& A,
       const double* b,
       int row_block_counter,
-      typename EigenTypes<kEBlockSize, kEBlockSize>::Matrix* eet,
+      typename EigenTypes<kEBlockSize, kEBlockSize>::Matrix* ete,
       double* g,
       double* buffer,
       BlockRandomAccessMatrix* lhs);
@@ -296,7 +296,7 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
 
   void ChunkOuterProduct(int thread_id,
                          const CompressedRowBlockStructure* bs,
-                         const Matrix& inverse_eet,
+                         const Matrix& inverse_ete,
                          const double* buffer,
                          const BufferLayoutType& buffer_layout,
                          BlockRandomAccessMatrix* lhs);

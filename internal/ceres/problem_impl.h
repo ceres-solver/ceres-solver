@@ -82,7 +82,7 @@ class CERES_NO_EXPORT ProblemImpl {
   // See the public problem.h file for description of these methods.
   ResidualBlockId AddResidualBlock(CostFunction* cost_function,
                                    LossFunction* loss_function,
-                                   double* const* const parameter_blocks,
+                                   double* const* parameter_blocks,
                                    int num_parameter_blocks);
 
   template <typename... Ts>
@@ -143,13 +143,13 @@ class CERES_NO_EXPORT ProblemImpl {
   void GetResidualBlocks(std::vector<ResidualBlockId>* residual_blocks) const;
 
   void GetParameterBlocksForResidualBlock(
-      const ResidualBlockId residual_block,
+      ResidualBlockId residual_block,
       std::vector<double*>* parameter_blocks) const;
 
   const CostFunction* GetCostFunctionForResidualBlock(
-      const ResidualBlockId residual_block) const;
+      ResidualBlockId residual_block) const;
   const LossFunction* GetLossFunctionForResidualBlock(
-      const ResidualBlockId residual_block) const;
+      ResidualBlockId residual_block) const;
 
   void GetResidualBlocksForParameterBlock(
       const double* values,
