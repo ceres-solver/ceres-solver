@@ -30,7 +30,7 @@
 
 #include "ceres/context_impl.h"
 
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 
 #ifndef CERES_NO_CUDA
 #include <string>

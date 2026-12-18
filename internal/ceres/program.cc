@@ -45,7 +45,6 @@
 #include "ceres/array_utils.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/evaluator.h"
-#include "ceres/internal/export.h"
 #include "ceres/parallel_for.h"
 #include "ceres/parameter_block.h"
 #include "ceres/problem.h"

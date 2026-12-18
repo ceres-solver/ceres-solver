@@ -34,7 +34,8 @@
 #include <memory>
 #include <vector>
 
-#include "Eigen/Dense"
+#include "Eigen/Core"
+#include "Eigen/LU"  // IWYU pragma: keep
 #include "absl/algorithm/container.h"
 #include "absl/container/btree_map.h"
 #include "absl/log/check.h"
@@ -43,12 +44,13 @@
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/block_structure.h"
 #include "ceres/eigen.h"
-#include "ceres/internal/config.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
 
 namespace ceres::internal {
+
+class ContextImpl;
 
 // Classes implementing the SchurEliminatorBase interface implement
 // variable elimination for linear least squares problems. Assuming

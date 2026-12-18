@@ -45,7 +45,6 @@
 #include "ceres/context_impl.h"
 #include "ceres/crs_matrix.h"
 #include "ceres/eigen.h"
-#include "ceres/internal/export.h"
 #include "ceres/parallel_for.h"
 #include "ceres/parallel_vector_ops.h"
 #include "ceres/triplet_sparse_matrix.h"

@@ -33,8 +33,10 @@
 
 #include <cmath>
 
+#include "Eigen/Core"
 #include "absl/algorithm/container.h"
 #include "absl/container/fixed_array.h"
+#include "ceres/context_impl.h"
 #include "ceres/eigen.h"
 #include "ceres/parallel_for.h"
 #include "ceres/parallel_vector_ops.h"

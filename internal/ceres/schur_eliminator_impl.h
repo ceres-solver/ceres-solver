@@ -52,17 +52,13 @@
 // namespace in TUs that modify the above define.
 #define Eigen EigenForCeres
 
-// This include must come before any #ifndef check on Ceres compile options.
-// clang-format off
-#include "ceres/internal/config.h"
-// clang-format on
-
 #include <algorithm>
-#include <map>
+#include <memory>
 
-#include "Eigen/Dense"
+#include "Eigen/Core"
 #include "absl/container/fixed_array.h"
 #include "absl/log/check.h"
+#include "absl/synchronization/mutex.h"
 #include "ceres/block_random_access_matrix.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/block_structure.h"
@@ -162,8 +158,8 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Init(
   chunk_outer_product_buffer_ =
       std::make_unique<double[]>(buffer_size_ * num_threads_);
 
-  rhs_locks_ = std::make_unique<absl::Mutex[]>(num_col_blocks -
-                                               num_eliminate_blocks_);
+  rhs_locks_ =
+      std::make_unique<absl::Mutex[]>(num_col_blocks - num_eliminate_blocks_);
 }
 
 template <int kRowBlockSize, int kEBlockSize, int kFBlockSize>

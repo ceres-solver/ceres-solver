@@ -34,6 +34,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "absl/synchronization/mutex.h"
 #include "ceres/cost_function.h"
@@ -41,6 +42,7 @@
 #include "ceres/internal/export.h"
 #include "ceres/iteration_callback.h"
 #include "ceres/manifold.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 

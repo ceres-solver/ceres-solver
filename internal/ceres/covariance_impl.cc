@@ -43,7 +43,6 @@
 #include <vector>
 
 #include "Eigen/Core"
-#include "Eigen/Dense"
 #include "Eigen/OrderingMethods"
 #include "Eigen/SVD"
 #include "Eigen/SparseCore"
@@ -58,7 +57,7 @@
 #include "ceres/crs_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/event_logger.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/manifold.h"
 #include "ceres/map_util.h"
 #include "ceres/parallel_for.h"

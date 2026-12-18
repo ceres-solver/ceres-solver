@@ -38,7 +38,6 @@
 #include "absl/synchronization/mutex.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
-#include "ceres/internal/export.h"
 
 namespace ceres::internal {
 

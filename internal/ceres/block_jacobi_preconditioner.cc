@@ -34,8 +34,8 @@
 #include <utility>
 #include <vector>
 
+#include "Eigen/Cholesky"
 #include "Eigen/Core"
-#include "Eigen/Dense"
 #include "absl/log/check.h"
 #include "absl/synchronization/mutex.h"
 #include "ceres/block_random_access_diagonal_matrix.h"

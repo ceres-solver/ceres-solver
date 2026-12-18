@@ -50,8 +50,7 @@
 #include "ceres/eigensparse.h"
 #include "ceres/execution_summary.h"
 #include "ceres/gradient_checking_cost_function.h"
-#include "ceres/internal/config.h"
-#include "ceres/internal/export.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/map_util.h"
 #include "ceres/minimizer.h"
 #include "ceres/parameter_block_ordering.h"

@@ -30,14 +30,14 @@
 
 #include "ceres/schur_eliminator.h"
 
-#include <Eigen/Core>
 #include <algorithm>
 #include <memory>
 #include <random>
 #include <utility>
 #include <vector>
 
-#include "Eigen/Dense"
+#include "Eigen/Cholesky"
+#include "Eigen/Core"
 #include "ceres/block_random_access_dense_matrix.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/block_structure.h"

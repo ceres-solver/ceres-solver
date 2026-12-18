@@ -34,7 +34,6 @@
 #include <random>
 #include <vector>
 
-#include "Eigen/Dense"
 #include "absl/strings/str_format.h"
 #include "ceres/block_random_access_diagonal_matrix.h"
 #include "ceres/block_random_access_matrix.h"

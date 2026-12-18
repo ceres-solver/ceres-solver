@@ -42,7 +42,7 @@
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/evaluator.h"
 #include "ceres/implicit_schur_complement.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/linear_solver.h"
 #include "ceres/partitioned_matrix_view.h"
 #include "ceres/power_series_expansion_preconditioner.h"

@@ -40,7 +40,6 @@
 #define CERES_INTERNAL_PROBLEM_IMPL_H_
 
 #include <array>
-#include <map>
 #include <memory>
 #include <vector>
 
@@ -50,10 +49,8 @@
 #include "ceres/context_impl.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
-#include "ceres/internal/port.h"
 #include "ceres/manifold.h"
 #include "ceres/problem.h"
-#include "ceres/types.h"
 
 namespace ceres {
 
