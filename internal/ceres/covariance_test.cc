@@ -34,13 +34,13 @@
 #include <array>
 #include <cstdint>
 #include <limits>
-#include <map>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "absl/algorithm/container.h"
+#include "absl/container/flat_hash_map.h"
 #include "absl/log/log.h"
 #include "absl/types/span.h"
 #include "ceres/autodiff_cost_function.h"
@@ -398,9 +398,7 @@ class PolynomialManifold : public Manifold {
 
 class CovarianceTest : public ::testing::Test {
  protected:
-  // TODO(sameeragarwal): Investigate if this should be an ordered or an
-  // unordered map.
-  using BoundsMap = std::map<const double*, std::pair<int, int>>;
+  using BoundsMap = absl::flat_hash_map<const double*, std::pair<int, int>>;
 
   void SetUp() override {
     double* x = parameters_;
