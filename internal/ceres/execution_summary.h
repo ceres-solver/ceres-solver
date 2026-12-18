@@ -35,6 +35,7 @@
 #include <string>
 #include <utility>
 
+#include "absl/base/thread_annotations.h"
 #include "absl/synchronization/mutex.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
@@ -47,24 +48,27 @@ struct CallStatistics {
   int calls{0};
 };
 
-// Struct used by various objects to report statistics about their
-// execution.
+// Thread-safe container used by various objects to report statistics about
+// their execution.
 class ExecutionSummary {
  public:
-  void IncrementTimeBy(const std::string& name, absl::Duration delta) {
+  void IncrementTimeBy(const std::string& name, absl::Duration delta)
+      ABSL_LOCKS_EXCLUDED(mutex_) {
     absl::MutexLock l(mutex_);
     CallStatistics& call_stats = statistics_[name];
     call_stats.time += delta;
     ++call_stats.calls;
   }
 
-  const std::map<std::string, CallStatistics>& statistics() const {
+  std::map<std::string, CallStatistics> statistics() const
+      ABSL_LOCKS_EXCLUDED(mutex_) {
+    absl::MutexLock l(mutex_);
     return statistics_;
   }
 
  private:
-  absl::Mutex mutex_;
-  std::map<std::string, CallStatistics> statistics_;
+  mutable absl::Mutex mutex_;
+  std::map<std::string, CallStatistics> statistics_ ABSL_GUARDED_BY(mutex_);
 };
 
 class ScopedExecutionTimer {

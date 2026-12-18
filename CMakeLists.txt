@@ -602,6 +602,11 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "Clang") # Matches Clang & AppleClang.
       "${CMAKE_CXX_FLAGS} -Qunused-arguments -mllvm -inline-threshold=600")
   endif ()
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-return-type-c-linkage")
+  add_cxx_compiler_flag_if_supported(CERES_CLANG_CXX_FLAGS
+                                     -Wthread-safety-analysis)
+  add_cxx_compiler_flag_if_supported(CERES_CLANG_CXX_FLAGS
+                                     -Wthread-safety-reference)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${CERES_CLANG_CXX_FLAGS}")
 endif ()
 
 add_compile_definitions($<$<BOOL:${WIN32}>:NOMINMAX>)

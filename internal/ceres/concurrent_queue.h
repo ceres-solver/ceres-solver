@@ -68,7 +68,7 @@ class ConcurrentQueue {
   ConcurrentQueue& operator=(const ConcurrentQueue&) = delete;
 
   // Enqueues `value` and wakes a thread blocked in WaitAndPop(), if any.
-  void Push(T value) {
+  void Push(T value) ABSL_LOCKS_EXCLUDED(mutex_) {
     absl::MutexLock lock(mutex_);
     queue_.push(std::move(value));
   }
@@ -76,7 +76,7 @@ class ConcurrentQueue {
   // Removes and returns the next item. Blocks while the queue is empty until
   // an item is pushed or Close() is called. Returns std::nullopt only when the
   // queue is empty after Close().
-  std::optional<T> WaitAndPop() {
+  std::optional<T> WaitAndPop() ABSL_LOCKS_EXCLUDED(mutex_) {
     // Use a static function paired with `this` rather than a stack-local
     // lambda so all waiting threads pass an identical (fn, arg) pair to
     // absl::Condition, allowing absl::Mutex to deduplicate predicate checks
@@ -93,7 +93,7 @@ class ConcurrentQueue {
 
   // Closes the queue and wakes all threads blocked in WaitAndPop() so they exit
   // once remaining items are drained. Idempotent and irreversible.
-  void Close() {
+  void Close() ABSL_LOCKS_EXCLUDED(mutex_) {
     absl::MutexLock lock(mutex_);
     closed_ = true;
   }

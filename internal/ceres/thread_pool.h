@@ -70,11 +70,11 @@ class CERES_NO_EXPORT ThreadPool {
   ThreadPool& operator=(const ThreadPool&) = delete;
 
   // Drains queued tasks on active workers and joins them.
-  ~ThreadPool();
+  ~ThreadPool() ABSL_LOCKS_EXCLUDED(thread_pool_mutex_);
 
   // Grows the pool to num_threads workers, clamped to [0, MaxThreads()];
   // never shrinks.
-  void Resize(int num_threads) {
+  void Resize(int num_threads) ABSL_LOCKS_EXCLUDED(thread_pool_mutex_) {
     const int target = std::clamp(num_threads, 0, max_threads_);
     if (target <= num_threads_.load(std::memory_order_relaxed)) {
       return;

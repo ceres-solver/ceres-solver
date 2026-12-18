@@ -136,7 +136,7 @@ GradientCheckingIterationCallback::GradientCheckingIterationCallback()
 
 CallbackReturnType GradientCheckingIterationCallback::operator()(
     const IterationSummary& /*summary*/) {
-  if (gradient_error_detected_) {
+  if (gradient_error_detected()) {
     LOG(ERROR) << "Gradient error detected. Terminating solver.";
     return SOLVER_ABORT;
   }
@@ -144,7 +144,7 @@ CallbackReturnType GradientCheckingIterationCallback::operator()(
 }
 
 void GradientCheckingIterationCallback::SetGradientErrorDetected(
-    std::string& error_log) {
+    const std::string& error_log) {
   absl::MutexLock l(mutex_);
   gradient_error_detected_ = true;
   absl::StrAppend(&error_log_, "\n", error_log);

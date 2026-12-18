@@ -36,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/base/thread_annotations.h"
 #include "absl/synchronization/mutex.h"
 #include "ceres/cost_function.h"
 #include "ceres/internal/disable_warnings.h"
@@ -57,19 +58,27 @@ class CERES_NO_EXPORT GradientCheckingIterationCallback
 
   // Will return SOLVER_CONTINUE until a gradient error has been detected,
   // then return SOLVER_ABORT.
-  CallbackReturnType operator()(const IterationSummary& summary) final;
+  CallbackReturnType operator()(const IterationSummary& summary) final
+      ABSL_LOCKS_EXCLUDED(mutex_);
 
   // Notify this that a gradient error has occurred (thread safe).
-  void SetGradientErrorDetected(std::string& error_log);
+  void SetGradientErrorDetected(const std::string& error_log)
+      ABSL_LOCKS_EXCLUDED(mutex_);
 
-  // Retrieve error status (not thread safe).
-  bool gradient_error_detected() const { return gradient_error_detected_; }
-  const std::string& error_log() const { return error_log_; }
+  // Retrieve error status (thread safe).
+  bool gradient_error_detected() const ABSL_LOCKS_EXCLUDED(mutex_) {
+    absl::MutexLock l(mutex_);
+    return gradient_error_detected_;
+  }
+  std::string error_log() const ABSL_LOCKS_EXCLUDED(mutex_) {
+    absl::MutexLock l(mutex_);
+    return error_log_;
+  }
 
  private:
-  bool gradient_error_detected_;
-  std::string error_log_;
-  absl::Mutex mutex_;
+  mutable absl::Mutex mutex_;
+  bool gradient_error_detected_ ABSL_GUARDED_BY(mutex_);
+  std::string error_log_ ABSL_GUARDED_BY(mutex_);
 };
 
 // Creates a CostFunction that checks the Jacobians that cost_function computes

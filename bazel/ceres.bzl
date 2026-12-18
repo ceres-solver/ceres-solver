@@ -182,7 +182,13 @@ def ceres_library(
                 "config/ceres/internal/config.h",
                 "config/ceres/internal/export.h",
             ]),
-        copts = schur_eliminator_copts,
+        copts = schur_eliminator_copts + select({
+            "@rules_cc//cc/compiler:clang": [
+                "-Wthread-safety-analysis",
+                "-Wthread-safety-reference",
+            ],
+            "//conditions:default": [],
+        }),
 
         # These include directories and defines are propagated to other targets
         # depending on Ceres.
