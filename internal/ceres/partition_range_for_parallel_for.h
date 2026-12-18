@@ -33,6 +33,7 @@
 #define CERES_INTERNAL_PARTITION_RANGE_FOR_PARALLEL_FOR_H_
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace ceres::internal {
@@ -126,15 +127,14 @@ std::vector<int> PartitionRangeForParallelFor(
     const int partition_cost =
         partition_cost_lower_bound +
         (partition_cost_upper_bound - partition_cost_lower_bound) / 2;
-    bool admissible = MaxPartitionCostIsFeasible(
-        start,
-        end,
-        max_num_partitions,
-        partition_cost,
-        cumulative_cost_offset,
-        cumulative_cost_data,
-        std::forward<CumulativeCostFun>(cumulative_cost_fun),
-        &partition);
+    bool admissible = MaxPartitionCostIsFeasible(start,
+                                                 end,
+                                                 max_num_partitions,
+                                                 partition_cost,
+                                                 cumulative_cost_offset,
+                                                 cumulative_cost_data,
+                                                 cumulative_cost_fun,
+                                                 &partition);
     if (admissible) {
       partition_cost_upper_bound = partition_cost;
       std::swap(partition, partition_upper_bound);
