@@ -63,77 +63,77 @@ class CompressedRowSparseMatrixTest : public ::testing::Test {
 
     ASSERT_NE(problem, nullptr);
 
-    tsm.reset(down_cast<TripletSparseMatrix*>(problem->A.release()));
-    crsm = CompressedRowSparseMatrix::FromTripletSparseMatrix(*tsm);
+    tsm_.reset(down_cast<TripletSparseMatrix*>(problem->A.release()));
+    crsm_ = CompressedRowSparseMatrix::FromTripletSparseMatrix(*tsm_);
 
-    num_rows = tsm->num_rows();
-    num_cols = tsm->num_cols();
+    num_rows_ = tsm_->num_rows();
+    num_cols_ = tsm_->num_cols();
 
-    std::vector<Block>* row_blocks = crsm->mutable_row_blocks();
-    row_blocks->resize(num_rows);
+    std::vector<Block>* row_blocks = crsm_->mutable_row_blocks();
+    row_blocks->resize(num_rows_);
     for (int i = 0; i < row_blocks->size(); ++i) {
       (*row_blocks)[i] = Block(1, i);
     }
-    std::vector<Block>* col_blocks = crsm->mutable_col_blocks();
-    col_blocks->resize(num_cols);
+    std::vector<Block>* col_blocks = crsm_->mutable_col_blocks();
+    col_blocks->resize(num_cols_);
     for (int i = 0; i < col_blocks->size(); ++i) {
       (*col_blocks)[i] = Block(1, i);
     }
   }
 
-  int num_rows;
-  int num_cols;
+  int num_rows_;
+  int num_cols_;
 
-  std::unique_ptr<TripletSparseMatrix> tsm;
-  std::unique_ptr<CompressedRowSparseMatrix> crsm;
+  std::unique_ptr<TripletSparseMatrix> tsm_;
+  std::unique_ptr<CompressedRowSparseMatrix> crsm_;
 };
 
 TEST_F(CompressedRowSparseMatrixTest, Scale) {
-  Vector scale(num_cols);
-  for (int i = 0; i < num_cols; ++i) {
+  Vector scale(num_cols_);
+  for (int i = 0; i < num_cols_; ++i) {
     scale(i) = i + 1;
   }
 
-  tsm->ScaleColumns(scale.data());
-  crsm->ScaleColumns(scale.data());
-  EXPECT_THAT(RightMultiplyByIdentity(*crsm),
-              MatrixEq(RightMultiplyByIdentity(*tsm)));
+  tsm_->ScaleColumns(scale.data());
+  crsm_->ScaleColumns(scale.data());
+  EXPECT_THAT(RightMultiplyByIdentity(*crsm_),
+              MatrixEq(RightMultiplyByIdentity(*tsm_)));
 }
 
 TEST_F(CompressedRowSparseMatrixTest, DeleteRows) {
   // Clear the row and column blocks as these are purely scalar tests.
-  crsm->mutable_row_blocks()->clear();
-  crsm->mutable_col_blocks()->clear();
+  crsm_->mutable_row_blocks()->clear();
+  crsm_->mutable_col_blocks()->clear();
 
-  for (int i = 0; i < num_rows; ++i) {
-    tsm->Resize(num_rows - i, num_cols);
-    crsm->DeleteRows(crsm->num_rows() - tsm->num_rows());
-    EXPECT_THAT(RightMultiplyByIdentity(*crsm),
-                MatrixEq(RightMultiplyByIdentity(*tsm)));
+  for (int i = 0; i < num_rows_; ++i) {
+    tsm_->Resize(num_rows_ - i, num_cols_);
+    crsm_->DeleteRows(crsm_->num_rows() - tsm_->num_rows());
+    EXPECT_THAT(RightMultiplyByIdentity(*crsm_),
+                MatrixEq(RightMultiplyByIdentity(*tsm_)));
   }
 }
 
 TEST_F(CompressedRowSparseMatrixTest, AppendRows) {
   // Clear the row and column blocks as these are purely scalar tests.
-  crsm->mutable_row_blocks()->clear();
-  crsm->mutable_col_blocks()->clear();
+  crsm_->mutable_row_blocks()->clear();
+  crsm_->mutable_col_blocks()->clear();
 
-  for (int i = 0; i < num_rows; ++i) {
-    TripletSparseMatrix tsm_appendage(*tsm);
-    tsm_appendage.Resize(i, num_cols);
+  for (int i = 0; i < num_rows_; ++i) {
+    TripletSparseMatrix tsm_appendage(*tsm_);
+    tsm_appendage.Resize(i, num_cols_);
 
-    tsm->AppendRows(tsm_appendage);
+    tsm_->AppendRows(tsm_appendage);
     auto crsm_appendage =
         CompressedRowSparseMatrix::FromTripletSparseMatrix(tsm_appendage);
 
-    crsm->AppendRows(*crsm_appendage);
-    EXPECT_THAT(RightMultiplyByIdentity(*crsm),
-                MatrixEq(RightMultiplyByIdentity(*tsm)));
+    crsm_->AppendRows(*crsm_appendage);
+    EXPECT_THAT(RightMultiplyByIdentity(*crsm_),
+                MatrixEq(RightMultiplyByIdentity(*tsm_)));
   }
 }
 
 TEST_F(CompressedRowSparseMatrixTest, AppendAndDeleteBlockDiagonalMatrix) {
-  int num_diagonal_rows = crsm->num_cols();
+  int num_diagonal_rows = crsm_->num_cols();
 
   auto diagonal = std::make_unique<double[]>(num_diagonal_rows);
   for (int i = 0; i < num_diagonal_rows; ++i) {
@@ -145,16 +145,16 @@ TEST_F(CompressedRowSparseMatrixTest, AppendAndDeleteBlockDiagonalMatrix) {
   row_and_column_blocks.emplace_back(2, 1);
   row_and_column_blocks.emplace_back(2, 3);
 
-  const std::vector<Block> pre_row_blocks = crsm->row_blocks();
-  const std::vector<Block> pre_col_blocks = crsm->col_blocks();
+  const std::vector<Block> pre_row_blocks = crsm_->row_blocks();
+  const std::vector<Block> pre_col_blocks = crsm_->col_blocks();
 
   auto appendage = CompressedRowSparseMatrix::CreateBlockDiagonalMatrix(
       diagonal.get(), row_and_column_blocks);
 
-  crsm->AppendRows(*appendage);
+  crsm_->AppendRows(*appendage);
 
-  const std::vector<Block> post_row_blocks = crsm->row_blocks();
-  const std::vector<Block> post_col_blocks = crsm->col_blocks();
+  const std::vector<Block> post_row_blocks = crsm_->row_blocks();
+  const std::vector<Block> post_col_blocks = crsm_->col_blocks();
 
   std::vector<Block> expected_row_blocks = pre_row_blocks;
   expected_row_blocks.insert(expected_row_blocks.end(),
@@ -163,31 +163,31 @@ TEST_F(CompressedRowSparseMatrixTest, AppendAndDeleteBlockDiagonalMatrix) {
 
   const std::vector<Block>& expected_col_blocks = pre_col_blocks;
 
-  EXPECT_EQ(expected_row_blocks, crsm->row_blocks());
-  EXPECT_EQ(expected_col_blocks, crsm->col_blocks());
+  EXPECT_EQ(expected_row_blocks, crsm_->row_blocks());
+  EXPECT_EQ(expected_col_blocks, crsm_->col_blocks());
 
-  crsm->DeleteRows(num_diagonal_rows);
-  EXPECT_EQ(crsm->row_blocks(), pre_row_blocks);
-  EXPECT_EQ(crsm->col_blocks(), pre_col_blocks);
+  crsm_->DeleteRows(num_diagonal_rows);
+  EXPECT_EQ(crsm_->row_blocks(), pre_row_blocks);
+  EXPECT_EQ(crsm_->col_blocks(), pre_col_blocks);
 }
 
 TEST_F(CompressedRowSparseMatrixTest, ToDenseMatrix) {
   Matrix tsm_dense;
   Matrix crsm_dense;
 
-  tsm->ToDenseMatrix(&tsm_dense);
-  crsm->ToDenseMatrix(&crsm_dense);
+  tsm_->ToDenseMatrix(&tsm_dense);
+  crsm_->ToDenseMatrix(&crsm_dense);
 
   EXPECT_THAT(tsm_dense, MatrixEq(crsm_dense));
 }
 
 TEST_F(CompressedRowSparseMatrixTest, ToCRSMatrix) {
   CRSMatrix crs_matrix;
-  crsm->ToCRSMatrix(&crs_matrix);
-  EXPECT_EQ(crsm->num_rows(), crs_matrix.num_rows);
-  EXPECT_EQ(crsm->num_cols(), crs_matrix.num_cols);
+  crsm_->ToCRSMatrix(&crs_matrix);
+  EXPECT_EQ(crsm_->num_rows(), crs_matrix.num_rows);
+  EXPECT_EQ(crsm_->num_cols(), crs_matrix.num_cols);
   EXPECT_THAT(
-      *crsm,
+      *crsm_,
       CompressedRowsAre(crs_matrix.rows, crs_matrix.cols, crs_matrix.values));
 }
 
@@ -545,15 +545,15 @@ TEST_P(CompressedRowSparseMatrixParallelTest, SetZeroAndScaleColumns) {
   }
 
   matrix->ScaleColumns(scale.data(), &context_, num_threads);
-  EXPECT_NEAR(
-      (expected_values - ConstVectorRef(matrix->values(), matrix->num_nonzeros()))
-          .norm(),
-      0.0,
-      1e-12);
+  EXPECT_NEAR((expected_values -
+               ConstVectorRef(matrix->values(), matrix->num_nonzeros()))
+                  .norm(),
+              0.0,
+              1e-12);
 
   matrix->SetZero(&context_, num_threads);
-  EXPECT_EQ(
-      ConstVectorRef(matrix->values(), matrix->num_nonzeros()).norm(), 0.0);
+  EXPECT_EQ(ConstVectorRef(matrix->values(), matrix->num_nonzeros()).norm(),
+            0.0);
 }
 INSTANTIATE_TEST_SUITE_P(ParallelProducts,
                          CompressedRowSparseMatrixParallelTest,

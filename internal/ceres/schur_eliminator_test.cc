@@ -65,16 +65,16 @@ class SchurEliminatorTest : public ::testing::Test {
   }
 
   void SetupHelper(LinearLeastSquaresProblem* problem) {
-    A.reset(down_cast<BlockSparseMatrix*>(problem->A.release()));
-    b = std::move(problem->b);
-    D = std::move(problem->D);
+    jacobian_.reset(down_cast<BlockSparseMatrix*>(problem->A.release()));
+    b_ = std::move(problem->b);
+    diagonal_ = std::move(problem->D);
 
-    num_eliminate_blocks = problem->num_eliminate_blocks;
-    num_eliminate_cols = 0;
-    const CompressedRowBlockStructure* bs = A->block_structure();
+    num_eliminate_blocks_ = problem->num_eliminate_blocks;
+    num_eliminate_cols_ = 0;
+    const CompressedRowBlockStructure* bs = jacobian_->block_structure();
 
-    for (int i = 0; i < num_eliminate_blocks; ++i) {
-      num_eliminate_cols += bs->cols[i].size;
+    for (int i = 0; i < num_eliminate_blocks_; ++i) {
+      num_eliminate_cols_ += bs->cols[i].size;
     }
   }
 
@@ -83,31 +83,31 @@ class SchurEliminatorTest : public ::testing::Test {
   // algebra.
   void ComputeReferenceSolution(const Vector& D) {
     Matrix J;
-    A->ToDenseMatrix(&J);
-    VectorRef f(b.get(), J.rows());
+    jacobian_->ToDenseMatrix(&J);
+    VectorRef f(b_.get(), J.rows());
 
     Matrix H = (D.cwiseProduct(D)).asDiagonal();
     H.noalias() += J.transpose() * J;
 
     const Vector g = J.transpose() * f;
-    const int schur_size = J.cols() - num_eliminate_cols;
+    const int schur_size = J.cols() - num_eliminate_cols_;
 
-    lhs_expected.resize(schur_size, schur_size);
-    lhs_expected.setZero();
+    lhs_expected_.resize(schur_size, schur_size);
+    lhs_expected_.setZero();
 
-    rhs_expected.resize(schur_size);
-    rhs_expected.setZero();
+    rhs_expected_.resize(schur_size);
+    rhs_expected_.setZero();
 
-    sol_expected.resize(J.cols());
-    sol_expected.setZero();
+    sol_expected_.resize(J.cols());
+    sol_expected_.setZero();
 
-    Matrix P = H.block(0, 0, num_eliminate_cols, num_eliminate_cols);
-    Matrix Q = H.block(0, num_eliminate_cols, num_eliminate_cols, schur_size);
-    Matrix R =
-        H.block(num_eliminate_cols, num_eliminate_cols, schur_size, schur_size);
+    Matrix P = H.block(0, 0, num_eliminate_cols_, num_eliminate_cols_);
+    Matrix Q = H.block(0, num_eliminate_cols_, num_eliminate_cols_, schur_size);
+    Matrix R = H.block(
+        num_eliminate_cols_, num_eliminate_cols_, schur_size, schur_size);
     int row = 0;
-    const CompressedRowBlockStructure* bs = A->block_structure();
-    for (int i = 0; i < num_eliminate_blocks; ++i) {
+    const CompressedRowBlockStructure* bs = jacobian_->block_structure();
+    for (int i = 0; i < num_eliminate_blocks_; ++i) {
       const int block_size = bs->cols[i].size;
       P.block(row, row, block_size, block_size) =
           P.block(row, row, block_size, block_size)
@@ -116,10 +116,10 @@ class SchurEliminatorTest : public ::testing::Test {
       row += block_size;
     }
 
-    lhs_expected.triangularView<Eigen::Upper>() = R - Q.transpose() * P * Q;
-    rhs_expected =
-        g.tail(schur_size) - Q.transpose() * P * g.head(num_eliminate_cols);
-    sol_expected = H.llt().solve(g);
+    lhs_expected_.triangularView<Eigen::Upper>() = R - Q.transpose() * P * Q;
+    rhs_expected_ =
+        g.tail(schur_size) - Q.transpose() * P * g.head(num_eliminate_cols_);
+    sol_expected_ = H.llt().solve(g);
   }
 
   void EliminateSolveAndCompare(const VectorRef& diagonal,
@@ -127,12 +127,12 @@ class SchurEliminatorTest : public ::testing::Test {
                                 const double relative_tolerance,
                                 int num_threads) {
     context_.EnsureMinimumThreads(num_threads);
-    const CompressedRowBlockStructure* bs = A->block_structure();
+    const CompressedRowBlockStructure* bs = jacobian_->block_structure();
     const int num_col_blocks = bs->cols.size();
-    auto blocks = Tail(bs->cols, num_col_blocks - num_eliminate_blocks);
+    auto blocks = Tail(bs->cols, num_col_blocks - num_eliminate_blocks_);
     BlockRandomAccessDenseMatrix lhs(blocks, &context_, num_threads);
 
-    const int num_cols = A->num_cols();
+    const int num_cols = jacobian_->num_cols();
     const int schur_size = lhs.num_rows();
 
     Vector rhs(schur_size);
@@ -140,10 +140,10 @@ class SchurEliminatorTest : public ::testing::Test {
     LinearSolver::Options options;
     options.context = &context_;
     options.num_threads = num_threads;
-    options.elimination_groups.push_back(num_eliminate_blocks);
+    options.elimination_groups.push_back(num_eliminate_blocks_);
     if (use_static_structure) {
       DetectStructure(*bs,
-                      num_eliminate_blocks,
+                      num_eliminate_blocks_,
                       &options.row_block_size,
                       &options.e_block_size,
                       &options.f_block_size);
@@ -151,9 +151,12 @@ class SchurEliminatorTest : public ::testing::Test {
 
     std::unique_ptr<SchurEliminatorBase> eliminator =
         SchurEliminatorBase::Create(options);
-    eliminator->Init(num_eliminate_blocks, A->block_structure());
-    eliminator->Eliminate(
-        BlockSparseMatrixData(*A), b.get(), diagonal.data(), &lhs, rhs.data());
+    eliminator->Init(num_eliminate_blocks_, jacobian_->block_structure());
+    eliminator->Eliminate(BlockSparseMatrixData(*jacobian_),
+                          b_.get(),
+                          diagonal.data(),
+                          &lhs,
+                          rhs.data());
 
     MatrixRef lhs_ref(lhs.mutable_values(), lhs.num_rows(), lhs.num_cols());
     Vector reduced_sol =
@@ -163,8 +166,8 @@ class SchurEliminatorTest : public ::testing::Test {
     Vector sol(num_cols);
     sol.setZero();
     sol.tail(schur_size) = reduced_sol;
-    eliminator->BackSubstitute(BlockSparseMatrixData(*A),
-                               b.get(),
+    eliminator->BackSubstitute(BlockSparseMatrixData(*jacobian_),
+                               b_.get(),
                                diagonal.data(),
                                reduced_sol.data(),
                                sol.data());
@@ -172,65 +175,77 @@ class SchurEliminatorTest : public ::testing::Test {
     const Matrix symmetric_lhs = lhs_ref.selfadjointView<Eigen::Upper>();
     EXPECT_THAT(
         symmetric_lhs,
-        RelativeNormNear(Matrix(lhs_expected.selfadjointView<Eigen::Upper>()),
+        RelativeNormNear(Matrix(lhs_expected_.selfadjointView<Eigen::Upper>()),
                          relative_tolerance));
-    EXPECT_THAT(rhs, RelativeNormNear(rhs_expected, relative_tolerance));
-    EXPECT_THAT(sol, RelativeNormNear(sol_expected, relative_tolerance));
+    EXPECT_THAT(rhs, RelativeNormNear(rhs_expected_, relative_tolerance));
+    EXPECT_THAT(sol, RelativeNormNear(sol_expected_, relative_tolerance));
   }
 
   ContextImpl context_;
 
-  std::unique_ptr<BlockSparseMatrix> A;
-  std::unique_ptr<double[]> b;
-  std::unique_ptr<double[]> D;
-  int num_eliminate_blocks;
-  int num_eliminate_cols;
+  std::unique_ptr<BlockSparseMatrix> jacobian_;
+  std::unique_ptr<double[]> b_;
+  std::unique_ptr<double[]> diagonal_;
+  int num_eliminate_blocks_;
+  int num_eliminate_cols_;
 
-  Matrix lhs_expected;
-  Vector rhs_expected;
-  Vector sol_expected;
+  Matrix lhs_expected_;
+  Vector rhs_expected_;
+  Vector sol_expected_;
 };
 
 TEST_F(SchurEliminatorTest, ScalarProblemNoRegularization) {
   SetUpFromId(2);
-  Vector zero(A->num_cols());
+  Vector zero(jacobian_->num_cols());
   zero.setZero();
 
-  ComputeReferenceSolution(VectorRef(zero.data(), A->num_cols()));
+  ComputeReferenceSolution(VectorRef(zero.data(), jacobian_->num_cols()));
   for (int num_threads : {1, 4}) {
-    EliminateSolveAndCompare(
-        VectorRef(zero.data(), A->num_cols()), true, 1e-14, num_threads);
-    EliminateSolveAndCompare(
-        VectorRef(zero.data(), A->num_cols()), false, 1e-14, num_threads);
+    EliminateSolveAndCompare(VectorRef(zero.data(), jacobian_->num_cols()),
+                             true,
+                             1e-14,
+                             num_threads);
+    EliminateSolveAndCompare(VectorRef(zero.data(), jacobian_->num_cols()),
+                             false,
+                             1e-14,
+                             num_threads);
   }
 }
 
 TEST_F(SchurEliminatorTest, ScalarProblemWithRegularization) {
   SetUpFromId(2);
-  ComputeReferenceSolution(VectorRef(D.get(), A->num_cols()));
+  ComputeReferenceSolution(VectorRef(diagonal_.get(), jacobian_->num_cols()));
   for (int num_threads : {1, 4}) {
-    EliminateSolveAndCompare(
-        VectorRef(D.get(), A->num_cols()), true, 1e-14, num_threads);
-    EliminateSolveAndCompare(
-        VectorRef(D.get(), A->num_cols()), false, 1e-14, num_threads);
+    EliminateSolveAndCompare(VectorRef(diagonal_.get(), jacobian_->num_cols()),
+                             true,
+                             1e-14,
+                             num_threads);
+    EliminateSolveAndCompare(VectorRef(diagonal_.get(), jacobian_->num_cols()),
+                             false,
+                             1e-14,
+                             num_threads);
   }
 }
 
 TEST_F(SchurEliminatorTest, VaryingFBlockSizeWithStaticStructure) {
   SetUpFromId(4);
-  ComputeReferenceSolution(VectorRef(D.get(), A->num_cols()));
+  ComputeReferenceSolution(VectorRef(diagonal_.get(), jacobian_->num_cols()));
   for (int num_threads : {1, 4}) {
-    EliminateSolveAndCompare(
-        VectorRef(D.get(), A->num_cols()), true, 1e-14, num_threads);
+    EliminateSolveAndCompare(VectorRef(diagonal_.get(), jacobian_->num_cols()),
+                             true,
+                             1e-14,
+                             num_threads);
   }
 }
 
 TEST_F(SchurEliminatorTest, VaryingFBlockSizeWithoutStaticStructure) {
   SetUpFromId(4);
-  ComputeReferenceSolution(VectorRef(D.get(), A->num_cols()));
+  ComputeReferenceSolution(VectorRef(diagonal_.get(), jacobian_->num_cols()));
   for (int num_threads : {1, 4}) {
-    EliminateSolveAndCompare(
-        VectorRef(D.get(), A->num_cols()), false, 1e-14, num_threads);
+    EliminateSolveAndCompare(VectorRef(diagonal_.get(), jacobian_->num_cols()),
+                             false,
+                             1e-14,
+                             num_threads);
   }
 }
 

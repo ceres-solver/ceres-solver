@@ -101,9 +101,9 @@ struct BALData {
     }
 
     const int num_parameters = program->NumParameters();
-    D.resize(num_parameters);
+    diagonal.resize(num_parameters);
     for (int i = 0; i < num_parameters; ++i) {
-      D[i] = rnorm(rng);
+      diagonal[i] = rnorm(rng);
     }
   }
 
@@ -229,12 +229,13 @@ struct BALData {
     auto block_sparse = BlockSparseJacobianPartitioned(options.context);
     implicit_schur_complement_diag =
         std::make_unique<ImplicitSchurComplement>(options);
-    implicit_schur_complement_diag->Init(*block_sparse, D.data(), b.data());
+    implicit_schur_complement_diag->Init(
+        *block_sparse, diagonal.data(), b.data());
     return implicit_schur_complement_diag.get();
   }
 
   Vector parameters;
-  Vector D;
+  Vector diagonal;
   Vector b;
   std::unique_ptr<BundleAdjustmentProblem> bal_problem;
   std::unique_ptr<PreprocessedProblem> preprocessed_problem;

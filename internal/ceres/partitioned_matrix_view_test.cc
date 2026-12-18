@@ -73,8 +73,8 @@ class PartitionedMatrixViewTest : public ::testing::TestWithParam<Param> {
     const int num_threads = std::get<1>(GetParam());
     auto problem = CreateLinearLeastSquaresProblemFromId(problem_id);
     ASSERT_NE(problem, nullptr);
-    A_ = std::move(problem->A);
-    auto block_sparse = down_cast<BlockSparseMatrix*>(A_.get());
+    matrix_ = std::move(problem->A);
+    auto block_sparse = down_cast<BlockSparseMatrix*>(matrix_.get());
 
     options_.num_threads = num_threads;
     options_.context = &context_;
@@ -90,8 +90,8 @@ class PartitionedMatrixViewTest : public ::testing::TestWithParam<Param> {
     EXPECT_EQ(pmv_->num_col_blocks_f(),
               block_sparse->block_structure()->cols.size() -
                   problem->num_eliminate_blocks);
-    EXPECT_EQ(pmv_->num_cols(), A_->num_cols());
-    EXPECT_EQ(pmv_->num_rows(), A_->num_rows());
+    EXPECT_EQ(pmv_->num_cols(), matrix_->num_cols());
+    EXPECT_EQ(pmv_->num_rows(), matrix_->num_rows());
   }
 
   double RandDouble() { return distribution_(prng_); }
@@ -99,7 +99,7 @@ class PartitionedMatrixViewTest : public ::testing::TestWithParam<Param> {
   LinearSolver::Options options_;
   ContextImpl context_;
   std::unique_ptr<LinearLeastSquaresProblem> problem_;
-  std::unique_ptr<SparseMatrix> A_;
+  std::unique_ptr<SparseMatrix> matrix_;
   std::unique_ptr<PartitionedMatrixViewBase> pmv_;
   std::unique_ptr<PartitionedMatrixViewBase> pmv_single_threaded_;
   std::mt19937 prng_;
@@ -117,7 +117,7 @@ TEST_P(PartitionedMatrixViewTest, RightMultiplyAndAccumulateE) {
   }
 
   Vector expected = Vector::Zero(pmv_->num_rows());
-  A_->RightMultiplyAndAccumulate(x2.data(), expected.data());
+  matrix_->RightMultiplyAndAccumulate(x2.data(), expected.data());
 
   Vector actual = Vector::Zero(pmv_->num_rows());
   pmv_->RightMultiplyAndAccumulateE(x1.data(), actual.data());
@@ -138,7 +138,7 @@ TEST_P(PartitionedMatrixViewTest, RightMultiplyAndAccumulateF) {
   pmv_->RightMultiplyAndAccumulateF(x1.data(), actual.data());
 
   Vector expected = Vector::Zero(pmv_->num_rows());
-  A_->RightMultiplyAndAccumulate(x2.data(), expected.data());
+  matrix_->RightMultiplyAndAccumulate(x2.data(), expected.data());
 
   EXPECT_THAT(actual, MatrixPointwise(DoubleNear(kEpsilon), expected));
 }
@@ -154,7 +154,7 @@ TEST_P(PartitionedMatrixViewTest, LeftMultiplyAndAccumulate) {
   Vector e_actual = Vector::Zero(pmv_->num_cols_e());
   Vector f_actual = Vector::Zero(pmv_->num_cols_f());
 
-  A_->LeftMultiplyAndAccumulate(x.data(), expected.data());
+  matrix_->LeftMultiplyAndAccumulate(x.data(), expected.data());
   pmv_->LeftMultiplyAndAccumulateE(x.data(), e_actual.data());
   pmv_->LeftMultiplyAndAccumulateF(x.data(), f_actual.data());
 
@@ -180,7 +180,7 @@ TEST_P(PartitionedMatrixViewTest, BlockDiagonalFtF) {
   EXPECT_EQ(bs_diagonal->rows.size(), num_col_blocks_f);
 
   Matrix EF;
-  A_->ToDenseMatrix(&EF);
+  matrix_->ToDenseMatrix(&EF);
   const auto F = EF.topRightCorner(num_rows, num_cols_f);
 
   const Matrix FtF = F.transpose() * F;
@@ -189,7 +189,7 @@ TEST_P(PartitionedMatrixViewTest, BlockDiagonalFtF) {
 
   // FtF might be not block-diagonal, but only its diagonal blocks are expected.
   Matrix expected_FtF = Matrix::Zero(num_cols_f, num_cols_f);
-  auto bs = down_cast<BlockSparseMatrix*>(A_.get())->block_structure();
+  auto bs = down_cast<BlockSparseMatrix*>(matrix_.get())->block_structure();
   for (int i = 0; i < num_col_blocks_f; ++i) {
     const auto col_block_f = bs->cols[num_col_blocks_e + i];
     const int block_size = col_block_f.size;
@@ -215,7 +215,7 @@ TEST_P(PartitionedMatrixViewTest, BlockDiagonalEtE) {
   EXPECT_EQ(bs->rows.size(), num_col_blocks_e);
 
   Matrix EF;
-  A_->ToDenseMatrix(&EF);
+  matrix_->ToDenseMatrix(&EF);
   const auto E = EF.topLeftCorner(num_rows, num_cols_e);
 
   Matrix expected_EtE = E.transpose() * E;
