@@ -119,7 +119,7 @@ TEST(ParallelForWithRange, NumThreads) {
 TEST(ParallelForWithRange, MinimalSize) {
   ContextImpl context;
   constexpr int kNumThreads = 4;
-  constexpr int kMinBlockSize = 5;
+  static constexpr int kMinBlockSize = 5;
   context.EnsureMinimumThreads(kNumThreads);
 
   for (int size = kMinBlockSize; size <= 25; ++size) {
