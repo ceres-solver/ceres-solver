@@ -193,7 +193,7 @@ class ProgramEvaluator final : public Evaluator {
         num_residual_blocks,
         options_.num_threads,
         [&](int thread_id, int i) {
-          if (abort) {
+          if (abort.load(std::memory_order_relaxed)) {
             return;
           }
 
@@ -227,7 +227,7 @@ class ProgramEvaluator final : public Evaluator {
                   block_residuals,
                   block_jacobians,
                   scratch->residual_block_evaluate_scratch.get())) {
-            abort = true;
+            abort.store(true, std::memory_order_relaxed);
             return;
           }
 
@@ -260,7 +260,7 @@ class ProgramEvaluator final : public Evaluator {
           }
         });
 
-    if (abort) {
+    if (abort.load(std::memory_order_relaxed)) {
       return false;
     }
 

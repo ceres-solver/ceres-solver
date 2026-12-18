@@ -129,11 +129,13 @@ TEST(ParallelForWithRange, MinimalSize) {
         0,
         size,
         kNumThreads,
-        [&failed, kMinBlockSize](int start, int end) {
-          if (end - start < kMinBlockSize) failed = true;
+        [&failed](int start, int end) {
+          if (end - start < kMinBlockSize) {
+            failed.store(true, std::memory_order_relaxed);
+          }
         },
         kMinBlockSize);
-    EXPECT_FALSE(failed);
+    EXPECT_FALSE(failed.load(std::memory_order_relaxed));
   }
 }
 
@@ -616,15 +618,19 @@ TEST(ParallelFor, EdgeRangesAndExactOnceVisitation) {
   // Empty and inverted ranges must never invoke the callback.
   for (int num_threads : {1, 4}) {
     std::atomic<int> called{0};
-    ParallelFor(&context, 5, 5, num_threads, [&](int) { called.fetch_add(1); });
-    ParallelFor(
-        &context, 10, 3, num_threads, [&](int) { called.fetch_add(1); });
-    ParallelForRange(
-        &context, 5, 5, num_threads, [&](int, int) { called.fetch_add(1); });
-    ParallelForRange(&context, 10, 3, num_threads, [&](int, int, int) {
-      called.fetch_add(1);
+    ParallelFor(&context, 5, 5, num_threads, [&](int) {
+      called.fetch_add(1, std::memory_order_relaxed);
     });
-    EXPECT_EQ(called.load(), 0);
+    ParallelFor(&context, 10, 3, num_threads, [&](int) {
+      called.fetch_add(1, std::memory_order_relaxed);
+    });
+    ParallelForRange(&context, 5, 5, num_threads, [&](int, int) {
+      called.fetch_add(1, std::memory_order_relaxed);
+    });
+    ParallelForRange(&context, 10, 3, num_threads, [&](int, int, int) {
+      called.fetch_add(1, std::memory_order_relaxed);
+    });
+    EXPECT_EQ(called.load(std::memory_order_relaxed), 0);
   }
 
   // Single-element, non-zero start, and negative start ranges across all four
@@ -720,7 +726,7 @@ TEST(ParallelForWithRange, MinBlockSizeBoundaries) {
           }
         },
         kMinBlockSize);
-    EXPECT_FALSE(block_too_small.load());
+    EXPECT_FALSE(block_too_small.load(std::memory_order_relaxed));
     EXPECT_THAT(hits, testing::Each(1));
   }
 }

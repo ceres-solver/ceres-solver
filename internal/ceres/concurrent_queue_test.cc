@@ -162,7 +162,7 @@ TEST(ConcurrentQueue, MultipleWaitersUnblockedByClose) {
   for (std::thread& thread : threads) {
     thread.join();
   }
-  EXPECT_EQ(exited_without_value.load(), kNumWaiters);
+  EXPECT_EQ(exited_without_value.load(std::memory_order_relaxed), kNumWaiters);
 }
 
 TEST(ConcurrentQueue, CloseDrainsRemainingItems) {
@@ -195,7 +195,7 @@ TEST(ConcurrentQueue, CloseDrainsRemainingItems) {
     consumer.join();
   }
   for (int i = 0; i < kNumItems; ++i) {
-    EXPECT_EQ(seen[i].load(), 1) << "item " << i;
+    EXPECT_EQ(seen[i].load(std::memory_order_relaxed), 1) << "item " << i;
   }
 }
 
@@ -243,7 +243,7 @@ TEST(ConcurrentQueue, MultiProducerMultiConsumerStress) {
   }
 
   for (int i = 0; i < kTotalItems; ++i) {
-    EXPECT_EQ(seen[i].load(), 1) << "item " << i;
+    EXPECT_EQ(seen[i].load(std::memory_order_relaxed), 1) << "item " << i;
   }
 }
 

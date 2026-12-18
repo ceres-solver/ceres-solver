@@ -215,10 +215,10 @@ TEST(ThreadPool, ZeroThreadPoolLifecycle) {
         done.DecrementCount();
       });
     }
-    EXPECT_EQ(count.load(), 0);
+    EXPECT_EQ(count.load(std::memory_order_relaxed), 0);
     pool.Resize(2);
     done.Wait();
-    EXPECT_EQ(count.load(), 4);
+    EXPECT_EQ(count.load(std::memory_order_relaxed), 4);
   }
 
   // Destroying a zero-thread pool with pending tasks destroys the tasks cleanly
@@ -349,7 +349,7 @@ TEST(ThreadPool, ConcurrentAddTaskAndResize) {
     caller.join();
   }
   done.Wait();
-  EXPECT_EQ(sum.load(), kTotalTasks);
+  EXPECT_EQ(sum.load(std::memory_order_relaxed), kTotalTasks);
 }
 
 }  // namespace ceres::internal
