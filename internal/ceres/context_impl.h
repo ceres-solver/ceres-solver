@@ -86,32 +86,10 @@ class CERES_NO_EXPORT ContextImpl final : public Context {
   //    Ceres, Ceres will use that GPU.
 
   // Note on Ceres' use of CUDA Streams:
-  // Most of operations on the GPU are performed using a single stream.  In
-  // those cases DefaultStream() should be used. This ensures that operations
-  // are stream-ordered, and might be concurrent with cpu processing with no
-  // additional efforts.
-  //
-  // a. Single-stream workloads
-  //  - Only use default stream
-  //  - Return control to the callee without synchronization whenever possible
-  //  - Stream synchronization occurs only after GPU to CPU transfers, and is
-  //  handled by CudaDeviceBuffer
-  //
-  // b. Multi-stream workloads
-  // Multi-stream workloads are more restricted in order to make it harder to
-  // get a race-condition.
-  //  - Should always synchronize the default stream on entry
-  //  - Should always synchronize all utilized streams on exit
-  //  - Should not make any assumptions on one of streams_[] being default
-  //
-  // With those rules in place
-  //  - All single-stream asynchronous workloads are serialized using default
-  //  stream
-  //  - Multiple-stream workloads always wait single-stream workloads to finish
-  //  and leave no running computations on exit.
-  //  This slightly penalizes multi-stream workloads, but makes it easier to
-  //  avoid race conditions when  multiple-stream workload depends on results of
-  //  any preceding gpu computations.
+  // All GPU operations are enqueued onto DefaultStream() so they are
+  // stream-ordered and execute asynchronously with respect to the host.
+  // Stream synchronization occurs only when transferring results back to the
+  // host.
 
   // Initializes cuBLAS, cuSOLVER, and cuSPARSE contexts, creates an
   // asynchronous CUDA stream, and associates the stream with the contexts.
@@ -137,9 +115,8 @@ class CERES_NO_EXPORT ContextImpl final : public Context {
   // Default stream.
   // Kernel invocations and memory copies on this stream can be left without
   // synchronization.
-  cudaStream_t DefaultStream() { return streams_[0]; }
-  static constexpr int kNumCudaStreams = 2;
-  cudaStream_t streams_[kNumCudaStreams] = {0};
+  cudaStream_t DefaultStream() { return stream_; }
+  cudaStream_t stream_ = nullptr;
 
   cusparseHandle_t cusparse_handle_ = nullptr;
   bool is_cuda_initialized_ = false;

@@ -56,8 +56,6 @@
 #include "ceres/types.h"
 
 #ifndef CERES_NO_CUDA
-#include "ceres/cuda_block_sparse_crs_view.h"
-#include "ceres/cuda_partitioned_block_sparse_crs_view.h"
 #include "ceres/cuda_sparse_matrix.h"
 #include "ceres/cuda_vector.h"
 #endif
@@ -534,131 +532,6 @@ static void JacobianToCRS(benchmark::State& state,
 }
 
 #ifndef CERES_NO_CUDA
-static void PMVRightMultiplyAndAccumulateFCuda(benchmark::State& state,
-                                               BALData* data,
-                                               ContextImpl* context) {
-  LinearSolver::Options options;
-  options.elimination_groups.push_back(data->bal_problem->num_points());
-  options.context = context;
-  options.num_threads = 1;
-  auto jacobian = data->PartitionedMatrixViewJacobian(options);
-  auto underlying_matrix = data->BlockSparseJacobianPartitioned(context);
-  CudaPartitionedBlockSparseCRSView view(
-      *underlying_matrix, jacobian->num_col_blocks_e(), context);
-
-  Vector x = Vector::Random(jacobian->num_cols_f());
-  CudaVector cuda_x(context, x.size());
-  CudaVector cuda_y(context, jacobian->num_rows());
-
-  cuda_x.CopyFromCpu(x);
-  cuda_y.SetZero();
-
-  auto matrix = view.matrix_f();
-  for (auto _ : state) {
-    matrix->RightMultiplyAndAccumulate(cuda_x, &cuda_y);
-    // Synchronize inside the timed loop so we measure GPU execution rather
-    // than asynchronous kernel-launch overhead.
-    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
-  }
-  CHECK_GT(cuda_y.Norm(), 0.);
-}
-
-static void PMVLeftMultiplyAndAccumulateFCuda(benchmark::State& state,
-                                              BALData* data,
-                                              ContextImpl* context) {
-  LinearSolver::Options options;
-  options.elimination_groups.push_back(data->bal_problem->num_points());
-  options.context = context;
-  options.num_threads = 1;
-  auto jacobian = data->PartitionedMatrixViewJacobian(options);
-  auto underlying_matrix = data->BlockSparseJacobianPartitioned(context);
-  CudaPartitionedBlockSparseCRSView view(
-      *underlying_matrix, jacobian->num_col_blocks_e(), context);
-
-  Vector x = Vector::Random(jacobian->num_rows());
-  CudaVector cuda_x(context, x.size());
-  CudaVector cuda_y(context, jacobian->num_cols_f());
-
-  cuda_x.CopyFromCpu(x);
-  cuda_y.SetZero();
-
-  auto matrix = view.matrix_f();
-  for (auto _ : state) {
-    matrix->LeftMultiplyAndAccumulate(cuda_x, &cuda_y);
-    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
-  }
-  CHECK_GT(cuda_y.Norm(), 0.);
-}
-
-static void PMVRightMultiplyAndAccumulateECuda(benchmark::State& state,
-                                               BALData* data,
-                                               ContextImpl* context) {
-  LinearSolver::Options options;
-  options.elimination_groups.push_back(data->bal_problem->num_points());
-  options.context = context;
-  options.num_threads = 1;
-  auto jacobian = data->PartitionedMatrixViewJacobian(options);
-  auto underlying_matrix = data->BlockSparseJacobianPartitioned(context);
-  CudaPartitionedBlockSparseCRSView view(
-      *underlying_matrix, jacobian->num_col_blocks_e(), context);
-
-  Vector x = Vector::Random(jacobian->num_cols_e());
-  CudaVector cuda_x(context, x.size());
-  CudaVector cuda_y(context, jacobian->num_rows());
-
-  cuda_x.CopyFromCpu(x);
-  cuda_y.SetZero();
-
-  auto matrix = view.matrix_e();
-  for (auto _ : state) {
-    matrix->RightMultiplyAndAccumulate(cuda_x, &cuda_y);
-    // Synchronize inside the timed loop so we measure GPU execution rather
-    // than asynchronous kernel-launch overhead.
-    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
-  }
-  CHECK_GT(cuda_y.Norm(), 0.);
-}
-
-static void PMVLeftMultiplyAndAccumulateECuda(benchmark::State& state,
-                                              BALData* data,
-                                              ContextImpl* context) {
-  LinearSolver::Options options;
-  options.elimination_groups.push_back(data->bal_problem->num_points());
-  options.context = context;
-  options.num_threads = 1;
-  auto jacobian = data->PartitionedMatrixViewJacobian(options);
-  auto underlying_matrix = data->BlockSparseJacobianPartitioned(context);
-  CudaPartitionedBlockSparseCRSView view(
-      *underlying_matrix, jacobian->num_col_blocks_e(), context);
-
-  Vector x = Vector::Random(jacobian->num_rows());
-  CudaVector cuda_x(context, x.size());
-  CudaVector cuda_y(context, jacobian->num_cols_e());
-
-  cuda_x.CopyFromCpu(x);
-  cuda_y.SetZero();
-
-  auto matrix = view.matrix_e();
-  for (auto _ : state) {
-    matrix->LeftMultiplyAndAccumulate(cuda_x, &cuda_y);
-    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
-  }
-  CHECK_GT(cuda_y.Norm(), 0.);
-}
-
-// We want CudaBlockSparseCRSView to be not slower than explicit conversion to
-// CRS on CPU
-static void JacobianToCRSView(benchmark::State& state,
-                              BALData* data,
-                              ContextImpl* context) {
-  auto jacobian = data->BlockSparseJacobian(context);
-
-  std::unique_ptr<CudaBlockSparseCRSView> matrix;
-  for (auto _ : state) {
-    matrix = std::make_unique<CudaBlockSparseCRSView>(*jacobian, context);
-  }
-  CHECK(matrix != nullptr);
-}
 static void JacobianToCRSMatrix(benchmark::State& state,
                                 BALData* data,
                                 ContextImpl* context) {
@@ -671,20 +544,6 @@ static void JacobianToCRSMatrix(benchmark::State& state,
     matrix = std::make_unique<CudaSparseMatrix>(context, *matrix_cpu);
   }
   CHECK(matrix != nullptr);
-}
-// Updating values in CudaBlockSparseCRSView should be +- as fast as just
-// copying values (time spent in value permutation has to be hidden by PCIe
-// transfer)
-static void JacobianToCRSViewUpdate(benchmark::State& state,
-                                    BALData* data,
-                                    ContextImpl* context) {
-  auto jacobian = data->BlockSparseJacobian(context);
-
-  auto matrix = CudaBlockSparseCRSView(*jacobian, context);
-  for (auto _ : state) {
-    matrix.UpdateValues(*jacobian);
-    CHECK_EQ(cudaDeviceSynchronize(), cudaSuccess);
-  }
 }
 static void JacobianToCRSMatrixUpdate(benchmark::State& state,
                                       BALData* data,
@@ -905,17 +764,6 @@ int main(int argc, char** argv) {
         ->Range(1, 16)
         ->UseRealTime();
 
-#ifndef CERES_NO_CUDA
-    const std::string name_right_product_partitioned_f_cuda =
-        "PMVRightMultiplyAndAccumulateFCuda<" + path + ">";
-    ::benchmark::RegisterBenchmark(
-        name_right_product_partitioned_f_cuda.c_str(),
-        ceres::internal::PMVRightMultiplyAndAccumulateFCuda,
-        data,
-        &context)
-        ->UseRealTime();
-#endif
-
     const std::string name_right_product_partitioned_e =
         "PMVRightMultiplyAndAccumulateE<" + path + ">";
     ::benchmark::RegisterBenchmark(
@@ -926,17 +774,6 @@ int main(int argc, char** argv) {
         ->RangeMultiplier(2)
         ->Range(1, 16)
         ->UseRealTime();
-
-#ifndef CERES_NO_CUDA
-    const std::string name_right_product_partitioned_e_cuda =
-        "PMVRightMultiplyAndAccumulateECuda<" + path + ">";
-    ::benchmark::RegisterBenchmark(
-        name_right_product_partitioned_e_cuda.c_str(),
-        ceres::internal::PMVRightMultiplyAndAccumulateECuda,
-        data,
-        &context)
-        ->UseRealTime();
-#endif
 
     const std::string name_update_block_diagonal_ftf =
         "PMVUpdateBlockDiagonalFtF<" + path + ">";
@@ -1018,17 +855,6 @@ int main(int argc, char** argv) {
         ->Range(1, 16)
         ->UseRealTime();
 
-#ifndef CERES_NO_CUDA
-    const std::string name_left_product_partitioned_f_cuda =
-        "PMVLeftMultiplyAndAccumulateFCuda<" + path + ">";
-    ::benchmark::RegisterBenchmark(
-        name_left_product_partitioned_f_cuda.c_str(),
-        ceres::internal::PMVLeftMultiplyAndAccumulateFCuda,
-        data,
-        &context)
-        ->UseRealTime();
-#endif
-
     const std::string name_left_product_partitioned_e =
         "PMVLeftMultiplyAndAccumulateE<" + path + ">";
     ::benchmark::RegisterBenchmark(
@@ -1039,17 +865,6 @@ int main(int argc, char** argv) {
         ->RangeMultiplier(2)
         ->Range(1, 16)
         ->UseRealTime();
-
-#ifndef CERES_NO_CUDA
-    const std::string name_left_product_partitioned_e_cuda =
-        "PMVLeftMultiplyAndAccumulateECuda<" + path + ">";
-    ::benchmark::RegisterBenchmark(
-        name_left_product_partitioned_e_cuda.c_str(),
-        ceres::internal::PMVLeftMultiplyAndAccumulateECuda,
-        data,
-        &context)
-        ->UseRealTime();
-#endif
 
 #ifndef CERES_NO_CUDA
     const std::string name_left_product_cuda =
@@ -1085,22 +900,9 @@ int main(int argc, char** argv) {
     ::benchmark::RegisterBenchmark(
         name_to_crs.c_str(), ceres::internal::JacobianToCRS, data, &context);
 #ifndef CERES_NO_CUDA
-    const std::string name_to_crs_view = "JacobianToCRSView<" + path + ">";
-    ::benchmark::RegisterBenchmark(name_to_crs_view.c_str(),
-                                   ceres::internal::JacobianToCRSView,
-                                   data,
-                                   &context)
-        ->UseRealTime();
     const std::string name_to_crs_matrix = "JacobianToCRSMatrix<" + path + ">";
     ::benchmark::RegisterBenchmark(name_to_crs_matrix.c_str(),
                                    ceres::internal::JacobianToCRSMatrix,
-                                   data,
-                                   &context)
-        ->UseRealTime();
-    const std::string name_to_crs_view_update =
-        "JacobianToCRSViewUpdate<" + path + ">";
-    ::benchmark::RegisterBenchmark(name_to_crs_view_update.c_str(),
-                                   ceres::internal::JacobianToCRSViewUpdate,
                                    data,
                                    &context)
         ->UseRealTime();

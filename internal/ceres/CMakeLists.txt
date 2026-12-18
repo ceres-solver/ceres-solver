@@ -136,8 +136,7 @@ endif()
 if (_Ceres_FEATURE_CUDA)
   list(APPEND CERES_LIBRARY_PRIVATE_DEPENDENCIES ${CERES_CUDA_LIBRARIES})
   set_source_files_properties(cuda_kernels_vector_ops.cu.cc PROPERTIES LANGUAGE CUDA)
-  set_source_files_properties(cuda_kernels_bsm_to_crs.cu.cc PROPERTIES LANGUAGE CUDA)
-  add_library(ceres_cuda_kernels STATIC cuda_kernels_vector_ops.cu.cc cuda_kernels_bsm_to_crs.cu.cc)
+  add_library(ceres_cuda_kernels STATIC cuda_kernels_vector_ops.cu.cc)
   # CUDA 13 Thrust headers require at least C++17.
   target_compile_features(ceres_cuda_kernels PRIVATE cuda_std_17)
   target_compile_definitions(ceres_cuda_kernels PRIVATE CERES_STATIC_DEFINE)
@@ -182,9 +181,6 @@ add_library(ceres_internal OBJECT
     coordinate_descent_minimizer.cc
     corrector.cc
     covariance_impl.cc
-    cuda_block_sparse_crs_view.cc
-    cuda_partitioned_block_sparse_crs_view.cc
-    cuda_block_structure.cc
     cuda_sparse_matrix.cc
     cuda_sparse_cholesky.cc
     cuda_vector.cc
@@ -502,14 +498,10 @@ if (BUILD_TESTING)
   ceres_test(cost_function_to_functor)
   ceres_test(covariance)
   ceres_test(cubic_interpolation)
-  ceres_test(cuda_partitioned_block_sparse_crs_view)
-  ceres_test(cuda_block_sparse_crs_view)
-  ceres_test(cuda_block_structure)
   ceres_test(cuda_dense_cholesky)
   ceres_test(cuda_dense_qr)
   ceres_test(cuda_kernels_vector_ops)
   ceres_test(cuda_sparse_matrix)
-  ceres_test(cuda_streamed_buffer)
   ceres_test(cuda_vector)
   ceres_test(dense_linear_solver)
   ceres_test(dense_cholesky)

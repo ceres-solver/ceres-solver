@@ -68,11 +68,9 @@ void ContextImpl::TearDown() {
     cudss_handle_ = nullptr;
   }
 #endif  // CERES_NO_CUDSS
-  for (auto& s : streams_) {
-    if (s != nullptr) {
-      cudaStreamDestroy(s);
-      s = nullptr;
-    }
+  if (stream_ != nullptr) {
+    cudaStreamDestroy(stream_);
+    stream_ = nullptr;
   }
   is_cuda_initialized_ = false;
 }
@@ -172,14 +170,13 @@ bool ContextImpl::InitCuda(std::string* message) {
     return false;
   }
 #endif  // CERES_NO_CUDSS
-  for (auto& s : streams_) {
-    if (cudaStreamCreateWithFlags(&s, cudaStreamNonBlocking) != cudaSuccess) {
-      *message =
-          "CUDA initialization failed because CUDA::cudaStreamCreateWithFlags "
-          "failed.";
-      TearDown();
-      return false;
-    }
+  if (cudaStreamCreateWithFlags(&stream_, cudaStreamNonBlocking) !=
+      cudaSuccess) {
+    *message =
+        "CUDA initialization failed because CUDA::cudaStreamCreateWithFlags "
+        "failed.";
+    TearDown();
+    return false;
   }
   event_logger.AddEvent("cudaStreamCreateWithFlags");
   if (cusolverDnSetStream(cusolver_handle_, DefaultStream()) !=
