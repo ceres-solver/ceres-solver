@@ -713,7 +713,7 @@ void RotationMatrixToEulerAngles(
 
 template <typename T>
 inline void EulerAnglesToRotationMatrix(const T* euler,
-                                        const int row_stride_parameter,
+                                        int /*row_stride*/,
                                         T* R) {
   EulerAnglesToRotationMatrix(euler, RowMajorAdapter3x3(R));
 }
