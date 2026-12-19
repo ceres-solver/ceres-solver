@@ -208,10 +208,6 @@ function(suitesparse_check_blas_interface OUTPUT_VARIABLE REASON_VARIABLE)
 endfunction()
 
 function(suitesparse_check_cholmod_compatibility)
-  if (NOT TARGET SuiteSparse::CHOLMOD)
-    set(SuiteSparse_CHOLMOD_COMPATIBLE FALSE PARENT_SCOPE)
-    return()
-  endif()
   # Without oneMKL, Ceres does not change the BLAS and LAPACK libraries
   # SuiteSparse uses, so there is nothing to check.
   if (NOT TARGET MKL::MKL)
@@ -235,7 +231,6 @@ function(suitesparse_check_cholmod_compatibility)
     set(SuiteSparse_CHOLMOD_COMPATIBLE TRUE PARENT_SCOPE)
     return()
   endif()
-
 
   include(CheckCXXSourceRuns)
   set(_source [=[
@@ -372,10 +367,14 @@ if (NOT SuiteSparse_NO_CMAKE)
     endif ()
     set (SuiteSparse_REQUIRED_VARS SuiteSparse_INCLUDE_DIR)
     set (CMAKE_FIND_PACKAGE_REASON)
-    suitesparse_require_compatible_cholmod()
-    if (NOT SuiteSparse_CHOLMOD_COMPATIBLE)
-      set (CMAKE_FIND_PACKAGE_REASON
-        "${SuiteSparse_CHOLMOD_INCOMPATIBILITY_REASON}")
+    # Without CHOLMOD, e.g., if only other components are requested, there is
+    # nothing to check.
+    if (TARGET SuiteSparse::CHOLMOD)
+      suitesparse_require_compatible_cholmod()
+      if (NOT SuiteSparse_CHOLMOD_COMPATIBLE)
+        set (CMAKE_FIND_PACKAGE_REASON
+          "${SuiteSparse_CHOLMOD_INCOMPATIBILITY_REASON}")
+      endif ()
     endif ()
     include(FindPackageHandleStandardArgs)
     find_package_handle_standard_args(SuiteSparse
