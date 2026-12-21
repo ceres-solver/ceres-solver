@@ -45,7 +45,6 @@
 #include "absl/container/flat_hash_map.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
-#include "ceres/array_utils.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigensparse.h"
 #include "ceres/internal/config.h"  // IWYU pragma: keep
@@ -62,10 +61,6 @@
 #include "ceres/suitesparse.h"
 #include "ceres/triplet_sparse_matrix.h"
 #include "ceres/types.h"
-
-#ifndef CERES_NO_SUITESPARSE
-#include "cholmod.h"
-#endif
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
@@ -114,61 +109,55 @@ Eigen::SparseMatrix<int> CreateBlockJacobian(
   return block_jacobian;
 }
 
-void OrderingForSparseNormalCholeskyUsingSuiteSparse(
+OrderingType ToOrderingType(const LinearSolverOrderingType ordering_type) {
+  switch (ordering_type) {
+    case ceres::AMD:
+      return OrderingType::AMD;
+    case ceres::NESDIS:
+      return OrderingType::NESDIS;
+    default:
+      LOG(FATAL) << "Congratulations you have discovered a bug in Ceres "
+                 << "Solver. Please report it to the developers. "
+                 << ordering_type;
+      return OrderingType::NATURAL;
+  }
+}
+
+std::vector<int> ParameterBlockGroupIds(
+    const std::vector<ParameterBlock*>& parameter_blocks,
+    const ParameterBlockOrdering& parameter_block_ordering) {
+  std::vector<int> group_ids;
+  group_ids.reserve(parameter_blocks.size());
+  for (auto* parameter_block : parameter_blocks) {
+    group_ids.push_back(parameter_block_ordering.GroupId(
+        parameter_block->mutable_user_state()));
+  }
+  return group_ids;
+}
+
+bool OrderingForSparseNormalCholeskyUsingSuiteSparse(
     const LinearSolverOrderingType linear_solver_ordering_type,
     const TripletSparseMatrix& tsm_block_jacobian_transpose,
     const std::vector<ParameterBlock*>& parameter_blocks,
     const ParameterBlockOrdering& parameter_block_ordering,
-    int* ordering) {
-#ifdef CERES_NO_SUITESPARSE
-  // "Void"ing values to avoid compiler warnings about unused parameters
-  (void)linear_solver_ordering_type;
-  (void)tsm_block_jacobian_transpose;
-  (void)parameter_blocks;
-  (void)parameter_block_ordering;
-  (void)ordering;
-  LOG(FATAL) << "Congratulations, you found a Ceres bug! "
-             << "Please report this error to the developers.";
-#else
-  SuiteSparse ss;
-  cholmod_sparse* block_jacobian_transpose = ss.CreateSparseMatrix(
-      const_cast<TripletSparseMatrix*>(&tsm_block_jacobian_transpose));
-
-  if (linear_solver_ordering_type == ceres::AMD) {
-    if (parameter_block_ordering.NumGroups() <= 1) {
-      // The user did not supply a useful ordering so just go ahead
-      // and use AMD.
-      ss.Ordering(block_jacobian_transpose, OrderingType::AMD, ordering);
-    } else {
-      // The user supplied an ordering, so use CAMD.
-      std::vector<int> constraints;
-      constraints.reserve(parameter_blocks.size());
-      for (auto* parameter_block : parameter_blocks) {
-        constraints.push_back(parameter_block_ordering.GroupId(
-            parameter_block->mutable_user_state()));
-      }
-
-      // Renumber the entries of constraints to be contiguous integers
-      // as CAMD requires that the group ids be in the range [0,
-      // parameter_blocks.size() - 1].
-      MapValuesToContiguousRange(constraints.size(), constraints.data());
-      ss.ConstrainedApproximateMinimumDegreeOrdering(
-          block_jacobian_transpose, constraints.data(), ordering);
-    }
-  } else if (linear_solver_ordering_type == ceres::NESDIS) {
-    // If nested dissection is chosen as an ordering algorithm, then
-    // ignore any user provided linear_solver_ordering.
-    CHECK(SuiteSparse::IsNestedDissectionAvailable())
-        << "Congratulations, you found a Ceres bug! "
-        << "Please report this error to the developers.";
-    ss.Ordering(block_jacobian_transpose, OrderingType::NESDIS, ordering);
-  } else {
-    LOG(FATAL) << "Congratulations, you found a Ceres bug! "
-               << "Please report this error to the developers.";
+    int* ordering,
+    std::string* error) {
+  const OrderingType ordering_type =
+      ToOrderingType(linear_solver_ordering_type);
+  std::vector<int> elimination_groups;
+  if (ordering_type == OrderingType::AMD &&
+      parameter_block_ordering.NumGroups() > 1) {
+    elimination_groups =
+        ParameterBlockGroupIds(parameter_blocks, parameter_block_ordering);
   }
-
-  ss.Free(block_jacobian_transpose);
-#endif  // CERES_NO_SUITESPARSE
+  const absl::StatusOr<std::vector<int>> block_ordering = SuiteSparse::Ordering(
+      tsm_block_jacobian_transpose, ordering_type, elimination_groups);
+  if (!block_ordering.ok()) {
+    *error = std::string(block_ordering.status().message());
+    return false;
+  }
+  absl::c_copy(*block_ordering, ordering);
+  return true;
 }
 
 #ifndef CERES_NO_MKL
@@ -225,15 +214,14 @@ bool ComputeFillReducingOrdering(
     std::string* error) {
   switch (sparse_linear_algebra_library_type) {
     case EIGEN_SPARSE: {
-      const absl::StatusOr<std::vector<int>> ordering_or =
-          EigenSparse::Ordering(
-              symmetric_pattern,
-              ordering_type == AMD ? OrderingType::AMD : OrderingType::NESDIS);
-      if (!ordering_or.ok()) {
-        *error = std::string(ordering_or.status().message());
+      const absl::StatusOr<std::vector<int>> block_ordering =
+          EigenSparse::Ordering(symmetric_pattern,
+                                ToOrderingType(ordering_type));
+      if (!block_ordering.ok()) {
+        *error = std::string(block_ordering.status().message());
         return false;
       }
-      absl::c_copy(*ordering_or, ordering);
+      absl::c_copy(*block_ordering, ordering);
       return true;
     }
     case MKL_SPARSE:
@@ -426,48 +414,33 @@ bool LexicographicallyOrderResidualBlocks(
 
 // Pre-order the columns corresponding to the Schur complement if
 // possible.
-static void ReorderSchurComplementColumnsUsingSuiteSparse(
-    const ParameterBlockOrdering& parameter_block_ordering, Program* program) {
-#ifdef CERES_NO_SUITESPARSE
-  // "Void"ing values to avoid compiler warnings about unused parameters
-  (void)parameter_block_ordering;
-  (void)program;
-#else
-  SuiteSparse ss;
-  std::vector<int> constraints;
+static bool ReorderSchurComplementColumnsUsingSuiteSparse(
+    const ParameterBlockOrdering& parameter_block_ordering,
+    Program* program,
+    std::string* error) {
   std::vector<ParameterBlock*>& parameter_blocks =
       *(program->mutable_parameter_blocks());
-  constraints.reserve(parameter_blocks.size());
-
-  for (auto* parameter_block : parameter_blocks) {
-    constraints.push_back(parameter_block_ordering.GroupId(
-        parameter_block->mutable_user_state()));
-  }
-
-  // Renumber the entries of constraints to be contiguous integers as
-  // CAMD requires that the group ids be in the range [0,
-  // parameter_blocks.size() - 1].
-  MapValuesToContiguousRange(constraints.size(), constraints.data());
+  const std::vector<int> elimination_groups =
+      ParameterBlockGroupIds(parameter_blocks, parameter_block_ordering);
 
   // Compute a block sparse presentation of J'.
   std::unique_ptr<TripletSparseMatrix> tsm_block_jacobian_transpose(
       program->CreateJacobianBlockSparsityTranspose());
 
-  cholmod_sparse* block_jacobian_transpose =
-      ss.CreateSparseMatrix(tsm_block_jacobian_transpose.get());
-
-  std::vector<int> ordering(parameter_blocks.size(), 0);
-  ss.ConstrainedApproximateMinimumDegreeOrdering(
-      block_jacobian_transpose, constraints.data(), ordering.data());
-  ss.Free(block_jacobian_transpose);
+  const absl::StatusOr<std::vector<int>> ordering = SuiteSparse::Ordering(
+      *tsm_block_jacobian_transpose, OrderingType::AMD, elimination_groups);
+  if (!ordering.ok()) {
+    *error = std::string(ordering.status().message());
+    return false;
+  }
 
   const std::vector<ParameterBlock*> parameter_blocks_copy(parameter_blocks);
   for (int i = 0; i < program->NumParameterBlocks(); ++i) {
-    parameter_blocks[i] = parameter_blocks_copy[ordering[i]];
+    parameter_blocks[i] = parameter_blocks_copy[(*ordering)[i]];
   }
 
   program->SetParameterOffsetsAndIndex();
-#endif
+  return true;
 }
 
 // Orders the f_blocks, i.e., the columns of the Schur complement, using a fill
@@ -620,8 +593,10 @@ bool ReorderProgramForSchurTypeLinearSolver(
       //
       // TODO(sameeragarwal): It maybe worth adding pre-ordering support for
       // nested dissection too.
-      ReorderSchurComplementColumnsUsingSuiteSparse(*parameter_block_ordering,
-                                                    program);
+      if (!ReorderSchurComplementColumnsUsingSuiteSparse(
+              *parameter_block_ordering, program, error)) {
+        return false;
+      }
     } else if (sparse_linear_algebra_library_type == EIGEN_SPARSE ||
                sparse_linear_algebra_library_type == MKL_SPARSE) {
       if (!ReorderSchurComplementColumns(sparse_linear_algebra_library_type,
@@ -668,12 +643,15 @@ bool ReorderProgramForSparseCholesky(
       *(program->mutable_parameter_blocks());
 
   if (sparse_linear_algebra_library_type == SUITE_SPARSE) {
-    OrderingForSparseNormalCholeskyUsingSuiteSparse(
-        linear_solver_ordering_type,
-        *tsm_block_jacobian_transpose,
-        parameter_blocks,
-        parameter_block_ordering,
-        ordering.data());
+    if (!OrderingForSparseNormalCholeskyUsingSuiteSparse(
+            linear_solver_ordering_type,
+            *tsm_block_jacobian_transpose,
+            parameter_blocks,
+            parameter_block_ordering,
+            ordering.data(),
+            error)) {
+      return false;
+    }
   } else if (sparse_linear_algebra_library_type == ACCELERATE_SPARSE) {
     // Accelerate does not provide a function to perform reordering without
     // performing a full symbolic factorisation.  As such, we have nothing

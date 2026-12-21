@@ -34,19 +34,26 @@
 #define CERES_INTERNAL_SUITESPARSE_H_
 
 // This include must come before any #ifndef check on Ceres compile options.
-#include "ceres/internal/config.h"
+// clang-format off
+#include "ceres/internal/config.h"  // IWYU pragma: keep
+// clang-format on
+
+#include <vector>
+
+#include "absl/status/statusor.h"
+#include "absl/types/span.h"
+#include "ceres/internal/export.h"
+#include "ceres/linear_solver.h"
 
 #ifndef CERES_NO_SUITESPARSE
 
 #include <cstring>
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "SuiteSparseQR.hpp"
 #include "ceres/block_structure.h"
 #include "ceres/internal/disable_warnings.h"
-#include "ceres/linear_solver.h"
 #include "ceres/sparse_cholesky.h"
 #include "cholmod.h"
 
@@ -210,6 +217,16 @@ class CERES_NO_EXPORT SuiteSparse {
   // with Metis support.
   static bool IsNestedDissectionAvailable();
 
+  // Computes a fill-reducing ordering for A * A^T where A is matrix (e.g., the
+  // block Jacobian transpose). ordering_type must be AMD or NESDIS. If
+  // elimination_groups is non-empty, ordering_type must be AMD, and CAMD is
+  // used so rows with smaller group ids are eliminated first (group ids need
+  // not be contiguous).
+  static absl::StatusOr<std::vector<int>> Ordering(
+      const TripletSparseMatrix& matrix,
+      OrderingType ordering_type,
+      absl::Span<const int> elimination_groups);
+
   // Find a fill reducing approximate minimum degree
   // ordering. constraints is an array which associates with each
   // column of the matrix an elimination group. i.e., all columns in
@@ -300,19 +317,23 @@ using cholmod_factor = void;
 
 #include "ceres/internal/disable_warnings.h"
 
-namespace ceres {
-namespace internal {
+namespace ceres::internal {
+
+class TripletSparseMatrix;
 
 class CERES_NO_EXPORT SuiteSparse {
  public:
   // Nested dissection is only available if SuiteSparse is compiled
   // with Metis support.
   static bool IsNestedDissectionAvailable() { return false; }
+  static absl::StatusOr<std::vector<int>> Ordering(
+      const TripletSparseMatrix& matrix,
+      OrderingType ordering_type,
+      absl::Span<const int> elimination_groups);
   void Free(void* /*arg*/) {}
 };
 
-}  // namespace internal
-}  // namespace ceres
+}  // namespace ceres::internal
 
 #include "ceres/internal/reenable_warnings.h"
 

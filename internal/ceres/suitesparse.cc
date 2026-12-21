@@ -29,30 +29,43 @@
 // Author: sameeragarwal@google.com (Sameer Agarwal)
 
 // This include must come before any #ifndef check on Ceres compile options.
-#include "ceres/internal/config.h"
+// clang-format off
+#include "ceres/internal/config.h"  // IWYU pragma: keep
+// clang-format on
+
+#include "ceres/suitesparse.h"
+
+#include <vector>
+
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
+#include "absl/types/span.h"
+#include "ceres/linear_solver.h"
 
 #ifndef CERES_NO_SUITESPARSE
 
 #include <cstring>
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "Eigen/Core"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/log/vlog_is_on.h"
 #include "absl/strings/str_format.h"
+#include "ceres/array_utils.h"
 #include "ceres/block_structure.h"
 #include "ceres/compressed_col_sparse_matrix_utils.h"
 #include "ceres/compressed_row_sparse_matrix.h"
-#include "ceres/linear_solver.h"
 #include "ceres/sparse_cholesky.h"
-#include "ceres/suitesparse.h"
 #include "ceres/triplet_sparse_matrix.h"
 #include "cholmod.h"
 
+#endif  // CERES_NO_SUITESPARSE
+
 namespace ceres::internal {
+
+#ifndef CERES_NO_SUITESPARSE
 namespace {
 int OrderingTypeToCHOLMODEnum(OrderingType ordering_type) {
   if (ordering_type == OrderingType::AMD) {
@@ -356,6 +369,9 @@ bool SuiteSparse::Ordering(cholmod_sparse* matrix,
                            OrderingType ordering_type,
                            int* ordering) {
   CHECK_NE(ordering_type, OrderingType::NATURAL);
+  if (matrix == nullptr) {
+    return false;
+  }
   if (ordering_type == OrderingType::AMD) {
     return cholmod_amd(matrix, nullptr, 0, ordering, &cc_);
   }
@@ -365,8 +381,13 @@ bool SuiteSparse::Ordering(cholmod_sparse* matrix,
 #else
   std::vector<int> CParent(matrix->nrow, 0);
   std::vector<int> CMember(matrix->nrow, 0);
-  return cholmod_nested_dissection(
-      matrix, nullptr, 0, ordering, CParent.data(), CMember.data(), &cc_);
+  return cholmod_nested_dissection(matrix,
+                                   nullptr,
+                                   0,
+                                   ordering,
+                                   CParent.data(),
+                                   CMember.data(),
+                                   &cc_) >= 0;
 #endif
 }
 
@@ -381,6 +402,71 @@ bool SuiteSparse::IsNestedDissectionAvailable() {
 #else
   return true;
 #endif
+}
+
+absl::StatusOr<std::vector<int>> SuiteSparse::Ordering(
+    const TripletSparseMatrix& matrix,
+    const OrderingType ordering_type,
+    const absl::Span<const int> elimination_groups) {
+  if (ordering_type != OrderingType::AMD &&
+      ordering_type != OrderingType::NESDIS) {
+    return absl::InvalidArgumentError(
+        "SuiteSparse::Ordering requires AMD or NESDIS ordering.");
+  }
+  if (ordering_type == OrderingType::NESDIS && !elimination_groups.empty()) {
+    return absl::InvalidArgumentError(
+        "SuiteSparse nested dissection does not support elimination groups.");
+  }
+  if (ordering_type == OrderingType::NESDIS && !IsNestedDissectionAvailable()) {
+    return absl::UnimplementedError(
+        "SuiteSparse nested dissection requires CHOLMOD partition support.");
+  }
+  if (!elimination_groups.empty() &&
+      static_cast<int>(elimination_groups.size()) != matrix.num_rows()) {
+    return absl::InvalidArgumentError(
+        absl::StrFormat("Elimination groups size (%d) must match number of "
+                        "rows (%d).",
+                        elimination_groups.size(),
+                        matrix.num_rows()));
+  }
+  if (matrix.num_rows() == 0) {
+    return std::vector<int>{};
+  }
+
+  SuiteSparse ss;
+  // Silence CHOLMOD's stderr error printing; errors are returned in Status.
+  ss.mutable_cc()->print = 0;
+  cholmod_sparse* cholmod_matrix =
+      ss.CreateSparseMatrix(const_cast<TripletSparseMatrix*>(&matrix));
+  if (cholmod_matrix == nullptr) {
+    return absl::InternalError(absl::StrFormat(
+        "SuiteSparse failed to convert triplet matrix (cholmod status: %d).",
+        ss.mutable_cc()->status));
+  }
+  std::vector<int> ordering(matrix.num_rows(), 0);
+
+  bool ok = false;
+  if (ordering_type == OrderingType::AMD && !elimination_groups.empty()) {
+    std::vector<int> contiguous_groups(elimination_groups.begin(),
+                                       elimination_groups.end());
+    // Renumber the group ids to be contiguous integers as CAMD requires that
+    // the group ids be in [0, matrix.num_rows() - 1].
+    MapValuesToContiguousRange(contiguous_groups.size(),
+                               contiguous_groups.data());
+    ok = ss.ConstrainedApproximateMinimumDegreeOrdering(
+        cholmod_matrix, contiguous_groups.data(), ordering.data());
+  } else {
+    ok = ss.Ordering(cholmod_matrix, ordering_type, ordering.data());
+  }
+
+  const int cholmod_status = ss.mutable_cc()->status;
+  ss.Free(cholmod_matrix);
+  if (!ok) {
+    return absl::InternalError(absl::StrFormat(
+        "SuiteSparse fill-reducing ordering failed (cholmod status: %d).",
+        cholmod_status));
+  }
+  return ordering;
 }
 
 std::unique_ptr<SparseCholesky> SuiteSparseCholesky::Create(
@@ -570,6 +656,17 @@ LinearSolverTerminationType FloatSuiteSparseCholesky::Solve(
   return LinearSolverTerminationType::SUCCESS;
 }
 
-}  // namespace ceres::internal
+#else
+
+absl::StatusOr<std::vector<int>> SuiteSparse::Ordering(
+    const TripletSparseMatrix& /*matrix*/,
+    OrderingType /*ordering_type*/,
+    absl::Span<const int> /*elimination_groups*/) {
+  return absl::UnimplementedError(
+      "Ceres was compiled without support for SuiteSparse. "
+      "This requires enabling building with -DWITH_SUITESPARSE=ON.");
+}
 
 #endif  // CERES_NO_SUITESPARSE
+
+}  // namespace ceres::internal
