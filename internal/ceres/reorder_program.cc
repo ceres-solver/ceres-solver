@@ -43,10 +43,12 @@
 #include "Eigen/SparseCore"
 #include "absl/algorithm/container.h"
 #include "absl/container/flat_hash_map.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
 #include "ceres/array_utils.h"
 #include "ceres/compressed_row_sparse_matrix.h"
-#include "ceres/internal/config.h"
+#include "ceres/eigensparse.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
 #include "ceres/mkl_sparse.h"
@@ -63,17 +65,6 @@
 
 #ifndef CERES_NO_SUITESPARSE
 #include "cholmod.h"
-#endif
-
-#ifdef CERES_USE_EIGEN_SPARSE
-
-#ifndef CERES_NO_EIGEN_METIS
-#include <iostream>  // IWYU pragma: keep -- MetisSupport refers to std::cerr.
-
-#include "Eigen/MetisSupport"
-#endif
-
-#include "Eigen/OrderingMethods"
 #endif
 
 #include "absl/log/check.h"
@@ -228,32 +219,22 @@ bool OrderingUsingPardiso(const LinearSolverOrderingType ordering_type,
 bool ComputeFillReducingOrdering(
     const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     const LinearSolverOrderingType ordering_type,
-    [[maybe_unused]] const Eigen::SparseMatrix<int>& symmetric_pattern,
+    const Eigen::SparseMatrix<int>& symmetric_pattern,
     [[maybe_unused]] const int max_num_threads,
-    [[maybe_unused]] int* ordering,
+    int* ordering,
     std::string* error) {
   switch (sparse_linear_algebra_library_type) {
     case EIGEN_SPARSE: {
-#ifndef CERES_USE_EIGEN_SPARSE
-      LOG(FATAL) << "EIGEN_SPARSE cannot be used because Ceres was not built "
-                    "with support for Eigen's SimplicialLDLT decomposition. "
-                    "This requires enabling building with -DEIGENSPARSE=ON.";
-#else
-      Eigen::PermutationMatrix<Eigen::Dynamic, Eigen::Dynamic, int> perm;
-      if (ordering_type == ceres::AMD) {
-        Eigen::AMDOrdering<int> amd_ordering;
-        amd_ordering(symmetric_pattern, perm);
-      } else {
-#ifndef CERES_NO_EIGEN_METIS
-        Eigen::MetisOrdering<int> metis_ordering;
-        metis_ordering(symmetric_pattern, perm);
-#else
-        perm.setIdentity(symmetric_pattern.rows());
-#endif
+      const absl::StatusOr<std::vector<int>> ordering_or =
+          EigenSparse::Ordering(
+              symmetric_pattern,
+              ordering_type == AMD ? OrderingType::AMD : OrderingType::NESDIS);
+      if (!ordering_or.ok()) {
+        *error = std::string(ordering_or.status().message());
+        return false;
       }
-      std::copy_n(perm.indices().data(), symmetric_pattern.rows(), ordering);
+      absl::c_copy(*ordering_or, ordering);
       return true;
-#endif  // CERES_USE_EIGEN_SPARSE
     }
     case MKL_SPARSE:
 #ifdef CERES_NO_MKL
@@ -499,11 +480,6 @@ static bool ReorderSchurComplementColumns(
     const int max_num_threads,
     Program* program,
     std::string* error) {
-#ifndef CERES_USE_EIGEN_SPARSE
-  if (sparse_linear_algebra_library_type == EIGEN_SPARSE) {
-    return true;
-  }
-#endif
   std::unique_ptr<TripletSparseMatrix> tsm_block_jacobian_transpose(
       program->CreateJacobianBlockSparsityTranspose());
   using SparseMatrix = Eigen::SparseMatrix<int>;

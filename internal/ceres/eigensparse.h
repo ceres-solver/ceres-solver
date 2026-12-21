@@ -34,30 +34,42 @@
 #define CERES_INTERNAL_EIGENSPARSE_H_
 
 // This include must come before any #ifndef check on Ceres compile options.
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
+
+#include <vector>
+
+#include "Eigen/SparseCore"
+#include "absl/status/statusor.h"
+#include "ceres/internal/export.h"
+#include "ceres/linear_solver.h"
 
 #ifdef CERES_USE_EIGEN_SPARSE
-
 #include <memory>
 #include <string>
 
-#include "Eigen/SparseCore"
-#include "ceres/internal/export.h"
-#include "ceres/linear_solver.h"
 #include "ceres/sparse_cholesky.h"
+#endif
 
 namespace ceres::internal {
 
-class EigenSparse {
+class CERES_NO_EXPORT EigenSparse {
  public:
   static constexpr bool IsNestedDissectionAvailable() noexcept {
-#ifdef CERES_NO_EIGEN_METIS
-    return false;
-#else
+#if defined(CERES_USE_EIGEN_SPARSE) && !defined(CERES_NO_EIGEN_METIS)
     return true;
+#else
+    return false;
 #endif
   }
+
+  // Computes a fill-reducing ordering of the symmetric sparsity pattern.
+  // ordering_type must be AMD or NESDIS.
+  static absl::StatusOr<std::vector<int>> Ordering(
+      const Eigen::SparseMatrix<int>& symmetric_pattern,
+      OrderingType ordering_type);
 };
+
+#ifdef CERES_USE_EIGEN_SPARSE
 
 class CERES_NO_EXPORT EigenSparseCholesky : public SparseCholesky {
  public:
@@ -93,19 +105,8 @@ class CERES_NO_EXPORT FloatEigenSparseCholesky : public SparseCholesky {
                                     std::string* message) override = 0;
 };
 
-}  // namespace ceres::internal
-
-#else
-
-namespace ceres::internal {
-
-class EigenSparse {
- public:
-  static constexpr bool IsNestedDissectionAvailable() noexcept { return false; }
-};
-
-}  // namespace ceres::internal
-
 #endif  // CERES_USE_EIGEN_SPARSE
+
+}  // namespace ceres::internal
 
 #endif  // CERES_INTERNAL_EIGENSPARSE_H_

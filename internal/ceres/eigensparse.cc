@@ -30,10 +30,18 @@
 
 #include "ceres/eigensparse.h"
 
-#include <memory>
+#include <vector>
+
+#include "Eigen/SparseCore"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
+#include "ceres/linear_solver.h"
 
 #ifdef CERES_USE_EIGEN_SPARSE
 
+#include <algorithm>
+#include <memory>
 #include <sstream>
 #include <string>
 
@@ -46,16 +54,47 @@
 #include "Eigen/Core"
 #include "Eigen/OrderingMethods"
 #include "Eigen/SparseCholesky"
-#include "Eigen/SparseCore"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/log/vlog_is_on.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
-#include "ceres/linear_solver.h"
 #include "ceres/sparse_cholesky.h"
+#endif  // CERES_USE_EIGEN_SPARSE
 
 namespace ceres::internal {
+
+#ifdef CERES_USE_EIGEN_SPARSE
+
+absl::StatusOr<std::vector<int>> EigenSparse::Ordering(
+    const Eigen::SparseMatrix<int>& symmetric_pattern,
+    const OrderingType ordering_type) {
+  Eigen::PermutationMatrix<Eigen::Dynamic, Eigen::Dynamic, int> perm;
+  switch (ordering_type) {
+    case OrderingType::AMD: {
+      Eigen::AMDOrdering<int> amd_ordering;
+      amd_ordering(symmetric_pattern, perm);
+      break;
+    }
+    case OrderingType::NESDIS: {
+#ifndef CERES_NO_EIGEN_METIS
+      Eigen::MetisOrdering<int> metis_ordering;
+      metis_ordering(symmetric_pattern, perm);
+      break;
+#else
+      return absl::UnimplementedError(
+          "Eigen nested dissection requires METIS. "
+          "This requires enabling building with -DWITH_EIGENMETIS=ON.");
+#endif  // CERES_NO_EIGEN_METIS
+    }
+    default:
+      return absl::InvalidArgumentError(
+          "EigenSparse::Ordering requires AMD or NESDIS ordering.");
+  }
+  std::vector<int> ordering(symmetric_pattern.rows());
+  std::copy_n(perm.indices().data(), symmetric_pattern.rows(), ordering.data());
+  return ordering;
+}
 
 namespace {
 
@@ -214,6 +253,17 @@ std::unique_ptr<SparseCholesky> FloatEigenSparseCholesky::Create(
 
 FloatEigenSparseCholesky::~FloatEigenSparseCholesky() = default;
 
-}  // namespace ceres::internal
+#else
+
+absl::StatusOr<std::vector<int>> EigenSparse::Ordering(
+    const Eigen::SparseMatrix<int>& /*symmetric_pattern*/,
+    OrderingType /*ordering_type*/) {
+  return absl::UnimplementedError(
+      "Ceres was compiled without support for Eigen's sparse Cholesky "
+      "factorization routines. "
+      "This requires enabling building with -DWITH_EIGENSPARSE=ON.");
+}
 
 #endif  // CERES_USE_EIGEN_SPARSE
+
+}  // namespace ceres::internal
