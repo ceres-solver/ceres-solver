@@ -209,7 +209,9 @@ SparseSchurComplementSolver::SparseSchurComplementSolver(
     const LinearSolver::Options& options)
     : SchurComplementSolver(options) {
   if (options.type != ITERATIVE_SCHUR) {
-    sparse_cholesky_ = SparseCholesky::Create(options);
+    auto sparse_cholesky = SparseCholesky::Create(options);
+    CHECK_OK(sparse_cholesky);
+    sparse_cholesky_ = std::move(*sparse_cholesky);
   }
 }
 

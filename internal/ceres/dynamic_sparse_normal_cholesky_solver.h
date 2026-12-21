@@ -64,14 +64,12 @@ class CERES_NO_EXPORT DynamicSparseNormalCholeskySolver
                                   const LinearSolver::PerSolveOptions& options,
                                   double* x) final;
 
-#ifndef CERES_NO_SUITESPARSE
   // Factorizes A^T A without forming it, since CHOLMOD factorizes the
   // transpose of A directly. This uses less memory than the generic path
   // below, which forms A^T A explicitly, but ignores the mixed precision and
   // iterative refinement options.
   LinearSolver::Summary SolveImplUsingSuiteSparse(CompressedRowSparseMatrix* A,
                                                   double* rhs_and_solution);
-#endif  // CERES_NO_SUITESPARSE
 
   // Solves the normal equations using the factorization SparseCholesky::Create
   // chooses, which honors the mixed precision and iterative refinement

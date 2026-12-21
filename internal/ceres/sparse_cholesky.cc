@@ -35,9 +35,11 @@
 #include <utility>
 
 #include "absl/log/check.h"
-#include "absl/log/log.h"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
+#include "absl/strings/str_cat.h"
 #include "ceres/eigensparse.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/iterative_refiner.h"
 #include "ceres/linear_solver.h"
 #include "ceres/mkl_sparse.h"
@@ -54,7 +56,7 @@
 
 namespace ceres::internal {
 
-std::unique_ptr<SparseCholesky> SparseCholesky::Create(
+absl::StatusOr<std::unique_ptr<SparseCholesky>> SparseCholesky::Create(
     const LinearSolver::Options& options) {
   std::unique_ptr<SparseCholesky> sparse_cholesky;
 
@@ -69,7 +71,9 @@ std::unique_ptr<SparseCholesky> SparseCholesky::Create(
       }
       break;
 #else
-      LOG(FATAL) << "Ceres was compiled without support for SuiteSparse.";
+      return absl::UnimplementedError(
+          "Ceres was compiled without support for SuiteSparse. "
+          "This requires enabling building with -DWITH_SUITESPARSE=ON.");
 #endif
 
     case EIGEN_SPARSE:
@@ -82,8 +86,10 @@ std::unique_ptr<SparseCholesky> SparseCholesky::Create(
       }
       break;
 #else
-      LOG(FATAL) << "Ceres was compiled without support for "
-                 << "Eigen's sparse Cholesky factorization routines.";
+      return absl::UnimplementedError(
+          "Ceres was compiled without support for Eigen's sparse Cholesky "
+          "factorization routines. "
+          "This requires enabling building with -DWITH_EIGENSPARSE=ON.");
 #endif
 
     case ACCELERATE_SPARSE:
@@ -97,8 +103,10 @@ std::unique_ptr<SparseCholesky> SparseCholesky::Create(
       }
       break;
 #else
-      LOG(FATAL) << "Ceres was compiled without support for Apple's Accelerate "
-                 << "framework solvers.";
+      return absl::UnimplementedError(
+          "Ceres was compiled without support for Apple's Accelerate "
+          "framework solvers. "
+          "This requires enabling building with -DWITH_ACCELERATESPARSE=ON.");
 #endif
     case MKL_SPARSE:
 #ifndef CERES_NO_MKL
@@ -111,7 +119,9 @@ std::unique_ptr<SparseCholesky> SparseCholesky::Create(
       }
       break;
 #else
-      LOG(FATAL) << "Ceres was compiled without support for oneMKL.";
+      return absl::UnimplementedError(
+          "Ceres was compiled without support for oneMKL. "
+          "This requires enabling building with -DWITH_MKL=ON.");
 #endif
 
     case CUDA_SPARSE:
@@ -125,13 +135,17 @@ std::unique_ptr<SparseCholesky> SparseCholesky::Create(
       }
       break;
 #else   // CERES_NO_CUDSS
-      LOG(FATAL) << "Ceres was compiled without support for cuDSS.";
+      return absl::UnimplementedError(
+          "Ceres was compiled without support for cuDSS. "
+          "This requires enabling building with -DWITH_CUDA=ON and ensuring "
+          "that cuDSS is found.");
 #endif  // CERES_NO_CUDSS
 
     default:
-      LOG(FATAL) << "Unknown sparse linear algebra library type : "
-                 << SparseLinearAlgebraLibraryTypeToString(
-                        options.sparse_linear_algebra_library_type);
+      return absl::InvalidArgumentError(absl::StrCat(
+          "Unknown sparse linear algebra library type: ",
+          SparseLinearAlgebraLibraryTypeToString(
+              options.sparse_linear_algebra_library_type)));
   }
 
   if (options.max_num_refinement_iterations > 0) {

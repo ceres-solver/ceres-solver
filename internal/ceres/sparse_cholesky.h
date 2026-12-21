@@ -37,7 +37,9 @@
 // clang-format on
 
 #include <memory>
+#include <string>
 
+#include "absl/status/statusor.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
@@ -56,21 +58,22 @@ namespace ceres::internal {
 //
 // Example usage:
 //
-//  std::unique_ptr<SparseCholesky>
-//  sparse_cholesky(SparseCholesky::Create(SUITE_SPARSE, AMD));
+//  absl::StatusOr<std::unique_ptr<SparseCholesky>> sparse_cholesky =
+//      SparseCholesky::Create(options);
+//  CHECK_OK(sparse_cholesky);
 //
 //  CompressedRowSparseMatrix lhs = ...;
 //  std::string message;
-//  CHECK_EQ(sparse_cholesky->Factorize(&lhs, &message),
+//  CHECK_EQ((*sparse_cholesky)->Factorize(&lhs, &message),
 //           LinearSolverTerminationType::SUCCESS);
 //  Vector rhs = ...;
 //  Vector solution = ...;
-//  CHECK_EQ(sparse_cholesky->Solve(rhs.data(), solution.data(), &message),
+//  CHECK_EQ((*sparse_cholesky)->Solve(rhs.data(), solution.data(), &message),
 //           LinearSolverTerminationType::SUCCESS);
 
 class CERES_NO_EXPORT SparseCholesky {
  public:
-  static std::unique_ptr<SparseCholesky> Create(
+  static absl::StatusOr<std::unique_ptr<SparseCholesky>> Create(
       const LinearSolver::Options& options);
 
   virtual ~SparseCholesky();

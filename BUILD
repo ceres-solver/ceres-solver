@@ -176,6 +176,8 @@ TEST_DEPS = [
     "@abseil-cpp//absl/algorithm:container",
     "@abseil-cpp//absl/base",
     "@abseil-cpp//absl/container:flat_hash_map",
+    "@abseil-cpp//absl/status",
+    "@abseil-cpp//absl/status:statusor",
     "@eigen//:eigen",
     "@googletest//:gtest",
     "@googletest//:gtest_main",

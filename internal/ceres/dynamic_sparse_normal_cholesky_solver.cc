@@ -30,6 +30,7 @@
 
 #include "ceres/dynamic_sparse_normal_cholesky_solver.h"
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -37,12 +38,11 @@
 
 #include "Eigen/Core"
 #include "Eigen/SparseCore"
-#include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/event_logger.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/linear_solver.h"
 #include "ceres/sparse_cholesky.h"
 #include "ceres/suitesparse.h"
@@ -56,12 +56,38 @@ namespace ceres::internal {
 namespace {
 
 // Reports that Ceres was built without the sparse linear algebra library.
-[[maybe_unused]] LinearSolver::Summary UnavailableLibrary(std::string message) {
+LinearSolver::Summary UnavailableLibrary(std::string message) {
   LinearSolver::Summary summary;
   summary.num_iterations = 0;
   summary.termination_type = LinearSolverTerminationType::FATAL_ERROR;
   summary.message = std::move(message);
   return summary;
+}
+
+CompressedRowSparseMatrix ComputeNormalEquations(
+    CompressedRowSparseMatrix* A,
+    const CompressedRowSparseMatrix::StorageType storage_type) {
+  Eigen::Map<Eigen::SparseMatrix<double, Eigen::RowMajor>> a(
+      A->num_rows(),
+      A->num_cols(),
+      A->num_nonzeros(),
+      A->mutable_rows(),
+      A->mutable_cols(),
+      A->mutable_values());
+  Eigen::SparseMatrix<double, Eigen::RowMajor> ata;
+  if (storage_type ==
+      CompressedRowSparseMatrix::StorageType::UPPER_TRIANGULAR) {
+    ata = (a.transpose() * a).triangularView<Eigen::Upper>();
+  } else {
+    ata = (a.transpose() * a).triangularView<Eigen::Lower>();
+  }
+
+  CompressedRowSparseMatrix lhs(ata.rows(), ata.cols(), ata.nonZeros());
+  std::copy_n(ata.outerIndexPtr(), lhs.num_rows() + 1, lhs.mutable_rows());
+  std::copy_n(ata.innerIndexPtr(), lhs.num_nonzeros(), lhs.mutable_cols());
+  std::copy_n(ata.valuePtr(), lhs.num_nonzeros(), lhs.mutable_values());
+  lhs.set_storage_type(storage_type);
+  return lhs;
 }
 
 }  // namespace
@@ -93,46 +119,10 @@ LinearSolver::Summary DynamicSparseNormalCholeskySolver::SolveImpl(
     A->AppendRows(*regularizer);
   }
 
-  LinearSolver::Summary summary;
-  switch (options_.sparse_linear_algebra_library_type) {
-    case SUITE_SPARSE:
-#ifdef CERES_NO_SUITESPARSE
-      summary = UnavailableLibrary(
-          "SPARSE_NORMAL_CHOLESKY cannot be used with SUITE_SPARSE "
-          "because Ceres was not built with support for SuiteSparse. "
-          "This requires enabling building with -DWITH_SUITESPARSE=ON.");
-#else
-      summary = SolveImplUsingSuiteSparse(A, x);
-#endif  // CERES_NO_SUITESPARSE
-      break;
-    case EIGEN_SPARSE:
-#ifndef CERES_USE_EIGEN_SPARSE
-      summary = UnavailableLibrary(
-          "SPARSE_NORMAL_CHOLESKY cannot be used with EIGEN_SPARSE "
-          "because Ceres was not built with support for "
-          "Eigen's SimplicialLDLT decomposition. "
-          "This requires enabling building with -DWITH_EIGENSPARSE=ON.");
-#else
-      summary = SolveImplUsingSparseCholesky(A, x);
-#endif  // CERES_USE_EIGEN_SPARSE
-      break;
-    case CUDA_SPARSE:
-#ifdef CERES_NO_CUDSS
-      summary = UnavailableLibrary(
-          "SPARSE_NORMAL_CHOLESKY cannot be used with CUDA_SPARSE "
-          "because Ceres was not built with support for cuDSS. "
-          "This requires enabling building with -DWITH_CUDA=ON and ensuring "
-          "that cuDSS is found.");
-#else
-      summary = SolveImplUsingSparseCholesky(A, x);
-#endif  // CERES_NO_CUDSS
-      break;
-    default:
-      LOG(FATAL) << "Unsupported sparse linear algebra library for "
-                 << "dynamic sparsity: "
-                 << SparseLinearAlgebraLibraryTypeToString(
-                        options_.sparse_linear_algebra_library_type);
-  }
+  const LinearSolver::Summary summary =
+      options_.sparse_linear_algebra_library_type == SUITE_SPARSE
+          ? SolveImplUsingSuiteSparse(A, x)
+          : SolveImplUsingSparseCholesky(A, x);
 
   if (per_solve_options.D != nullptr) {
     A->DeleteRows(num_cols);
@@ -150,32 +140,15 @@ DynamicSparseNormalCholeskySolver::SolveImplUsingSparseCholesky(
                        options_.sparse_linear_algebra_library_type),
                    "::Solve"));
 
-  auto sparse_cholesky = SparseCholesky::Create(options_);
-  const CompressedRowSparseMatrix::StorageType storage_type =
-      sparse_cholesky->StorageType();
-
-  // TODO: Consider computing A^T*A on device via cuSPARSE for CUDA_SPARSE
-  // https://github.com/ceres-solver/ceres-solver/issues/1066
-  Eigen::Map<Eigen::SparseMatrix<double, Eigen::RowMajor>> a(
-      A->num_rows(),
-      A->num_cols(),
-      A->num_nonzeros(),
-      A->mutable_rows(),
-      A->mutable_cols(),
-      A->mutable_values());
-  Eigen::SparseMatrix<double, Eigen::RowMajor> ata;
-  if (storage_type ==
-      CompressedRowSparseMatrix::StorageType::UPPER_TRIANGULAR) {
-    ata = (a.transpose() * a).triangularView<Eigen::Upper>();
-  } else {
-    ata = (a.transpose() * a).triangularView<Eigen::Lower>();
+  auto sparse_cholesky_or = SparseCholesky::Create(options_);
+  if (!sparse_cholesky_or.ok()) {
+    return UnavailableLibrary(
+        std::string(sparse_cholesky_or.status().message()));
   }
-
-  CompressedRowSparseMatrix lhs(ata.rows(), ata.cols(), ata.nonZeros());
-  std::copy_n(ata.outerIndexPtr(), lhs.num_rows() + 1, lhs.mutable_rows());
-  std::copy_n(ata.innerIndexPtr(), lhs.num_nonzeros(), lhs.mutable_cols());
-  std::copy_n(ata.valuePtr(), lhs.num_nonzeros(), lhs.mutable_values());
-  lhs.set_storage_type(storage_type);
+  std::unique_ptr<SparseCholesky> sparse_cholesky =
+      std::move(*sparse_cholesky_or);
+  CompressedRowSparseMatrix lhs =
+      ComputeNormalEquations(A, sparse_cholesky->StorageType());
   event_logger.AddEvent("Compute A^T * A");
 
   LinearSolver::Summary summary;
@@ -193,7 +166,16 @@ DynamicSparseNormalCholeskySolver::SolveImplUsingSparseCholesky(
   return summary;
 }
 
-#ifndef CERES_NO_SUITESPARSE
+#ifdef CERES_NO_SUITESPARSE
+LinearSolver::Summary
+DynamicSparseNormalCholeskySolver::SolveImplUsingSuiteSparse(
+    CompressedRowSparseMatrix* /*A*/, double* /*rhs_and_solution*/) {
+  return UnavailableLibrary(
+      "SPARSE_NORMAL_CHOLESKY cannot be used with SUITE_SPARSE "
+      "because Ceres was not built with support for SuiteSparse. "
+      "This requires enabling building with -DWITH_SUITESPARSE=ON.");
+}
+#else
 LinearSolver::Summary
 DynamicSparseNormalCholeskySolver::SolveImplUsingSuiteSparse(
     CompressedRowSparseMatrix* A, double* rhs_and_solution) {
@@ -224,7 +206,7 @@ DynamicSparseNormalCholeskySolver::SolveImplUsingSuiteSparse(
     cholmod_dense* solution = ss.Solve(factor, &cholmod_rhs, &summary.message);
     event_logger.AddEvent("Solve");
     if (solution != nullptr) {
-      memcpy(
+      std::memcpy(
           rhs_and_solution, solution->x, num_cols * sizeof(*rhs_and_solution));
       ss.Free(solution);
     } else {

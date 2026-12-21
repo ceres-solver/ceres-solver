@@ -31,7 +31,9 @@
 #include "ceres/sparse_normal_cholesky_solver.h"
 
 #include <memory>
+#include <utility>
 
+#include "absl/log/check.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/event_logger.h"
@@ -45,7 +47,9 @@ namespace ceres::internal {
 SparseNormalCholeskySolver::SparseNormalCholeskySolver(
     const LinearSolver::Options& options)
     : options_(options) {
-  sparse_cholesky_ = SparseCholesky::Create(options);
+  auto sparse_cholesky = SparseCholesky::Create(options);
+  CHECK_OK(sparse_cholesky);
+  sparse_cholesky_ = std::move(*sparse_cholesky);
 }
 
 SparseNormalCholeskySolver::~SparseNormalCholeskySolver() = default;

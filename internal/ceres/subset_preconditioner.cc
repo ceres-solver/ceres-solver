@@ -54,7 +54,9 @@ SubsetPreconditioner::SubsetPreconditioner(Preconditioner::Options options,
   sparse_cholesky_options.sparse_linear_algebra_library_type =
       options_.sparse_linear_algebra_library_type;
   sparse_cholesky_options.ordering_type = options_.ordering_type;
-  sparse_cholesky_ = SparseCholesky::Create(sparse_cholesky_options);
+  auto sparse_cholesky = SparseCholesky::Create(sparse_cholesky_options);
+  CHECK_OK(sparse_cholesky);
+  sparse_cholesky_ = std::move(*sparse_cholesky);
 }
 
 SubsetPreconditioner::~SubsetPreconditioner() = default;

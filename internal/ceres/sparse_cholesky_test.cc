@@ -41,6 +41,8 @@
 #include <vector>
 
 #include "absl/algorithm/container.h"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
@@ -111,7 +113,10 @@ void SparseCholeskySolverUnitTest(
   sparse_cholesky_options.max_num_refinement_iterations = 0;
   sparse_cholesky_options.use_mixed_precision_solves = use_single_precision;
 
-  auto sparse_cholesky = SparseCholesky::Create(sparse_cholesky_options);
+  auto sparse_cholesky_or = SparseCholesky::Create(sparse_cholesky_options);
+  ASSERT_TRUE(sparse_cholesky_or.ok()) << sparse_cholesky_or.status();
+  std::unique_ptr<SparseCholesky> sparse_cholesky =
+      std::move(*sparse_cholesky_or);
   const CompressedRowSparseMatrix::StorageType storage_type =
       sparse_cholesky->StorageType();
 
@@ -218,7 +223,10 @@ TEST_P(SparseCholeskyTest, FactorizeAfterNumericalFailure) {
   sparse_cholesky_options.max_num_refinement_iterations = 0;
   sparse_cholesky_options.use_mixed_precision_solves = use_single_precision;
 
-  auto sparse_cholesky = SparseCholesky::Create(sparse_cholesky_options);
+  auto sparse_cholesky_or = SparseCholesky::Create(sparse_cholesky_options);
+  ASSERT_TRUE(sparse_cholesky_or.ok()) << sparse_cholesky_or.status();
+  std::unique_ptr<SparseCholesky> sparse_cholesky =
+      std::move(*sparse_cholesky_or);
   const CompressedRowSparseMatrix::StorageType storage_type =
       sparse_cholesky->StorageType();
 
@@ -434,6 +442,68 @@ TEST(RefinedSparseCholesky, FactorAndSolveWithSuccess) {
       refined_sparse_cholesky.FactorAndSolve(&m, &rhs, &solution, &message),
       LinearSolverTerminationType::SUCCESS);
 }
+
+TEST(SparseCholeskyCreate, RejectsNoSparse) {
+  LinearSolver::Options options;
+  options.sparse_linear_algebra_library_type = NO_SPARSE;
+  const auto status_or = SparseCholesky::Create(options);
+  EXPECT_EQ(status_or.status().code(), absl::StatusCode::kInvalidArgument);
+}
+
+#ifdef CERES_NO_SUITESPARSE
+TEST(SparseCholeskyCreate, UnavailableSuiteSparse) {
+  LinearSolver::Options options;
+  options.sparse_linear_algebra_library_type = SUITE_SPARSE;
+  const auto status_or = SparseCholesky::Create(options);
+  EXPECT_EQ(status_or.status().code(), absl::StatusCode::kUnimplemented);
+  EXPECT_THAT(status_or.status().message(),
+              ::testing::HasSubstr("-DWITH_SUITESPARSE=ON"));
+}
+#endif  // CERES_NO_SUITESPARSE
+
+#ifndef CERES_USE_EIGEN_SPARSE
+TEST(SparseCholeskyCreate, UnavailableEigenSparse) {
+  LinearSolver::Options options;
+  options.sparse_linear_algebra_library_type = EIGEN_SPARSE;
+  const auto status_or = SparseCholesky::Create(options);
+  EXPECT_EQ(status_or.status().code(), absl::StatusCode::kUnimplemented);
+  EXPECT_THAT(status_or.status().message(),
+              ::testing::HasSubstr("-DWITH_EIGENSPARSE=ON"));
+}
+#endif  // CERES_USE_EIGEN_SPARSE
+
+#ifdef CERES_NO_ACCELERATE_SPARSE
+TEST(SparseCholeskyCreate, UnavailableAccelerateSparse) {
+  LinearSolver::Options options;
+  options.sparse_linear_algebra_library_type = ACCELERATE_SPARSE;
+  const auto status_or = SparseCholesky::Create(options);
+  EXPECT_EQ(status_or.status().code(), absl::StatusCode::kUnimplemented);
+  EXPECT_THAT(status_or.status().message(),
+              ::testing::HasSubstr("-DWITH_ACCELERATESPARSE=ON"));
+}
+#endif  // CERES_NO_ACCELERATE_SPARSE
+
+#ifdef CERES_NO_MKL
+TEST(SparseCholeskyCreate, UnavailableMklSparse) {
+  LinearSolver::Options options;
+  options.sparse_linear_algebra_library_type = MKL_SPARSE;
+  const auto status_or = SparseCholesky::Create(options);
+  EXPECT_EQ(status_or.status().code(), absl::StatusCode::kUnimplemented);
+  EXPECT_THAT(status_or.status().message(),
+              ::testing::HasSubstr("-DWITH_MKL=ON"));
+}
+#endif  // CERES_NO_MKL
+
+#ifdef CERES_NO_CUDSS
+TEST(SparseCholeskyCreate, UnavailableCudaSparse) {
+  LinearSolver::Options options;
+  options.sparse_linear_algebra_library_type = CUDA_SPARSE;
+  const auto status_or = SparseCholesky::Create(options);
+  EXPECT_EQ(status_or.status().code(), absl::StatusCode::kUnimplemented);
+  EXPECT_THAT(status_or.status().message(),
+              ::testing::HasSubstr("-DWITH_CUDA=ON"));
+}
+#endif  // CERES_NO_CUDSS
 
 }  // namespace
 

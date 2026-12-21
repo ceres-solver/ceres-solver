@@ -114,7 +114,9 @@ VisibilityBasedPreconditioner::VisibilityBasedPreconditioner(
   sparse_cholesky_options.ordering_type = options_.ordering_type;
   sparse_cholesky_options.context = options_.context;
 
-  sparse_cholesky_ = SparseCholesky::Create(sparse_cholesky_options);
+  auto sparse_cholesky = SparseCholesky::Create(sparse_cholesky_options);
+  CHECK_OK(sparse_cholesky);
+  sparse_cholesky_ = std::move(*sparse_cholesky);
 
   const absl::Time init_time = absl::Now();
   VLOG(2) << "init time: " << absl::ToDoubleSeconds(init_time - start_time)
