@@ -28,6 +28,8 @@
 //
 // Author: sameeragarwal@google.com (Sameer Agarwal)
 
+#include "ceres/dynamic_sparse_normal_cholesky_solver.h"
+
 #include <memory>
 #include <string>
 #include <utility>
@@ -163,7 +165,9 @@ class DynamicSparseNormalCholeskySolverTest : public ::testing::Test {
   }
 
   // Solving with a library Ceres was built without reports the CMake option
-  // that enables it.
+  // that enables it. The solver is constructed directly, since
+  // LinearSolver::Create returns no sparse solver in a build without any
+  // sparse library.
   void TestMissingLibrary(
       const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
       const std::string& cmake_option) {
@@ -174,10 +178,9 @@ class DynamicSparseNormalCholeskySolverTest : public ::testing::Test {
         sparse_linear_algebra_library_type;
     ContextImpl context;
     options.context = &context;
-    std::unique_ptr<LinearSolver> solver(LinearSolver::Create(options));
-    ASSERT_NE(solver, nullptr);
+    DynamicSparseNormalCholeskySolver solver(options);
     Vector solution(A_->num_cols());
-    const LinearSolver::Summary summary = solver->Solve(
+    const LinearSolver::Summary summary = solver.Solve(
         A_.get(), b_.get(), LinearSolver::PerSolveOptions(), solution.data());
     EXPECT_EQ(summary.termination_type,
               LinearSolverTerminationType::FATAL_ERROR);
