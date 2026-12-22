@@ -48,10 +48,7 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
-#include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigensparse.h"
-#include "ceres/internal/config.h"  // IWYU pragma: keep
-#include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
 #include "ceres/mkl_sparse.h"
 #include "ceres/ordered_groups.h"
@@ -160,83 +157,26 @@ bool OrderingForSparseNormalCholeskyUsingSuiteSparse(
   return true;
 }
 
-#ifndef CERES_NO_MKL
-// Computes a PARDISO fill reducing ordering of the symmetric block sparsity
-// pattern, of which PARDISO only needs the upper triangle.
-bool OrderingUsingPardiso(const LinearSolverOrderingType ordering_type,
-                          const Eigen::SparseMatrix<int>& symmetric_pattern,
-                          const int max_num_threads,
-                          int* ordering,
-                          std::string* error) {
-  const int num_rows = static_cast<int>(symmetric_pattern.rows());
-  int num_nonzeros = 0;
-  // The pattern is symmetric, so its column major storage holds the rows.
-  for (int row = 0; row < num_rows; ++row) {
-    for (Eigen::SparseMatrix<int>::InnerIterator it(symmetric_pattern, row); it;
-         ++it) {
-      if (it.index() >= row) {
-        ++num_nonzeros;
-      }
-    }
-  }
-  CompressedRowSparseMatrix upper_triangle(num_rows, num_rows, num_nonzeros);
-  int* rows = upper_triangle.mutable_rows();
-  int* columns = upper_triangle.mutable_cols();
-  int index = 0;
-  for (int row = 0; row < num_rows; ++row) {
-    rows[row] = index;
-    for (Eigen::SparseMatrix<int>::InnerIterator it(symmetric_pattern, row); it;
-         ++it) {
-      if (it.index() >= row) {
-        columns[index++] = static_cast<int>(it.index());
-      }
-    }
-  }
-  rows[num_rows] = index;
-  upper_triangle.set_storage_type(
-      CompressedRowSparseMatrix::StorageType::UPPER_TRIANGULAR);
-  return ComputePardisoOrdering(
-      upper_triangle,
-      ordering_type == AMD ? OrderingType::AMD : OrderingType::NESDIS,
-      max_num_threads,
-      ordering,
-      error);
-}
-#endif  // CERES_NO_MKL
 // Computes a fill reducing ordering of the symmetric block sparsity pattern
 // using the sparse linear algebra library.
-bool ComputeFillReducingOrdering(
+absl::StatusOr<std::vector<int>> ComputeFillReducingOrdering(
     const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
-    const LinearSolverOrderingType ordering_type,
+    const LinearSolverOrderingType linear_solver_ordering_type,
     const Eigen::SparseMatrix<int>& symmetric_pattern,
-    [[maybe_unused]] const int max_num_threads,
-    int* ordering,
-    std::string* error) {
+    const int max_num_threads) {
+  const OrderingType ordering_type =
+      ToOrderingType(linear_solver_ordering_type);
   switch (sparse_linear_algebra_library_type) {
-    case EIGEN_SPARSE: {
-      const absl::StatusOr<std::vector<int>> block_ordering =
-          EigenSparse::Ordering(symmetric_pattern,
-                                ToOrderingType(ordering_type));
-      if (!block_ordering.ok()) {
-        *error = std::string(block_ordering.status().message());
-        return false;
-      }
-      absl::c_copy(*block_ordering, ordering);
-      return true;
-    }
+    case EIGEN_SPARSE:
+      return EigenSparse::Ordering(symmetric_pattern, ordering_type);
     case MKL_SPARSE:
-#ifdef CERES_NO_MKL
-      *error = "Ceres was compiled without oneMKL support.";
-      return false;
-#else
-      return OrderingUsingPardiso(
-          ordering_type, symmetric_pattern, max_num_threads, ordering, error);
-#endif  // CERES_NO_MKL
+      return MklSparse::Ordering(
+          symmetric_pattern, ordering_type, max_num_threads);
     default:
       LOG(FATAL) << "Congratulations, you found a Ceres bug! "
                  << "Please report this error to the developers.";
+      return absl::InternalError("Unsupported sparse linear algebra library.");
   }
-  return false;
 }
 
 // Computes a fill reducing ordering of the block sparsity pattern of the
@@ -259,12 +199,17 @@ bool OrderingForSparseNormalCholesky(
       CreateBlockJacobian(tsm_block_jacobian_transpose);
   const SparseMatrix block_hessian =
       block_jacobian.transpose() * block_jacobian;
-  return ComputeFillReducingOrdering(sparse_linear_algebra_library_type,
-                                     ordering_type,
-                                     block_hessian,
-                                     max_num_threads,
-                                     ordering,
-                                     error);
+  const absl::StatusOr<std::vector<int>> block_ordering =
+      ComputeFillReducingOrdering(sparse_linear_algebra_library_type,
+                                  ordering_type,
+                                  block_hessian,
+                                  max_num_threads);
+  if (!block_ordering.ok()) {
+    *error = std::string(block_ordering.status().message());
+    return false;
+  }
+  absl::c_copy(*block_ordering, ordering);
+  return true;
 }
 
 }  // namespace
@@ -469,14 +414,13 @@ static bool ReorderSchurComplementColumns(
   const SparseMatrix block_schur_complement =
       F.transpose() * F + F.transpose() * E * E.transpose() * F;
 
-  const int num_f_blocks = static_cast<int>(block_schur_complement.cols());
-  std::vector<int> f_ordering(num_f_blocks);
-  if (!ComputeFillReducingOrdering(sparse_linear_algebra_library_type,
-                                   ordering_type,
-                                   block_schur_complement,
-                                   max_num_threads,
-                                   f_ordering.data(),
-                                   error)) {
+  const absl::StatusOr<std::vector<int>> f_ordering =
+      ComputeFillReducingOrdering(sparse_linear_algebra_library_type,
+                                  ordering_type,
+                                  block_schur_complement,
+                                  max_num_threads);
+  if (!f_ordering.ok()) {
+    *error = std::string(f_ordering.status().message());
     return false;
   }
 
@@ -491,9 +435,10 @@ static bool ReorderSchurComplementColumns(
   }
 
   // For the rest of the blocks, use the fill reducing ordering.
+  const int num_f_blocks = static_cast<int>(block_schur_complement.cols());
   for (int i = 0; i < num_f_blocks; ++i) {
     ordering[size_of_first_elimination_group + i] =
-        parameter_blocks[size_of_first_elimination_group + f_ordering[i]];
+        parameter_blocks[size_of_first_elimination_group + (*f_ordering)[i]];
   }
 
   swap(*program->mutable_parameter_blocks(), ordering);

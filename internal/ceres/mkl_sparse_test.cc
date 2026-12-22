@@ -30,25 +30,27 @@
 
 #include "ceres/mkl_sparse.h"
 
-#include <algorithm>
-#include <limits>
-#include <numeric>
 #include <string>
-#include <type_traits>
 #include <vector>
 
-#include "ceres/compressed_row_sparse_matrix.h"
-#include "ceres/internal/config.h"
+#include "Eigen/SparseCore"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
+#include "ceres/linear_solver.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
 #ifndef CERES_NO_MKL
+#include <algorithm>
+#include <limits>
+#include <numeric>
+#include <type_traits>
+
+#include "ceres/compressed_row_sparse_matrix.h"
 #include "mkl.h"
-#endif  // CERES_NO_MKL
 
 namespace ceres::internal {
-
-#ifndef CERES_NO_MKL
 namespace {
 
 CompressedRowSparseMatrix CreateUpperTriangularMatrix(
@@ -101,6 +103,30 @@ struct SuggestsIlp64Interface<int> : std::true_type {};
 
 template <>
 struct SuggestsIlp64Interface<MKL_INT64> : std::false_type {};
+
+Eigen::SparseMatrix<int> CreateSymmetricTridiagonalPattern(const int num_rows) {
+  std::vector<Eigen::Triplet<int>> triplets;
+  for (int row = 0; row < num_rows; ++row) {
+    triplets.emplace_back(row, row, 1);
+    if (row + 1 < num_rows) {
+      triplets.emplace_back(row, row + 1, 1);
+      triplets.emplace_back(row + 1, row, 1);
+    }
+  }
+  Eigen::SparseMatrix<int> matrix(num_rows, num_rows);
+  matrix.setFromTriplets(triplets.begin(), triplets.end());
+  return matrix;
+}
+
+void ExpectValidPermutation(const std::vector<int>& ordering,
+                            const int expected_size) {
+  ASSERT_EQ(static_cast<int>(ordering.size()), expected_size);
+  std::vector<int> sorted = ordering;
+  std::sort(sorted.begin(), sorted.end());
+  std::vector<int> expected(expected_size);
+  std::iota(expected.begin(), expected.end(), 0);
+  EXPECT_EQ(sorted, expected);
+}
 
 }  // namespace
 
@@ -243,35 +269,76 @@ TEST(MklSparseCholesky, ChecksReportedFactorNonzeroCount) {
                   ::testing::Not(::testing::HasSubstr("intel_ilp64"))));
 }
 
-class ComputePardisoOrderingTest
-    : public ::testing::TestWithParam<OrderingType> {};
+class MklSparseOrderingTest : public ::testing::TestWithParam<OrderingType> {};
 
-// The ordering of the tridiagonal matrix [2 1 0 0; 1 2 1 0; 0 1 2 1; 0 0 1 2]
-// must be a permutation of its rows.
-TEST_P(ComputePardisoOrderingTest, ReturnsPermutation) {
+TEST_P(MklSparseOrderingTest, ReturnsPermutation) {
   constexpr int kNumRows = 4;
-  const auto matrix =
-      CreateUpperTriangularMatrix(kNumRows,
-                                  {0, 2, 4, 6, 7},
-                                  {0, 1, 1, 2, 2, 3, 3},
-                                  {2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0});
-  std::vector<int> ordering(kNumRows, -1);
-  std::string message;
-  ASSERT_TRUE(
-      ComputePardisoOrdering(matrix, GetParam(), 1, ordering.data(), &message))
-      << message;
-  std::vector<int> sorted = ordering;
-  std::sort(sorted.begin(), sorted.end());
-  std::vector<int> expected(kNumRows);
-  std::iota(expected.begin(), expected.end(), 0);
-  EXPECT_EQ(sorted, expected);
+  const Eigen::SparseMatrix<int> matrix =
+      CreateSymmetricTridiagonalPattern(kNumRows);
+  const absl::StatusOr<std::vector<int>> ordering =
+      MklSparse::Ordering(matrix, GetParam(), 1);
+  ASSERT_TRUE(ordering.ok()) << ordering.status();
+  ExpectValidPermutation(*ordering, kNumRows);
 }
 
 INSTANTIATE_TEST_SUITE_P(MklSparse,
-                         ComputePardisoOrderingTest,
+                         MklSparseOrderingTest,
                          ::testing::Values(OrderingType::AMD,
                                            OrderingType::NESDIS));
 
-#endif  // CERES_NO_MKL
+// PARDISO requires every diagonal entry. MklSparse::Ordering inserts missing
+// diagonals for rows with upper-triangular entries, isolated rows, and rows
+// with only lower-triangular entries.
+TEST(MklSparseOrdering, InsertsMissingDiagonals) {
+  constexpr int kNumRows = 3;
+  const std::vector<Eigen::Triplet<int>> triplets = {{0, 2, 1}, {2, 0, 1}};
+  Eigen::SparseMatrix<int> matrix(kNumRows, kNumRows);
+  matrix.setFromTriplets(triplets.begin(), triplets.end());
+  const absl::StatusOr<std::vector<int>> ordering =
+      MklSparse::Ordering(matrix, OrderingType::AMD, 1);
+  ASSERT_TRUE(ordering.ok()) << ordering.status();
+  ExpectValidPermutation(*ordering, kNumRows);
+}
+
+TEST(MklSparseOrdering, EmptyMatrixReturnsEmptyOrdering) {
+  const Eigen::SparseMatrix<int> empty(0, 0);
+  const absl::StatusOr<std::vector<int>> ordering =
+      MklSparse::Ordering(empty, OrderingType::AMD, 1);
+  ASSERT_TRUE(ordering.ok()) << ordering.status();
+  EXPECT_TRUE(ordering->empty());
+}
+
+TEST(MklSparseOrdering, RejectsInvalidArguments) {
+  const Eigen::SparseMatrix<int> matrix = CreateSymmetricTridiagonalPattern(4);
+  EXPECT_EQ(
+      MklSparse::Ordering(matrix, OrderingType::NATURAL, 1).status().code(),
+      absl::StatusCode::kInvalidArgument);
+  EXPECT_EQ(MklSparse::Ordering(matrix, OrderingType::AMD, 0).status().code(),
+            absl::StatusCode::kInvalidArgument);
+  EXPECT_EQ(MklSparse::Ordering(matrix, OrderingType::AMD, -1).status().code(),
+            absl::StatusCode::kInvalidArgument);
+
+  const Eigen::SparseMatrix<int> non_square(3, 4);
+  EXPECT_EQ(
+      MklSparse::Ordering(non_square, OrderingType::AMD, 1).status().code(),
+      absl::StatusCode::kInvalidArgument);
+}
 
 }  // namespace ceres::internal
+
+#else
+
+namespace ceres::internal {
+
+TEST(MklSparseOrdering, ReturnsUnimplementedWithoutMkl) {
+  const Eigen::SparseMatrix<int> matrix(2, 2);
+  const absl::StatusOr<std::vector<int>> ordering =
+      MklSparse::Ordering(matrix, OrderingType::AMD, 1);
+  EXPECT_EQ(ordering.status().code(), absl::StatusCode::kUnimplemented);
+  EXPECT_THAT(std::string(ordering.status().message()),
+              ::testing::HasSubstr("-DWITH_MKL=ON"));
+}
+
+}  // namespace ceres::internal
+
+#endif  // CERES_NO_MKL

@@ -30,10 +30,19 @@
 
 #include "ceres/mkl_sparse.h"
 
+#include <vector>
+
+#include "Eigen/SparseCore"
+#include "absl/status/status.h"
+#include "absl/status/statusor.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
+#include "ceres/linear_solver.h"
+
 #ifndef CERES_NO_MKL
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -43,7 +52,6 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include <vector>
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
@@ -383,23 +391,46 @@ class CERES_NO_EXPORT PardisoSolver final {
   // Number of rows of the matrix whose structure was converted.
   int num_rows() const { return matrix_->input_num_rows; }
 
-  bool ComputeOrdering(const CompressedRowSparseMatrix& matrix,
-                       int* ordering,
-                       std::string* message) {
-    ConvertStructure(matrix);
+  absl::StatusOr<std::vector<int>> ComputeOrdering(
+      const Eigen::SparseMatrix<int>& symmetric_pattern) {
+    // PARDISO requires upper-triangular MKL_INT CSR with an explicit diagonal
+    // at the start of every row. Because symmetric_pattern is symmetric, its
+    // column-major storage holds the rows.
+    const int num_rows = static_cast<int>(symmetric_pattern.rows());
+    PardisoMatrixState<Scalar>& state = matrix_.emplace();
+    state.rows.resize(num_rows + 1);
+    state.columns.reserve(
+        static_cast<std::size_t>(symmetric_pattern.nonZeros()) / 2 +
+        static_cast<std::size_t>(num_rows));
+    for (int row = 0; row < num_rows; ++row) {
+      state.rows[row] = static_cast<MKL_INT>(state.columns.size());
+      state.columns.push_back(row);
+      for (Eigen::SparseMatrix<int>::InnerIterator it(symmetric_pattern, row);
+           it;
+           ++it) {
+        if (it.index() > row) {
+          state.columns.push_back(it.index());
+        }
+      }
+    }
+    state.rows.back() = static_cast<MKL_INT>(state.columns.size());
+    state.input_num_rows = num_rows;
+
     iparm_[kPardisoUserPermutationParameter] = kPardisoReturnPermutation;
-    std::vector<MKL_INT> permutation(matrix.num_cols());
+    std::vector<MKL_INT> permutation(num_rows);
     const MKL_INT status =
         Call(kPardisoAnalysis, nullptr, permutation.data(), nullptr, nullptr);
-    if (PardisoErrorToTerminationType(status, "ordering", message) !=
+    std::string message;
+    if (PardisoErrorToTerminationType(status, "ordering", &message) !=
         LinearSolverTerminationType::SUCCESS) {
-      return false;
+      return absl::InternalError(message);
     }
+    std::vector<int> ordering(permutation.size());
     std::transform(permutation.begin(),
                    permutation.end(),
-                   ordering,
+                   ordering.begin(),
                    [](const MKL_INT index) { return static_cast<int>(index); });
-    return true;
+    return ordering;
   }
 
  private:
@@ -415,7 +446,7 @@ class CERES_NO_EXPORT PardisoSolver final {
     constexpr MKL_INT message_level = 0;
     constexpr MKL_INT matrix_type = kPardisoPositiveDefinite;
     MKL_INT error = 0;
-    // Every phase, including the release, follows ConvertStructure.
+    // Every phase, including the release, follows structure conversion.
     CHECK(matrix_.has_value());
     const MKL_INT size = static_cast<MKL_INT>(matrix_->rows.size()) - 1;
     // The matrix checker rejects invalid structures, which PARDISO can
@@ -451,15 +482,31 @@ class CERES_NO_EXPORT PardisoSolver final {
   std::optional<PardisoMatrixState<Scalar>> matrix_;
 };
 
-bool ComputePardisoOrdering(const CompressedRowSparseMatrix& matrix,
-                            const OrderingType ordering_type,
-                            const int max_num_threads,
-                            int* ordering,
-                            std::string* message) {
-  CHECK(ordering_type == OrderingType::AMD ||
-        ordering_type == OrderingType::NESDIS);
+absl::StatusOr<std::vector<int>> MklSparse::Ordering(
+    const Eigen::SparseMatrix<int>& symmetric_pattern,
+    const OrderingType ordering_type,
+    const int max_num_threads) {
+  if (ordering_type != OrderingType::AMD &&
+      ordering_type != OrderingType::NESDIS) {
+    return absl::InvalidArgumentError(
+        "MklSparse::Ordering requires AMD or NESDIS ordering.");
+  }
+  if (max_num_threads <= 0) {
+    return absl::InvalidArgumentError(absl::StrFormat(
+        "MklSparse::Ordering requires max_num_threads > 0, got %d.",
+        max_num_threads));
+  }
+  if (symmetric_pattern.rows() != symmetric_pattern.cols()) {
+    return absl::InvalidArgumentError(absl::StrFormat(
+        "MklSparse::Ordering requires a square matrix, got %dx%d.",
+        symmetric_pattern.rows(),
+        symmetric_pattern.cols()));
+  }
+  if (symmetric_pattern.rows() == 0) {
+    return std::vector<int>{};
+  }
   PardisoSolver<double> solver(ordering_type, max_num_threads);
-  return solver.ComputeOrdering(matrix, ordering, message);
+  return solver.ComputeOrdering(symmetric_pattern);
 }
 
 template <typename Scalar>
@@ -526,6 +573,21 @@ LinearSolverTerminationType MklSparseCholesky<float>::Solve(
 
 template class MklSparseCholesky<double>;
 template class MklSparseCholesky<float>;
+
+}  // namespace ceres::internal
+
+#else
+
+namespace ceres::internal {
+
+absl::StatusOr<std::vector<int>> MklSparse::Ordering(
+    const Eigen::SparseMatrix<int>& /*symmetric_pattern*/,
+    OrderingType /*ordering_type*/,
+    int /*max_num_threads*/) {
+  return absl::UnimplementedError(
+      "Ceres was compiled without support for Intel oneMKL. "
+      "This requires enabling building with -DWITH_MKL=ON.");
+}
 
 }  // namespace ceres::internal
 

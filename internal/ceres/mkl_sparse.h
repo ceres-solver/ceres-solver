@@ -31,15 +31,17 @@
 #ifndef CERES_INTERNAL_MKL_SPARSE_H_
 #define CERES_INTERNAL_MKL_SPARSE_H_
 
-#include "ceres/internal/config.h"
-
-#ifndef CERES_NO_MKL
+// clang-format off
+#include "ceres/internal/config.h"  // IWYU pragma: keep
+// clang-format on
 
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "Eigen/SparseCore"
+#include "absl/status/statusor.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/internal/export.h"
@@ -47,6 +49,19 @@
 #include "ceres/sparse_cholesky.h"
 
 namespace ceres::internal {
+
+class CERES_NO_EXPORT MklSparse {
+ public:
+  // Computes a fill-reducing ordering of the symmetric sparsity pattern using
+  // the reordering phase of PARDISO. ordering_type must be AMD or NESDIS, and
+  // max_num_threads must be positive.
+  static absl::StatusOr<std::vector<int>> Ordering(
+      const Eigen::SparseMatrix<int>& symmetric_pattern,
+      OrderingType ordering_type,
+      int max_num_threads);
+};
+
+#ifndef CERES_NO_MKL
 
 // Limits the number of threads oneMKL uses in the calling thread for the
 // lifetime of the scope. The requested count never exceeds the current oneMKL
@@ -71,16 +86,6 @@ class CERES_NO_EXPORT ScopedMklThreads final {
 // range of 32-bit integers turns negative unless oneMKL uses 64-bit integers.
 CERES_NO_EXPORT bool ValidatePardisoFactorNonzeros(std::int64_t factor_nonzeros,
                                                    std::string* message);
-
-// Computes a fill reducing ordering of matrix using the reordering phase of
-// PARDISO. matrix is expected to use upper triangular storage. ordering_type
-// must be AMD or NESDIS.
-CERES_NO_EXPORT bool ComputePardisoOrdering(
-    const CompressedRowSparseMatrix& matrix,
-    OrderingType ordering_type,
-    int max_num_threads,
-    int* ordering,
-    std::string* message);
 
 template <typename Scalar>
 class PardisoSolver;
@@ -113,8 +118,8 @@ class CERES_NO_EXPORT MklSparseCholesky final : public SparseCholesky {
   Eigen::Matrix<Scalar, Eigen::Dynamic, 1> scalar_solution_;
 };
 
-}  // namespace ceres::internal
-
 #endif  // CERES_NO_MKL
+
+}  // namespace ceres::internal
 
 #endif  // CERES_INTERNAL_MKL_SPARSE_H_

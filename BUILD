@@ -132,6 +132,7 @@ CERES_TESTS = [
     "loss_function",
     "manifold",
     "minimizer",
+    "mkl_sparse",
     "normal_prior",
     "numeric_diff_cost_function",
     "numeric_diff_first_order_function",
