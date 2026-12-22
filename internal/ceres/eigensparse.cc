@@ -57,39 +57,50 @@
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/log/vlog_is_on.h"
+#include "absl/strings/str_format.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/sparse_cholesky.h"
-#endif  // CERES_USE_EIGEN_SPARSE
 
 namespace ceres::internal {
-
-#ifdef CERES_USE_EIGEN_SPARSE
 
 absl::StatusOr<std::vector<int>> EigenSparse::Ordering(
     const Eigen::SparseMatrix<int>& symmetric_pattern,
     const OrderingType ordering_type) {
+  if (ordering_type != OrderingType::AMD &&
+      ordering_type != OrderingType::NESDIS) {
+    return absl::InvalidArgumentError(
+        "EigenSparse::Ordering requires AMD or NESDIS ordering.");
+  }
+  if (ordering_type == OrderingType::NESDIS && !IsNestedDissectionAvailable()) {
+    return absl::UnimplementedError(
+        "Eigen nested dissection requires METIS. "
+        "This requires enabling building with -DWITH_EIGENMETIS=ON.");
+  }
+  if (symmetric_pattern.rows() != symmetric_pattern.cols()) {
+    return absl::InvalidArgumentError(absl::StrFormat(
+        "EigenSparse::Ordering requires a square matrix, got %dx%d.",
+        symmetric_pattern.rows(),
+        symmetric_pattern.cols()));
+  }
+  if (symmetric_pattern.rows() == 0) {
+    return std::vector<int>{};
+  }
+
   Eigen::PermutationMatrix<Eigen::Dynamic, Eigen::Dynamic, int> perm;
-  switch (ordering_type) {
-    case OrderingType::AMD: {
-      Eigen::AMDOrdering<int> amd_ordering;
-      amd_ordering(symmetric_pattern, perm);
-      break;
-    }
-    case OrderingType::NESDIS: {
+  if (ordering_type == OrderingType::AMD) {
+    Eigen::AMDOrdering<int> amd_ordering;
+    amd_ordering(symmetric_pattern, perm);
+  } else {
 #ifndef CERES_NO_EIGEN_METIS
-      Eigen::MetisOrdering<int> metis_ordering;
-      metis_ordering(symmetric_pattern, perm);
-      break;
-#else
-      return absl::UnimplementedError(
-          "Eigen nested dissection requires METIS. "
-          "This requires enabling building with -DWITH_EIGENMETIS=ON.");
+    Eigen::MetisOrdering<int> metis_ordering;
+    metis_ordering(symmetric_pattern, perm);
 #endif  // CERES_NO_EIGEN_METIS
-    }
-    default:
-      return absl::InvalidArgumentError(
-          "EigenSparse::Ordering requires AMD or NESDIS ordering.");
+  }
+
+  if (perm.size() != symmetric_pattern.rows()) {
+    return absl::InternalError(
+        "Eigen failed to compute fill-reducing ordering.");
   }
   std::vector<int> ordering(symmetric_pattern.rows());
   std::copy_n(perm.indices().data(), symmetric_pattern.rows(), ordering.data());
@@ -253,7 +264,11 @@ std::unique_ptr<SparseCholesky> FloatEigenSparseCholesky::Create(
 
 FloatEigenSparseCholesky::~FloatEigenSparseCholesky() = default;
 
+}  // namespace ceres::internal
+
 #else
+
+namespace ceres::internal {
 
 absl::StatusOr<std::vector<int>> EigenSparse::Ordering(
     const Eigen::SparseMatrix<int>& /*symmetric_pattern*/,
@@ -264,6 +279,6 @@ absl::StatusOr<std::vector<int>> EigenSparse::Ordering(
       "This requires enabling building with -DWITH_EIGENSPARSE=ON.");
 }
 
-#endif  // CERES_USE_EIGEN_SPARSE
-
 }  // namespace ceres::internal
+
+#endif  // CERES_USE_EIGEN_SPARSE

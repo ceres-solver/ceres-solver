@@ -107,6 +107,7 @@ CERES_TESTS = [
     "dynamic_numeric_diff_cost_function",
     "dynamic_sparse_normal_cholesky_solver",
     "dynamic_sparsity",
+    "eigensparse",
     "evaluation_callback",
     "evaluator",
     "gradient_checker",

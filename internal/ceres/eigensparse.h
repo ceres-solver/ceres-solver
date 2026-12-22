@@ -34,21 +34,19 @@
 #define CERES_INTERNAL_EIGENSPARSE_H_
 
 // This include must come before any #ifndef check on Ceres compile options.
+// clang-format off
 #include "ceres/internal/config.h"  // IWYU pragma: keep
+// clang-format on
 
+#include <memory>
+#include <string>
 #include <vector>
 
 #include "Eigen/SparseCore"
 #include "absl/status/statusor.h"
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
-
-#ifdef CERES_USE_EIGEN_SPARSE
-#include <memory>
-#include <string>
-
 #include "ceres/sparse_cholesky.h"
-#endif
 
 namespace ceres::internal {
 
