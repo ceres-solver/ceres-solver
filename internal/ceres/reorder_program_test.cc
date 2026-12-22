@@ -39,6 +39,7 @@
 #include <vector>
 
 #include "absl/algorithm/container.h"
+#include "absl/status/status.h"
 #include "absl/types/span.h"
 #include "ceres/internal/config.h"
 #include "ceres/ordered_groups.h"
@@ -132,10 +133,7 @@ TEST(ReorderProgram, ReorderResidualBlockNormalFunction) {
   Program* program = problem.mutable_program();
   program->SetParameterOffsetsAndIndex();
 
-  std::string message;
-  ASSERT_TRUE(LexicographicallyOrderResidualBlocks(
-      2, problem.mutable_program(), &message))
-      << message;
+  LexicographicallyOrderResidualBlocks(2, problem.mutable_program());
   EXPECT_EQ(residual_blocks, expected_residual_blocks);
 }
 
@@ -154,9 +152,9 @@ TEST(ReorderProgram, ApplyOrderingOrderingTooSmall) {
   linear_solver_ordering.AddElementToGroup(&y, 1);
 
   Program program(problem.program());
-  std::string message;
-  EXPECT_FALSE(ApplyOrdering(
-      problem.parameter_map(), linear_solver_ordering, &program, &message));
+  const absl::Status status =
+      ApplyOrdering(problem.parameter_map(), linear_solver_ordering, &program);
+  EXPECT_EQ(status.code(), absl::StatusCode::kInvalidArgument);
 }
 
 TEST(ReorderProgram, ApplyOrderingNormal) {
@@ -175,11 +173,10 @@ TEST(ReorderProgram, ApplyOrderingNormal) {
   linear_solver_ordering.AddElementToGroup(&z, 1);
 
   Program* program = problem.mutable_program();
-  std::string message;
 
-  ASSERT_TRUE(ApplyOrdering(
-      problem.parameter_map(), linear_solver_ordering, program, &message))
-      << message;
+  const absl::Status status =
+      ApplyOrdering(problem.parameter_map(), linear_solver_ordering, program);
+  ASSERT_TRUE(status.ok()) << status;
   EXPECT_THAT(UserStates(program->parameter_blocks()), ElementsAre(&x, &z, &y));
 }
 
@@ -223,11 +220,10 @@ TEST(ReorderProgram, ApplyOrderingPreservesOrderWithinGroups) {
   }
 
   Program* program = problem.mutable_program();
-  std::string message;
 
-  ASSERT_TRUE(ApplyOrdering(
-      problem.parameter_map(), linear_solver_ordering, program, &message))
-      << message;
+  const absl::Status status =
+      ApplyOrdering(problem.parameter_map(), linear_solver_ordering, program);
+  ASSERT_TRUE(status.ok()) << status;
 
   // Group 0 elements (evens) come first and group 1 elements (odds) come
   // second. Both maintain their original relative order.

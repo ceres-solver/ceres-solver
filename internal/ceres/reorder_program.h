@@ -33,6 +33,7 @@
 
 #include <string>
 
+#include "absl/status/status.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
@@ -44,18 +45,17 @@ namespace ceres::internal {
 
 class Program;
 
-// Reorder the parameter blocks in program using the ordering
-CERES_NO_EXPORT bool ApplyOrdering(
+// Reorders the parameter blocks in program using ordering.
+CERES_NO_EXPORT absl::Status ApplyOrdering(
     const ProblemImpl::ParameterMap& parameter_map,
     const ParameterBlockOrdering& ordering,
-    Program* program,
-    std::string* error);
+    Program* program);
 
-// Reorder the residuals for program, if necessary, so that the residuals
+// Reorders the residuals for program, if necessary, so that the residuals
 // involving each E block occur together. This is a necessary condition for the
 // Schur eliminator, which works on these "row blocks" in the jacobian.
-CERES_NO_EXPORT bool LexicographicallyOrderResidualBlocks(
-    int size_of_first_elimination_group, Program* program, std::string* error);
+CERES_NO_EXPORT void LexicographicallyOrderResidualBlocks(
+    int size_of_first_elimination_group, Program* program);
 
 // Schur type solvers require that all parameter blocks eliminated
 // by the Schur eliminator occur before others and the residuals be

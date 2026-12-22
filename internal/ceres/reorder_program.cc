@@ -43,6 +43,9 @@
 #include "Eigen/SparseCore"
 #include "absl/algorithm/container.h"
 #include "absl/container/flat_hash_map.h"
+#include "absl/log/check.h"
+#include "absl/log/log.h"
+#include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
 #include "ceres/compressed_row_sparse_matrix.h"
@@ -61,9 +64,6 @@
 #include "ceres/suitesparse.h"
 #include "ceres/triplet_sparse_matrix.h"
 #include "ceres/types.h"
-
-#include "absl/log/check.h"
-#include "absl/log/log.h"
 
 namespace ceres::internal {
 
@@ -269,19 +269,17 @@ bool OrderingForSparseNormalCholesky(
 
 }  // namespace
 
-bool ApplyOrdering(const ProblemImpl::ParameterMap& parameter_map,
-                   const ParameterBlockOrdering& ordering,
-                   Program* program,
-                   std::string* error) {
+absl::Status ApplyOrdering(const ProblemImpl::ParameterMap& parameter_map,
+                           const ParameterBlockOrdering& ordering,
+                           Program* program) {
   const int num_parameter_blocks = program->NumParameterBlocks();
   if (ordering.NumElements() != num_parameter_blocks) {
-    *error = absl::StrFormat(
-        "User specified ordering does not have the same "
-        "number of parameters as the problem. The problem"
-        "has %d blocks while the ordering has %d blocks.",
-        num_parameter_blocks,
-        ordering.NumElements());
-    return false;
+    return absl::InvalidArgumentError(
+        absl::StrFormat("User specified ordering does not have the same "
+                        "number of parameters as the problem. The problem"
+                        "has %d blocks while the ordering has %d blocks.",
+                        num_parameter_blocks,
+                        ordering.NumElements()));
   }
 
   const std::unordered_map<double*, int>& element_to_group =
@@ -291,12 +289,11 @@ bool ApplyOrdering(const ProblemImpl::ParameterMap& parameter_map,
   for (const auto& p : element_to_group) {
     auto it = parameter_map.find(p.first);
     if (it == parameter_map.end()) {
-      *error = absl::StrFormat(
-          "User specified ordering contains a pointer "
-          "to a double that is not a parameter block in "
-          "the problem. The invalid double is in group: %d",
-          p.second);
-      return false;
+      return absl::InvalidArgumentError(
+          absl::StrFormat("User specified ordering contains a pointer "
+                          "to a double that is not a parameter block in "
+                          "the problem. The invalid double is in group: %d",
+                          p.second));
     }
   }
 
@@ -318,9 +315,8 @@ bool ApplyOrdering(const ProblemImpl::ParameterMap& parameter_map,
   for (ParameterBlock* block : old_parameter_blocks) {
     const auto it = element_to_group.find(block->mutable_user_state());
     if (it == element_to_group.end()) {
-      *error = absl::StrFormat("No ordering specified for parameter block: %d",
-                               block->index());
-      return false;
+      return absl::InvalidArgumentError(absl::StrFormat(
+          "No ordering specified for parameter block: %d", block->index()));
     }
     const int group = it->second;
     int& index = group_to_index[group];
@@ -328,13 +324,11 @@ bool ApplyOrdering(const ProblemImpl::ParameterMap& parameter_map,
     index++;
   }
 
-  return true;
+  return absl::OkStatus();
 }
 
-bool LexicographicallyOrderResidualBlocks(
-    const int size_of_first_elimination_group,
-    Program* program,
-    std::string* /*error*/) {
+void LexicographicallyOrderResidualBlocks(
+    const int size_of_first_elimination_group, Program* program) {
   CHECK_GE(size_of_first_elimination_group, 1)
       << "Congratulations, you found a Ceres bug! Please report this error "
       << "to the developers.";
@@ -409,7 +403,6 @@ bool LexicographicallyOrderResidualBlocks(
 
   // Now that the residuals are collected by E block, swap them in place.
   swap(*program->mutable_residual_blocks(), reordered_residual_blocks);
-  return true;
 }
 
 // Pre-order the columns corresponding to the Schur complement if
@@ -571,8 +564,10 @@ bool ReorderProgramForSchurTypeLinearSolver(
       return false;
     }
 
-    if (!ApplyOrdering(
-            parameter_map, *parameter_block_ordering, program, error)) {
+    const absl::Status status =
+        ApplyOrdering(parameter_map, *parameter_block_ordering, program);
+    if (!status.ok()) {
+      *error = std::string(status.message());
       return false;
     }
   }
@@ -612,8 +607,9 @@ bool ReorderProgramForSchurTypeLinearSolver(
 
   // Schur type solvers also require that their residual blocks be
   // lexicographically ordered.
-  return LexicographicallyOrderResidualBlocks(
-      size_of_first_elimination_group, program, error);
+  LexicographicallyOrderResidualBlocks(size_of_first_elimination_group,
+                                       program);
+  return true;
 }
 
 bool ReorderProgramForSparseCholesky(
