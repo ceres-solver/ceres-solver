@@ -1,10 +1,3 @@
-.. default-domain:: cpp
-
-.. highlight:: c++
-
-.. cpp:namespace:: ceres
-
-
 .. _chapter-version-history:
 
 ===============

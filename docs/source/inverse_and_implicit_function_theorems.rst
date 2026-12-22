@@ -1,7 +1,3 @@
-.. default-domain:: cpp
-
-.. cpp:namespace:: ceres
-
 .. _chapter-inverse_function_theorem:
 
 ==========================================

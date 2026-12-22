@@ -1,9 +1,3 @@
-.. highlight:: c++
-
-.. default-domain:: cpp
-
-.. cpp:namespace:: ceres
-
 .. _`chapter-nnls_modeling`:
 
 =================================

@@ -41,6 +41,10 @@ _stable_date = re.search(
 _stable_year = _stable_date.group(1)
 _stable_month = str(int(_stable_date.group(2)))
 
+highlight_language = 'c++'
+primary_domain = 'cpp'
+rst_prolog = '.. cpp:namespace:: ceres\n'
+
 rst_epilog = f"""
 .. |stable_version| replace:: {_stable_version}
 .. |stable_year| replace:: {_stable_year}

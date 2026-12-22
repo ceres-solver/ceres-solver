@@ -1,9 +1,5 @@
 .. _chapter-modeling_faqs:
 
-.. default-domain:: cpp
-
-.. cpp:namespace:: ceres
-
 ========
 Modeling
 ========

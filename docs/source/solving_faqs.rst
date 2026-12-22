@@ -1,9 +1,5 @@
 .. _chapter-solving_faqs:
 
-.. default-domain:: cpp
-
-.. cpp:namespace:: ceres
-
 =======
 Solving
 =======

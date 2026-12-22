@@ -1,9 +1,5 @@
 .. _chapter-tricks:
 
-.. default-domain:: cpp
-
-.. cpp:namespace:: ceres
-
 ===================
 FAQs, Tips & Tricks
 ===================

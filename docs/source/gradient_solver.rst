@@ -1,9 +1,3 @@
-.. highlight:: c++
-
-.. default-domain:: cpp
-
-.. cpp:namespace:: ceres
-
 .. _chapter-gradient_problem_solver:
 
 ==================================
