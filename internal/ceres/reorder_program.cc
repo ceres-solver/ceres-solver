@@ -136,7 +136,7 @@ void ApplyParameterBlockPermutation(const absl::Span<const int> ordering,
 }
 
 std::vector<int> ParameterBlockGroupIds(
-    const std::vector<ParameterBlock*>& parameter_blocks,
+    const absl::Span<ParameterBlock* const> parameter_blocks,
     const ParameterBlockOrdering& parameter_block_ordering) {
   std::vector<int> group_ids;
   group_ids.reserve(parameter_blocks.size());
@@ -166,18 +166,26 @@ OrderingForSparseNormalCholeskyUsingSuiteSparse(
 }
 
 // Computes a fill reducing ordering of the symmetric block sparsity pattern
-// using the sparse linear algebra library.
+// using the sparse linear algebra library. When elimination_groups is
+// non-empty, sparse_linear_algebra_library_type must be SUITE_SPARSE and
+// linear_solver_ordering_type must be AMD (CAMD).
 absl::StatusOr<std::vector<int>> ComputeFillReducingOrdering(
     const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     const LinearSolverOrderingType linear_solver_ordering_type,
     const Eigen::SparseMatrix<int>& symmetric_pattern,
+    const absl::Span<const int> elimination_groups,
     const int max_num_threads) {
   const OrderingType ordering_type =
       ToOrderingType(linear_solver_ordering_type);
   switch (sparse_linear_algebra_library_type) {
+    case SUITE_SPARSE:
+      return SuiteSparse::SymmetricOrdering(
+          symmetric_pattern, ordering_type, elimination_groups);
     case EIGEN_SPARSE:
+      DCHECK(elimination_groups.empty());
       return EigenSparse::Ordering(symmetric_pattern, ordering_type);
     case MKL_SPARSE:
+      DCHECK(elimination_groups.empty());
       return MklSparse::Ordering(
           symmetric_pattern, ordering_type, max_num_threads);
     default:
@@ -208,6 +216,7 @@ absl::StatusOr<std::vector<int>> OrderingForSparseNormalCholesky(
   return ComputeFillReducingOrdering(sparse_linear_algebra_library_type,
                                      ordering_type,
                                      block_hessian,
+                                     /*elimination_groups=*/{},
                                      max_num_threads);
 }
 
@@ -349,33 +358,13 @@ void LexicographicallyOrderResidualBlocks(
   swap(*program->mutable_residual_blocks(), reordered_residual_blocks);
 }
 
-// Pre-order the columns corresponding to the Schur complement if
-// possible.
-static absl::Status ReorderSchurComplementColumnsUsingSuiteSparse(
-    const ParameterBlockOrdering& parameter_block_ordering, Program* program) {
-  const std::vector<int> elimination_groups = ParameterBlockGroupIds(
-      program->parameter_blocks(), parameter_block_ordering);
-
-  // Compute a block sparse presentation of J'.
-  std::unique_ptr<TripletSparseMatrix> tsm_block_jacobian_transpose(
-      program->CreateJacobianBlockSparsityTranspose());
-
-  const absl::StatusOr<std::vector<int>> ordering = SuiteSparse::Ordering(
-      *tsm_block_jacobian_transpose, OrderingType::AMD, elimination_groups);
-  if (!ordering.ok()) {
-    return ordering.status();
-  }
-
-  ApplyParameterBlockPermutation(*ordering, program);
-  return absl::OkStatus();
-}
-
 // Orders the f_blocks, i.e., the columns of the Schur complement, using a fill
 // reducing ordering of its block sparsity pattern computed by the sparse
 // linear algebra library. The e_blocks keep their order.
 static absl::Status ReorderSchurComplementColumns(
     const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     const LinearSolverOrderingType ordering_type,
+    const ParameterBlockOrdering& parameter_block_ordering,
     const int size_of_first_elimination_group,
     const int max_num_threads,
     Program* program) {
@@ -386,33 +375,41 @@ static absl::Status ReorderSchurComplementColumns(
       CreateBlockJacobian(*tsm_block_jacobian_transpose);
   const int num_rows = block_jacobian.rows();
   const int num_cols = block_jacobian.cols();
+  const int num_f_blocks = num_cols - size_of_first_elimination_group;
 
   // Vertically partition the jacobian in parameter blocks of type E
   // and F.
   const SparseMatrix E =
       block_jacobian.block(0, 0, num_rows, size_of_first_elimination_group);
-  const SparseMatrix F =
-      block_jacobian.block(0,
-                           size_of_first_elimination_group,
-                           num_rows,
-                           num_cols - size_of_first_elimination_group);
+  const SparseMatrix F = block_jacobian.block(
+      0, size_of_first_elimination_group, num_rows, num_f_blocks);
 
   // Block sparsity pattern of the Schur complement. All entries are positive,
   // so the sum of both products has the union of their sparsity patterns.
+  const SparseMatrix ef = E.transpose() * F;
   const SparseMatrix block_schur_complement =
-      F.transpose() * F + F.transpose() * E * E.transpose() * F;
+      F.transpose() * F + ef.transpose() * ef;
+
+  const std::vector<ParameterBlock*>& parameter_blocks =
+      program->parameter_blocks();
+  std::vector<int> f_elimination_groups;
+  if (sparse_linear_algebra_library_type == SUITE_SPARSE &&
+      ordering_type == ceres::AMD && parameter_block_ordering.NumGroups() > 2) {
+    f_elimination_groups = ParameterBlockGroupIds(
+        absl::MakeConstSpan(parameter_blocks).last(num_f_blocks),
+        parameter_block_ordering);
+  }
 
   const absl::StatusOr<std::vector<int>> f_ordering =
       ComputeFillReducingOrdering(sparse_linear_algebra_library_type,
                                   ordering_type,
                                   block_schur_complement,
+                                  f_elimination_groups,
                                   max_num_threads);
   if (!f_ordering.ok()) {
     return f_ordering.status();
   }
 
-  const std::vector<ParameterBlock*>& parameter_blocks =
-      program->parameter_blocks();
   std::vector<ParameterBlock*> ordering(num_cols);
 
   // The ordering of the first size_of_first_elimination_group does
@@ -422,7 +419,6 @@ static absl::Status ReorderSchurComplementColumns(
   }
 
   // For the rest of the blocks, use the fill reducing ordering.
-  const int num_f_blocks = static_cast<int>(block_schur_complement.cols());
   for (int i = 0; i < num_f_blocks; ++i) {
     ordering[size_of_first_elimination_group + i] =
         parameter_blocks[size_of_first_elimination_group + (*f_ordering)[i]];
@@ -512,33 +508,20 @@ bool ReorderProgramForSchurTypeLinearSolver(
   // The Schur complement has no columns to order if every parameter block is
   // eliminated. METIS cannot order such an empty graph.
   if (linear_solver_type == SPARSE_SCHUR &&
-      size_of_first_elimination_group < program->NumParameterBlocks()) {
-    if (sparse_linear_algebra_library_type == SUITE_SPARSE &&
-        linear_solver_ordering_type == ceres::AMD) {
-      // Preordering support for schur complement only works with AMD
-      // for now, since we are using CAMD.
-      //
-      // TODO(sameeragarwal): It maybe worth adding pre-ordering support for
-      // nested dissection too.
-      if (const absl::Status status =
-              ReorderSchurComplementColumnsUsingSuiteSparse(
-                  *parameter_block_ordering, program);
-          !status.ok()) {
-        *error = std::string(status.message());
-        return false;
-      }
-    } else if (sparse_linear_algebra_library_type == EIGEN_SPARSE ||
-               sparse_linear_algebra_library_type == MKL_SPARSE) {
-      if (const absl::Status status =
-              ReorderSchurComplementColumns(sparse_linear_algebra_library_type,
-                                            linear_solver_ordering_type,
-                                            size_of_first_elimination_group,
-                                            max_num_threads,
-                                            program);
-          !status.ok()) {
-        *error = std::string(status.message());
-        return false;
-      }
+      size_of_first_elimination_group < program->NumParameterBlocks() &&
+      (sparse_linear_algebra_library_type == SUITE_SPARSE ||
+       sparse_linear_algebra_library_type == EIGEN_SPARSE ||
+       sparse_linear_algebra_library_type == MKL_SPARSE)) {
+    if (const absl::Status status =
+            ReorderSchurComplementColumns(sparse_linear_algebra_library_type,
+                                          linear_solver_ordering_type,
+                                          *parameter_block_ordering,
+                                          size_of_first_elimination_group,
+                                          max_num_threads,
+                                          program);
+        !status.ok()) {
+      *error = std::string(status.message());
+      return false;
     }
   }
 
@@ -633,19 +616,8 @@ bool AreJacobianColumnsOrdered(
     const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     const LinearSolverOrderingType linear_solver_ordering_type) {
   CHECK_NE(linear_solver_ordering_type, ceres::AUTO);
-  if (sparse_linear_algebra_library_type == SUITE_SPARSE) {
-    if (linear_solver_type == SPARSE_NORMAL_CHOLESKY ||
-        (linear_solver_type == CGNR && preconditioner_type == SUBSET)) {
-      return true;
-    }
-    if (linear_solver_type == SPARSE_SCHUR &&
-        linear_solver_ordering_type == ceres::AMD) {
-      return true;
-    }
-    return false;
-  }
-
-  if (sparse_linear_algebra_library_type == ceres::EIGEN_SPARSE ||
+  if (sparse_linear_algebra_library_type == SUITE_SPARSE ||
+      sparse_linear_algebra_library_type == ceres::EIGEN_SPARSE ||
       sparse_linear_algebra_library_type == ceres::MKL_SPARSE) {
     if (linear_solver_type == SPARSE_NORMAL_CHOLESKY ||
         linear_solver_type == SPARSE_SCHUR ||

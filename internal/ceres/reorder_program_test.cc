@@ -315,13 +315,63 @@ TEST_F(ReorderProgramForSparseCholeskyUsingSuiteSparseTest,
 
   ComputeAndValidateOrdering(linear_solver_ordering);
 }
+
+// With three groups under SUITE_SPARSE AMD, CAMD must respect the relative
+// order of the f_block groups even when unconstrained AMD would eliminate the
+// star center last to avoid fill-in.
+TEST(ReorderProgramForSchurSuiteSparse, ThreeGroupsRespectsGroupConstraints) {
+  ProblemImpl problem;
+  double points[4] = {};
+  double leaves[4] = {};
+  double center = 0.0;
+
+  // Place center in the middle of the leaves so neither identity nor reversal
+  // puts it first among the f_blocks.
+  problem.AddParameterBlock(&leaves[0], 1);
+  problem.AddParameterBlock(&leaves[1], 1);
+  problem.AddParameterBlock(&center, 1);
+  problem.AddParameterBlock(&leaves[2], 1);
+  problem.AddParameterBlock(&leaves[3], 1);
+
+  ParameterBlockOrdering ordering;
+  ordering.AddElementToGroup(&center, 5);
+  for (int i = 0; i < 4; ++i) {
+    problem.AddParameterBlock(&points[i], 1);
+    ordering.AddElementToGroup(&points[i], 2);
+    ordering.AddElementToGroup(&leaves[i], 10);
+    problem.AddResidualBlock(
+        new TernaryCostFunction(), nullptr, &points[i], &center, &leaves[i]);
+  }
+
+  std::string error;
+  ASSERT_TRUE(ReorderProgramForSchurTypeLinearSolver(SPARSE_SCHUR,
+                                                     SUITE_SPARSE,
+                                                     AMD,
+                                                     problem.parameter_map(),
+                                                     /*max_num_threads=*/1,
+                                                     &ordering,
+                                                     problem.mutable_program(),
+                                                     &error))
+      << error;
+
+  const std::vector<const double*> ordered =
+      UserStates(problem.program().parameter_blocks());
+  ASSERT_EQ(ordered.size(), 9);
+  for (int i = 0; i < 4; ++i) {
+    EXPECT_EQ(ordering.GroupId(const_cast<double*>(ordered[i])), 2);
+  }
+  EXPECT_EQ(ordered[4], &center);
+  for (int i = 5; i < 9; ++i) {
+    EXPECT_EQ(ordering.GroupId(const_cast<double*>(ordered[i])), 10);
+  }
+}
 #endif  // CERES_NO_SUITESPARSE
 
 namespace {
 
 // The sparse linear algebra libraries for which Ceres computes the fill
-// reducing ordering of the Schur complement and of the normal equations
-// without constraining it by the ordering groups.
+// reducing ordering of the normal equations without constraining it by the
+// ordering groups.
 std::vector<SparseLinearAlgebraLibraryType> UnconstrainedOrderingLibraries() {
   std::vector<SparseLinearAlgebraLibraryType> libraries;
 #ifdef CERES_USE_EIGEN_SPARSE
@@ -330,6 +380,17 @@ std::vector<SparseLinearAlgebraLibraryType> UnconstrainedOrderingLibraries() {
 #ifndef CERES_NO_MKL
   libraries.push_back(MKL_SPARSE);
 #endif  // CERES_NO_MKL
+  return libraries;
+}
+
+// The sparse linear algebra libraries for which Ceres pre-orders the columns
+// of the Schur complement.
+std::vector<SparseLinearAlgebraLibraryType> SchurOrderingLibraries() {
+  std::vector<SparseLinearAlgebraLibraryType> libraries =
+      UnconstrainedOrderingLibraries();
+#ifndef CERES_NO_SUITESPARSE
+  libraries.push_back(SUITE_SPARSE);
+#endif  // CERES_NO_SUITESPARSE
   return libraries;
 }
 
@@ -398,6 +459,13 @@ class SchurOrderingTest
       GTEST_SKIP() << "Eigen nested dissection requires METIS.";
     }
 #endif  // CERES_NO_EIGEN_METIS
+#ifdef CERES_NO_CHOLMOD_PARTITION
+    if (std::get<0>(GetParam()) == SUITE_SPARSE &&
+        std::get<1>(GetParam()) == NESDIS) {
+      GTEST_SKIP()
+          << "SuiteSparse nested dissection requires CHOLMOD partition.";
+    }
+#endif  // CERES_NO_CHOLMOD_PARTITION
     for (double& camera : cameras_) {
       problem_.AddParameterBlock(&camera, 1);
       ordering_.AddElementToGroup(&camera, 1);
@@ -423,6 +491,8 @@ class SchurOrderingTest
 
   void Reorder() {
     const auto [library, ordering_type] = GetParam();
+    EXPECT_TRUE(AreJacobianColumnsOrdered(
+        SPARSE_SCHUR, IDENTITY, library, ordering_type));
     std::string error;
     ASSERT_TRUE(
         ReorderProgramForSchurTypeLinearSolver(SPARSE_SCHUR,
@@ -529,7 +599,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     Unconstrained,
     SchurOrderingTest,
-    ::testing::Combine(::testing::ValuesIn(UnconstrainedOrderingLibraries()),
+    ::testing::Combine(::testing::ValuesIn(SchurOrderingLibraries()),
                        ::testing::Values(AMD, NESDIS)),
     LibraryAndOrderingTypeToString);
 
