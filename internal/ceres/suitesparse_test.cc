@@ -37,6 +37,7 @@
 #include <utility>
 #include <vector>
 
+#include "Eigen/SparseCore"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "ceres/internal/config.h"  // IWYU pragma: keep
@@ -216,6 +217,141 @@ TEST(SuiteSparseOrderingTest, AmdWithEliminationGroupsPreservesGroupOrder) {
   }
 }
 
+Eigen::SparseMatrix<int> MakeSymmetricPattern(
+    const int size,
+    const std::initializer_list<std::pair<int, int>> edges,
+    const bool upper_only) {
+  std::vector<Eigen::Triplet<int>> triplets;
+  triplets.reserve(size + 2 * edges.size());
+  for (int i = 0; i < size; ++i) {
+    triplets.emplace_back(i, i, 1);
+  }
+  for (const auto& [u, v] : edges) {
+    const int row = std::min(u, v);
+    const int col = std::max(u, v);
+    triplets.emplace_back(row, col, 1);
+    if (!upper_only && row != col) {
+      triplets.emplace_back(col, row, 1);
+    }
+  }
+  Eigen::SparseMatrix<int> matrix(size, size);
+  matrix.setFromTriplets(triplets.begin(), triplets.end());
+  return matrix;
+}
+
+Eigen::SparseMatrix<int> MakeStarSymmetricPattern(const bool upper_only) {
+  return MakeSymmetricPattern(7,
+                              {{kStarCenter, 0},
+                               {kStarCenter, 1},
+                               {kStarCenter, 2},
+                               {kStarCenter, 4},
+                               {kStarCenter, 5},
+                               {kStarCenter, 6}},
+                              upper_only);
+}
+
+Eigen::SparseMatrix<int> MakeSampleSymmetricPattern() {
+  return MakeSymmetricPattern(
+      6, {{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 0}}, false);
+}
+
+TEST(SuiteSparseSymmetricOrderingTest, RejectsInvalidArguments) {
+  EXPECT_EQ(SuiteSparse::SymmetricOrdering(
+                Eigen::SparseMatrix<int>(3, 4), OrderingType::AMD, {})
+                .status()
+                .code(),
+            absl::StatusCode::kInvalidArgument);
+
+  const Eigen::SparseMatrix<int> matrix = MakeSampleSymmetricPattern();
+  EXPECT_EQ(SuiteSparse::SymmetricOrdering(matrix, OrderingType::NATURAL, {})
+                .status()
+                .code(),
+            absl::StatusCode::kInvalidArgument);
+  EXPECT_EQ(SuiteSparse::SymmetricOrdering(matrix, OrderingType::AMD, {0, 1})
+                .status()
+                .code(),
+            absl::StatusCode::kInvalidArgument);
+  EXPECT_EQ(SuiteSparse::SymmetricOrdering(
+                matrix, OrderingType::NESDIS, {0, 1, 0, 1, 0, 1})
+                .status()
+                .code(),
+            absl::StatusCode::kInvalidArgument);
+}
+
+TEST(SuiteSparseSymmetricOrderingTest, EmptyMatrixReturnsEmptyOrdering) {
+  const Eigen::SparseMatrix<int> empty(0, 0);
+  for (const OrderingType ordering_type : AvailableOrderingTypes()) {
+    SCOPED_TRACE(ordering_type);
+    const absl::StatusOr<std::vector<int>> ordering =
+        SuiteSparse::SymmetricOrdering(empty, ordering_type, {});
+    ASSERT_TRUE(ordering.ok()) << ordering.status();
+    EXPECT_TRUE(ordering->empty());
+  }
+}
+
+TEST(SuiteSparseSymmetricOrderingTest,
+     ZeroNonZerosMatrixReturnsValidPermutation) {
+  const Eigen::SparseMatrix<int> zeros(3, 3);
+  ASSERT_EQ(zeros.nonZeros(), 0);
+  for (const OrderingType ordering_type : AvailableOrderingTypes()) {
+    SCOPED_TRACE(ordering_type);
+    const absl::StatusOr<std::vector<int>> ordering =
+        SuiteSparse::SymmetricOrdering(zeros, ordering_type, {});
+    ASSERT_TRUE(ordering.ok()) << ordering.status();
+    ExpectValidPermutation(*ordering, 3);
+  }
+}
+
+TEST(SuiteSparseSymmetricOrderingTest, AvoidsStarFillIn) {
+  for (const bool upper_only : {false, true}) {
+    const Eigen::SparseMatrix<int> matrix =
+        MakeStarSymmetricPattern(upper_only);
+    for (const OrderingType ordering_type : AvailableOrderingTypes()) {
+      SCOPED_TRACE(ordering_type);
+      const absl::StatusOr<std::vector<int>> ordering =
+          SuiteSparse::SymmetricOrdering(matrix, ordering_type, {});
+      ASSERT_TRUE(ordering.ok()) << ordering.status();
+      ExpectZeroFillStarOrdering(*ordering);
+    }
+  }
+}
+
+TEST(SuiteSparseSymmetricOrderingTest, UncompressedMatrixAvoidsStarFillIn) {
+  Eigen::SparseMatrix<int> matrix(7, 7);
+  matrix.reserve(std::vector<int>(7, 8));
+  for (int i = 0; i < 7; ++i) {
+    matrix.insert(i, i) = 1;
+    if (i != kStarCenter) {
+      matrix.insert(std::min(i, kStarCenter), std::max(i, kStarCenter)) = 1;
+    }
+  }
+  ASSERT_FALSE(matrix.isCompressed());
+  for (const OrderingType ordering_type : AvailableOrderingTypes()) {
+    SCOPED_TRACE(ordering_type);
+    const absl::StatusOr<std::vector<int>> ordering =
+        SuiteSparse::SymmetricOrdering(matrix, ordering_type, {});
+    ASSERT_TRUE(ordering.ok()) << ordering.status();
+    ExpectZeroFillStarOrdering(*ordering);
+  }
+}
+
+TEST(SuiteSparseSymmetricOrderingTest,
+     AmdWithEliminationGroupsPreservesGroupOrder) {
+  const Eigen::SparseMatrix<int> matrix = MakeSampleSymmetricPattern();
+  const std::vector<int> elimination_groups = {-5, 10, -5, 0, 10, 0};
+  const absl::StatusOr<std::vector<int>> ordering =
+      SuiteSparse::SymmetricOrdering(
+          matrix, OrderingType::AMD, elimination_groups);
+  ASSERT_TRUE(ordering.ok()) << ordering.status();
+  ExpectValidPermutation(*ordering, static_cast<int>(matrix.rows()));
+
+  for (int i = 1; i < matrix.rows(); ++i) {
+    EXPECT_LE(elimination_groups[(*ordering)[i - 1]],
+              elimination_groups[(*ordering)[i]])
+        << "Group order violated at position " << i;
+  }
+}
+
 #ifndef CERES_NO_CHOLMOD_PARTITION
 TEST(SuiteSparseOrderingTest, IsNestedDissectionAvailable) {
   EXPECT_TRUE(SuiteSparse::IsNestedDissectionAvailable());
@@ -226,6 +362,14 @@ TEST(SuiteSparseOrderingTest, NesdisUnavailableWithoutPartitionSupport) {
   const TripletSparseMatrix matrix = MakeSampleSparsityPattern();
   const absl::StatusOr<std::vector<int>> ordering =
       SuiteSparse::Ordering(matrix, OrderingType::NESDIS, {});
+  EXPECT_EQ(ordering.status().code(), absl::StatusCode::kUnimplemented);
+}
+
+TEST(SuiteSparseSymmetricOrderingTest,
+     NesdisUnavailableWithoutPartitionSupport) {
+  const Eigen::SparseMatrix<int> matrix = MakeSampleSymmetricPattern();
+  const absl::StatusOr<std::vector<int>> ordering =
+      SuiteSparse::SymmetricOrdering(matrix, OrderingType::NESDIS, {});
   EXPECT_EQ(ordering.status().code(), absl::StatusCode::kUnimplemented);
 }
 #endif  // CERES_NO_CHOLMOD_PARTITION
@@ -244,6 +388,14 @@ TEST(SuiteSparseOrderingTest, ReturnsUnimplementedWithoutSuiteSparse) {
     EXPECT_THAT(std::string(ordering.status().message()),
                 HasSubstr("-DWITH_SUITESPARSE=ON"));
   }
+
+  const absl::StatusOr<std::vector<int>> symmetric_ordering =
+      SuiteSparse::SymmetricOrdering(
+          Eigen::SparseMatrix<int>(2, 2), OrderingType::AMD, {});
+  EXPECT_EQ(symmetric_ordering.status().code(),
+            absl::StatusCode::kUnimplemented);
+  EXPECT_THAT(std::string(symmetric_ordering.status().message()),
+              HasSubstr("-DWITH_SUITESPARSE=ON"));
 }
 
 #endif  // CERES_NO_SUITESPARSE

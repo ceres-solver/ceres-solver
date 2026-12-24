@@ -40,6 +40,7 @@
 
 #include <vector>
 
+#include "Eigen/SparseCore"
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
 #include "ceres/internal/export.h"
@@ -227,6 +228,17 @@ class CERES_NO_EXPORT SuiteSparse {
       OrderingType ordering_type,
       absl::Span<const int> elimination_groups);
 
+  // Computes a fill-reducing ordering for a symmetric sparsity pattern.
+  // symmetric_pattern must be square with its upper triangle populated
+  // (lower-triangular entries are ignored). ordering_type must be AMD or
+  // NESDIS. If elimination_groups is non-empty, ordering_type must be AMD, and
+  // CAMD is used so rows with smaller group ids are eliminated first (group
+  // ids need not be contiguous).
+  static absl::StatusOr<std::vector<int>> SymmetricOrdering(
+      const Eigen::SparseMatrix<int>& symmetric_pattern,
+      OrderingType ordering_type,
+      absl::Span<const int> elimination_groups);
+
   // Find a fill reducing approximate minimum degree
   // ordering. constraints is an array which associates with each
   // column of the matrix an elimination group. i.e., all columns in
@@ -328,6 +340,10 @@ class CERES_NO_EXPORT SuiteSparse {
   static bool IsNestedDissectionAvailable() { return false; }
   static absl::StatusOr<std::vector<int>> Ordering(
       const TripletSparseMatrix& matrix,
+      OrderingType ordering_type,
+      absl::Span<const int> elimination_groups);
+  static absl::StatusOr<std::vector<int>> SymmetricOrdering(
+      const Eigen::SparseMatrix<int>& symmetric_pattern,
       OrderingType ordering_type,
       absl::Span<const int> elimination_groups);
   void Free(void* /*arg*/) {}
