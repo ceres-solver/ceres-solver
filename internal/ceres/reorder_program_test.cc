@@ -629,6 +629,46 @@ TEST_F(ReorderProgramDeathTest,
       "AUTO");
 }
 
+TEST(ReorderProgramForSparseCholesky,
+     LeavesParameterBlocksUnchangedForAccelerateAndCuda) {
+  ProblemImpl problem;
+  double x = 0.0;
+  double y = 0.0;
+  problem.AddResidualBlock(new BinaryCostFunction(), nullptr, &x, &y);
+  ParameterBlockOrdering ordering;
+  ordering.AddElementToGroup(&x, 0);
+  ordering.AddElementToGroup(&y, 0);
+
+  const std::vector<const double*> before =
+      UserStates(problem.program().parameter_blocks());
+  for (const SparseLinearAlgebraLibraryType library :
+       {ACCELERATE_SPARSE, CUDA_SPARSE}) {
+    std::string error;
+    EXPECT_TRUE(ReorderProgramForSparseCholesky(
+        library, AMD, ordering, 0, 1, problem.mutable_program(), &error))
+        << error;
+    EXPECT_EQ(UserStates(problem.program().parameter_blocks()), before);
+  }
+}
+
+TEST(ReorderProgramForSparseCholesky, RejectsNoSparseWithoutModifyingProgram) {
+  ProblemImpl problem;
+  double x = 0.0;
+  double y = 0.0;
+  problem.AddResidualBlock(new BinaryCostFunction(), nullptr, &x, &y);
+  ParameterBlockOrdering ordering;
+  ordering.AddElementToGroup(&x, 0);
+  ordering.AddElementToGroup(&y, 0);
+
+  const std::vector<const double*> before =
+      UserStates(problem.program().parameter_blocks());
+  std::string error;
+  EXPECT_FALSE(ReorderProgramForSparseCholesky(
+      NO_SPARSE, AMD, ordering, 0, 1, problem.mutable_program(), &error));
+  EXPECT_FALSE(error.empty());
+  EXPECT_EQ(UserStates(problem.program().parameter_blocks()), before);
+}
+
 TEST(DefaultLinearSolverOrderingType, IsNesdisForMklSparse) {
   EXPECT_EQ(DefaultLinearSolverOrderingType(MKL_SPARSE), NESDIS);
 }
