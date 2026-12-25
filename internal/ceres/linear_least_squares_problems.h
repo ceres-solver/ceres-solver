@@ -31,6 +31,7 @@
 #ifndef CERES_INTERNAL_LINEAR_LEAST_SQUARES_PROBLEMS_H_
 #define CERES_INTERNAL_LINEAR_LEAST_SQUARES_PROBLEMS_H_
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -77,6 +78,16 @@ CERES_NO_EXPORT
 std::unique_ptr<LinearLeastSquaresProblem> LinearLeastSquaresProblem5();
 CERES_NO_EXPORT
 std::unique_ptr<LinearLeastSquaresProblem> LinearLeastSquaresProblem6();
+
+// Creates a random problem with the block structure required by the Schur
+// complement solvers. Each row block contains at most one cell in the first
+// num_e_blocks column blocks, which precedes its remaining cells, and the
+// row blocks containing such a cell precede the remaining row blocks. Every
+// column block is covered by more rows than columns, so the matrix has full
+// column rank almost surely.
+CERES_NO_EXPORT
+std::unique_ptr<LinearLeastSquaresProblem> CreateRandomSchurProblem(
+    int num_e_blocks, int num_f_blocks, std::uint32_t seed);
 
 // Write the linear least squares problem to disk. The exact format
 // depends on dump_format_type.

@@ -152,13 +152,25 @@ class SchurEliminatorTest : public ::testing::Test {
     std::unique_ptr<SchurEliminatorBase> eliminator =
         SchurEliminatorBase::Create(options);
     eliminator->Init(num_eliminate_blocks_, jacobian_->block_structure());
+
+    // Exercise a null-rhs call before the first non-null rhs call.
+    eliminator->Eliminate(BlockSparseMatrixData(*jacobian_),
+                          b_.get(),
+                          diagonal.data(),
+                          &lhs,
+                          nullptr);
+    MatrixRef lhs_ref(lhs.mutable_values(), lhs.num_rows(), lhs.num_cols());
+    EXPECT_THAT(
+        Matrix(lhs_ref.selfadjointView<Eigen::Upper>()),
+        RelativeNormNear(Matrix(lhs_expected_.selfadjointView<Eigen::Upper>()),
+                         relative_tolerance));
+
     eliminator->Eliminate(BlockSparseMatrixData(*jacobian_),
                           b_.get(),
                           diagonal.data(),
                           &lhs,
                           rhs.data());
 
-    MatrixRef lhs_ref(lhs.mutable_values(), lhs.num_rows(), lhs.num_cols());
     Vector reduced_sol =
         lhs_ref.selfadjointView<Eigen::Upper>().llt().solve(rhs);
 
@@ -179,6 +191,20 @@ class SchurEliminatorTest : public ::testing::Test {
                          relative_tolerance));
     EXPECT_THAT(rhs, RelativeNormNear(rhs_expected_, relative_tolerance));
     EXPECT_THAT(sol, RelativeNormNear(sol_expected_, relative_tolerance));
+
+    // Re-run with a dirtied rhs on the same eliminator instance to verify
+    // scratch state is reset across calls.
+    rhs.setConstant(-123.0);
+    eliminator->Eliminate(BlockSparseMatrixData(*jacobian_),
+                          b_.get(),
+                          diagonal.data(),
+                          &lhs,
+                          rhs.data());
+    EXPECT_THAT(
+        Matrix(lhs_ref.selfadjointView<Eigen::Upper>()),
+        RelativeNormNear(Matrix(lhs_expected_.selfadjointView<Eigen::Upper>()),
+                         relative_tolerance));
+    EXPECT_THAT(rhs, RelativeNormNear(rhs_expected_, relative_tolerance));
   }
 
   ContextImpl context_;
@@ -245,6 +271,19 @@ TEST_F(SchurEliminatorTest, VaryingFBlockSizeWithoutStaticStructure) {
     EliminateSolveAndCompare(VectorRef(diagonal_.get(), jacobian_->num_cols()),
                              false,
                              1e-14,
+                             num_threads);
+  }
+}
+
+TEST_F(SchurEliminatorTest, RandomSchurProblem) {
+  auto problem = CreateRandomSchurProblem(
+      /*num_e_blocks=*/32, /*num_f_blocks=*/8, /*seed=*/0);
+  SetupHelper(problem.get());
+  ComputeReferenceSolution(VectorRef(diagonal_.get(), jacobian_->num_cols()));
+  for (int num_threads : {1, 4, 16}) {
+    EliminateSolveAndCompare(VectorRef(diagonal_.get(), jacobian_->num_cols()),
+                             false,
+                             1e-12,
                              num_threads);
   }
 }

@@ -30,9 +30,13 @@
 
 #include "ceres/linear_least_squares_problems.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -926,6 +930,73 @@ std::unique_ptr<LinearLeastSquaresProblem> LinearLeastSquaresProblem6() {
   }
 
   problem->A = std::move(A);
+  return problem;
+}
+
+std::unique_ptr<LinearLeastSquaresProblem> CreateRandomSchurProblem(
+    int num_e_blocks, int num_f_blocks, std::uint32_t seed) {
+  constexpr int kMinBlockSize = 1;
+  constexpr int kMaxBlockSize = 3;
+  constexpr double kFBlockProbability = 0.5;
+  std::mt19937 prng(seed);
+  std::uniform_int_distribution<int> block_size(kMinBlockSize, kMaxBlockSize);
+  std::bernoulli_distribution has_f_cell(kFBlockProbability);
+  std::uniform_real_distribution<double> value(-1.0, 1.0);
+
+  auto* bs = new CompressedRowBlockStructure;
+  int num_cols = 0;
+  for (int i = 0; i < num_e_blocks + num_f_blocks; ++i) {
+    bs->cols.emplace_back(block_size(prng), num_cols);
+    num_cols += bs->cols.back().size;
+  }
+
+  int num_rows = 0;
+  int num_nonzeros = 0;
+  // Appends row blocks containing the given column block until it is covered
+  // by more rows than columns. Every row block also contains a random subset
+  // of the F blocks. The cells are ordered by their column block.
+  const auto add_row_blocks = [&](int col_block_id) {
+    const int col_block_size = bs->cols[col_block_id].size;
+    for (int covered_rows = 0; covered_rows <= col_block_size;) {
+      CompressedRow row;
+      row.block = Block(block_size(prng), num_rows);
+      const auto add_cell = [&row, &num_nonzeros, bs](int cell_block_id) {
+        row.cells.emplace_back(cell_block_id, num_nonzeros);
+        num_nonzeros += row.block.size * bs->cols[cell_block_id].size;
+      };
+      if (col_block_id < num_e_blocks) {
+        add_cell(col_block_id);
+      }
+      for (int f = num_e_blocks; f < num_e_blocks + num_f_blocks; ++f) {
+        if (f == col_block_id || has_f_cell(prng)) {
+          add_cell(f);
+        }
+      }
+      num_rows += row.block.size;
+      covered_rows += row.block.size;
+      bs->rows.push_back(std::move(row));
+    }
+  };
+  for (int col_block_id = 0; col_block_id < num_e_blocks + num_f_blocks;
+       ++col_block_id) {
+    add_row_blocks(col_block_id);
+  }
+
+  auto A = std::make_unique<BlockSparseMatrix>(bs);
+  std::generate_n(A->mutable_values(), A->num_nonzeros(), [&value, &prng] {
+    return value(prng);
+  });
+
+  auto problem = std::make_unique<LinearLeastSquaresProblem>();
+  problem->A = std::move(A);
+  problem->b = std::make_unique<double[]>(num_rows);
+  std::generate_n(
+      problem->b.get(), num_rows, [&value, &prng] { return value(prng); });
+  problem->D = std::make_unique<double[]>(num_cols);
+  std::generate_n(problem->D.get(), num_cols, [&value, &prng] {
+    return 1.0 + std::abs(value(prng));
+  });
+  problem->num_eliminate_blocks = num_e_blocks;
   return problem;
 }
 
