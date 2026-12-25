@@ -184,8 +184,12 @@ set_property(CACHE WITH_CUDA PROPERTY STRINGS OFF default static)
 if (NOT EXISTS "${Ceres_SOURCE_DIR}/third_party/abseil-cpp/CMakeLists.txt")
   find_package(absl REQUIRED)
 endif()
-find_package(AccelerateSparse)
-find_package(benchmark 1.8.3)
+if (WITH_ACCELERATESPARSE)
+  find_package(AccelerateSparse)
+endif()
+if (BUILD_BENCHMARKS)
+  find_package(benchmark 1.8.3)
+endif()
 # Intel's package version file only considers the same major version compatible,
 # so passing the minimum version would reject newer oneMKL releases.
 # MKLConfig.cmake was introduced in oneMKL 2021.3. The package is only searched
@@ -212,8 +216,7 @@ if (WITH_MKL AND MKL_FOUND)
   endif()
   ceres_register_found_package(BLAS)
   ceres_register_found_package(LAPACK)
-else()
-  find_package(BLAS)
+elseif (WITH_LAPACK)
   find_package(LAPACK)
 endif()
 # Package configurations searched for later, such as the one of SuiteSparse, can
@@ -222,8 +225,12 @@ endif()
 # selected.
 set(CERES_LAPACK_FOUND ${LAPACK_FOUND})
 set(CERES_LAPACK_LIBRARIES ${LAPACK_LIBRARIES})
-find_package(CUDAToolkit)
-find_package(cudss 1.0.0 NO_MODULE)
+if (WITH_CUDA)
+  find_package(CUDAToolkit)
+endif()
+if (WITH_CUDSS)
+  find_package(cudss 1.0.0 NO_MODULE)
+endif()
 
 # Eigen3's CMake package prior to version 5.0.0 does not support version
 # ranges with different major version components.
@@ -245,11 +252,17 @@ if (BUILD_TESTING AND NOT EXISTS "${Ceres_SOURCE_DIR}/third_party/googletest/CMa
   find_package(GTest 1.14.0)
 endif()
 
-find_package(METIS)
-find_package(Sphinx COMPONENTS furo)
-# Ubuntu 24.04 provides SuiteSparse 7.6.1.
-find_package(SuiteSparse 7.6.1 COMPONENTS CHOLMOD SPQR
-  OPTIONAL_COMPONENTS Partition)
+if (WITH_EIGENMETIS)
+  find_package(METIS)
+endif()
+if (BUILD_DOCUMENTATION)
+  find_package(Sphinx COMPONENTS furo)
+endif()
+if (WITH_SUITESPARSE)
+  # Ubuntu 24.04 provides SuiteSparse 7.6.1.
+  find_package(SuiteSparse 7.6.1 COMPONENTS CHOLMOD SPQR
+    OPTIONAL_COMPONENTS Partition)
+endif()
 find_package(Threads REQUIRED)
 
 # Show dependencies in importance order in the CMake feature summary.
