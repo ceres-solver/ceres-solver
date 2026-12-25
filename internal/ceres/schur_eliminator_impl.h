@@ -66,6 +66,7 @@
 #include "ceres/invert_psd_matrix.h"
 #include "ceres/map_util.h"
 #include "ceres/parallel_for.h"
+#include "ceres/parallel_vector_ops.h"
 #include "ceres/schur_eliminator.h"
 #include "ceres/small_blas.h"
 
@@ -86,6 +87,7 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Init(
   buffer_size_ = 1;
   chunks_.clear();
   lhs_row_layout_.clear();
+  thread_rhs_.clear();
 
   int lhs_num_rows = 0;
   // Add a map object for each block in the reduced linear system
@@ -157,8 +159,9 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Init(
   chunk_outer_product_buffer_ =
       std::make_unique<double[]>(buffer_size_ * num_threads_);
 
-  rhs_locks_ =
-      std::make_unique<absl::Mutex[]>(num_col_blocks - num_eliminate_blocks_);
+  if (num_threads_ > 1) {
+    thread_rhs_.resize(num_threads_ - 1);
+  }
 }
 
 template <int kRowBlockSize, int kEBlockSize, int kFBlockSize>
@@ -177,6 +180,9 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Eliminate(
 
   const CompressedRowBlockStructure* bs = A.block_structure();
   const int num_col_blocks = bs->cols.size();
+
+  const bool use_thread_rhs =
+      (rhs != nullptr && num_threads_ > 1 && lhs->num_rows() > 0);
 
   // Add the diagonal to the schur complement.
   if (D != nullptr) {
@@ -278,13 +284,31 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Eliminate(
               e_block_size,
               g.data(),
               inverse_ete_g.data());
-          UpdateRhs(chunk, A, b, chunk.start, inverse_ete_g.data(), rhs);
+          double* target_rhs = rhs;
+          if (use_thread_rhs && thread_id > 0) {
+            Vector& worker_rhs = thread_rhs_[thread_id - 1];
+            if (worker_rhs.size() == 0) {
+              worker_rhs.setZero(lhs->num_rows());
+            }
+            target_rhs = worker_rhs.data();
+          }
+          UpdateRhs(chunk, A, b, chunk.start, inverse_ete_g.data(), target_rhs);
         }
 
         // S -= F'E(E'E)^{-1}E'F
         ChunkOuterProduct(
             thread_id, bs, inverse_ete, buffer, chunk.buffer_layout, lhs);
       });
+
+  if (use_thread_rhs) {
+    VectorRef rhs_vec(rhs, lhs->num_rows());
+    for (Vector& worker_rhs : thread_rhs_) {
+      if (worker_rhs.size() > 0) {
+        ParallelAssign(context_, num_threads_, rhs_vec, rhs_vec + worker_rhs);
+        ParallelSetZero(context_, num_threads_, worker_rhs);
+      }
+    }
+  }
 
   // For rows with no e_blocks, the Schur complement update reduces to
   // S += F'F.
@@ -394,8 +418,6 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::UpdateRhs(
       const int block_id = row.cells[c].block_id;
       const int block_size = bs->cols[block_id].size;
       const int block = block_id - num_eliminate_blocks_;
-      absl::MutexLockMaybe lock(num_threads_ > 1 ? &rhs_locks_[block]
-                                                 : nullptr);
       // clang-format off
       MatrixTransposeVectorMultiply<kRowBlockSize, kFBlockSize, 1>(
           values + row.cells[c].position,
@@ -612,7 +634,8 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::
     CellInfo* cell_info =
         lhs->GetCell(block1, block1, &r, &c, &row_stride, &col_stride);
     if (cell_info != nullptr) {
-      absl::MutexLockMaybe lock(num_threads_ > 1 ? &cell_info->m : nullptr);
+      // NoEBlockRowsUpdate runs serially after the ParallelFor elimination
+      // loop has joined, so no per-cell lock is required here.
       // This multiply currently ignores the fact that this is a
       // symmetric outer product.
       // clang-format off
@@ -633,7 +656,6 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::
           lhs->GetCell(block1, block2, &r, &c, &row_stride, &col_stride);
       if (cell_info != nullptr) {
         const int block2_size = bs->cols[row.cells[j].block_id].size;
-        absl::MutexLockMaybe lock(num_threads_ > 1 ? &cell_info->m : nullptr);
         // clang-format off
         MatrixTransposeMatrixMultiply
             <Eigen::Dynamic, Eigen::Dynamic, Eigen::Dynamic, Eigen::Dynamic, 1>(

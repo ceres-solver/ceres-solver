@@ -39,7 +39,6 @@
 #include "absl/algorithm/container.h"
 #include "absl/container/btree_map.h"
 #include "absl/log/check.h"
-#include "absl/synchronization/mutex.h"
 #include "ceres/block_random_access_matrix.h"
 #include "ceres/block_sparse_matrix.h"
 #include "ceres/block_structure.h"
@@ -350,12 +349,18 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
   //
   std::unique_ptr<double[]> chunk_outer_product_buffer_;
 
+  // Per-worker right-hand side accumulators used when num_threads_ > 1.
+  // Sized to (num_threads_ - 1) in Init(); each entry starts empty (size 0).
+  // During Eliminate(), thread 0 accumulates directly into the caller's rhs,
+  // while worker thread_id > 0 lazily allocates and zeroes
+  // thread_rhs_[thread_id - 1] on first use. After the elimination loop joins,
+  // every non-empty vector is reduced into rhs and reset to zero so its
+  // storage is reused across Eliminate() calls and any worker that runs no
+  // chunks on a later call still holds zeros.
+  std::vector<Vector> thread_rhs_;
+
   int buffer_size_ = 0;
   int uneliminated_row_begins_ = 0;
-
-  // Locks for the blocks in the right hand side of the reduced linear
-  // system.
-  std::unique_ptr<absl::Mutex[]> rhs_locks_;
 };
 
 // SchurEliminatorForOneFBlock specializes the SchurEliminatorBase interface for
