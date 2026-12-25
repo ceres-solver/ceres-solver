@@ -225,6 +225,7 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
  public:
   explicit SchurEliminator(const LinearSolver::Options& options)
       : num_threads_(options.num_threads), context_(options.context) {
+    CHECK_GT(num_threads_, 0);
     CHECK(context_ != nullptr);
   }
 
@@ -274,6 +275,7 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
     explicit Chunk(int start) : size(0), start(start) {}
     int size;
     int start;
+    int buffer_size = 0;
     BufferLayoutType buffer_layout;
   };
 
@@ -348,8 +350,8 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
   //
   std::unique_ptr<double[]> chunk_outer_product_buffer_;
 
-  int buffer_size_;
-  int uneliminated_row_begins_;
+  int buffer_size_ = 0;
+  int uneliminated_row_begins_ = 0;
 
   // Locks for the blocks in the right hand side of the reduced linear
   // system.

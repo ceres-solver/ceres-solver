@@ -118,7 +118,6 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Init(
 
     chunks_.push_back(Chunk(r));
     Chunk& chunk = chunks_.back();
-    int buffer_size = 0;
     const int e_block_size = bs->cols[chunk_block_id].size;
 
     // Add to the chunk until the first block in the row is
@@ -134,16 +133,16 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Init(
       for (int c = 1; c < row.cells.size(); ++c) {
         const Cell& cell = row.cells[c];
         if (InsertIfNotPresent(
-                &(chunk.buffer_layout), cell.block_id, buffer_size)) {
-          buffer_size += e_block_size * bs->cols[cell.block_id].size;
+                &(chunk.buffer_layout), cell.block_id, chunk.buffer_size)) {
+          chunk.buffer_size += e_block_size * bs->cols[cell.block_id].size;
         }
       }
 
-      buffer_size_ = std::max(buffer_size, buffer_size_);
       ++chunk.size;
     }
 
     CHECK_GT(chunk.size, 0);  // This check will need to be resolved.
+    buffer_size_ = std::max(chunk.buffer_size, buffer_size_);
     r += chunk.size;
   }
   const Chunk& chunk = chunks_.back();
@@ -225,7 +224,7 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Eliminate(
         const int e_block_id = bs->rows[chunk.start].cells.front().block_id;
         const int e_block_size = bs->cols[e_block_id].size;
 
-        VectorRef(buffer, buffer_size_).setZero();
+        VectorRef(buffer, chunk.buffer_size).setZero();
 
         typename EigenTypes<kEBlockSize, kEBlockSize>::Matrix ete(e_block_size,
                                                                   e_block_size);
