@@ -330,6 +330,10 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
   // see the documentation of the Chunk object above.
   std::vector<Chunk> chunks_;
 
+  // Precomputed work-balanced chunk index boundaries for ParallelFor; empty
+  // when single-threaded or when there are at most num_threads_ chunks.
+  std::vector<int> chunk_partitions_;
+
   // TODO(sameeragarwal): The following two arrays contain per-thread
   // storage. They should be refactored into a per thread struct.
 

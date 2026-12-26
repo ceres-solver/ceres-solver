@@ -797,6 +797,26 @@ TEST(GuidedParallelFor, ExplicitPartitionsEdgeCases) {
   ContextImpl context;
   context.EnsureMinimumThreads(4);
 
+  // Empty partitions fall back to unpartitioned ParallelFor.
+  {
+    const std::vector<int> empty_partitions;
+    for (int num_threads : {1, 4}) {
+      std::vector<int> hits(20, 0);
+      ParallelFor(
+          &context,
+          10,
+          30,
+          num_threads,
+          [&](int thread_id, int i) {
+            EXPECT_GE(thread_id, 0);
+            EXPECT_LT(thread_id, num_threads);
+            hits[i - 10] += 1;
+          },
+          empty_partitions);
+      EXPECT_THAT(hits, testing::Each(1));
+    }
+  }
+
   // Single partition {start, end} with non-zero start.
   {
     const std::vector<int> partitions = {10, 30};

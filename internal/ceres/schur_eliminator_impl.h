@@ -53,7 +53,9 @@
 #define Eigen EigenForCeres
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "Eigen/Core"
 #include "absl/container/fixed_array.h"
@@ -67,6 +69,7 @@
 #include "ceres/map_util.h"
 #include "ceres/parallel_for.h"
 #include "ceres/parallel_vector_ops.h"
+#include "ceres/partition_range_for_parallel_for.h"
 #include "ceres/schur_eliminator.h"
 #include "ceres/small_blas.h"
 
@@ -86,6 +89,7 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Init(
 
   buffer_size_ = 1;
   chunks_.clear();
+  chunk_partitions_.clear();
   lhs_row_layout_.clear();
   thread_rhs_.clear();
 
@@ -146,6 +150,31 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Init(
     CHECK_GT(chunk.size, 0);  // This check will need to be resolved.
     buffer_size_ = std::max(chunk.buffer_size, buffer_size_);
     r += chunk.size;
+  }
+
+  // Partition chunks into work-balanced ranges for parallel elimination.
+  // Each chunk performs per-row work (E'E, E'F, E'b, F'b) plus quadratic
+  // outer-product work over its unique F-blocks.
+  const int num_chunks = chunks_.size();
+  if (num_threads_ > 1 && num_chunks > num_threads_) {
+    constexpr int64_t kRowWorkWeight = 4;
+    std::vector<int64_t> cumulative_costs(num_chunks);
+    int64_t total_cost = 0;
+    for (int i = 0; i < num_chunks; ++i) {
+      const int64_t num_rows = chunks_[i].size;
+      const int64_t num_f_blocks = chunks_[i].buffer_layout.size();
+      total_cost +=
+          kRowWorkWeight * num_rows + num_f_blocks * (num_f_blocks + 1) / 2;
+      cumulative_costs[i] = total_cost;
+    }
+    const int max_partitions =
+        std::min(num_threads_ * kWorkBlocksPerThread, num_chunks);
+    chunk_partitions_ =
+        PartitionRangeForParallelFor(0,
+                                     num_chunks,
+                                     max_partitions,
+                                     cumulative_costs.data(),
+                                     [](int64_t cost) { return cost; });
   }
   const Chunk& chunk = chunks_.back();
 
@@ -298,7 +327,8 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Eliminate(
         // S -= F'E(E'E)^{-1}E'F
         ChunkOuterProduct(
             thread_id, bs, inverse_ete, buffer, chunk.buffer_layout, lhs);
-      });
+      },
+      chunk_partitions_);
 
   if (use_thread_rhs) {
     VectorRef rhs_vec(rhs, lhs->num_rows());

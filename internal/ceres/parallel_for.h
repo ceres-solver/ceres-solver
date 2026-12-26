@@ -260,7 +260,8 @@ void ParallelFor(ContextImpl* context,
 // Executes `function` for every index in [start, end), splitting work along
 // precomputed `partitions` boundaries (for example, from
 // PartitionRangeForParallelFor()) under the assumption that each segment
-// [partitions[k], partitions[k + 1]) takes roughly equal time. `partitions`
+// [partitions[k], partitions[k + 1]) takes roughly equal time. If `partitions`
+// is empty, falls back to unpartitioned `ParallelFor`; otherwise `partitions`
 // must be strictly increasing with size > 1, `partitions.front() == start`, and
 // `partitions.back() == end`.
 template <typename F>
@@ -272,6 +273,10 @@ void ParallelFor(ContextImpl* context,
                  const std::vector<int>& partitions) {
   CHECK_GT(num_threads, 0);
   if (start >= end) {
+    return;
+  }
+  if (partitions.empty()) {
+    ParallelFor(context, start, end, num_threads, function);
     return;
   }
   CHECK_GT(partitions.size(), 1);
