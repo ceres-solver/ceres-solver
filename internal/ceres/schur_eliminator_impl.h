@@ -315,9 +315,9 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Eliminate(
               inverse_ete_g.data());
           double* target_rhs = rhs;
           if (use_thread_rhs && thread_id > 0) {
-            Vector& worker_rhs = thread_rhs_[thread_id - 1];
-            if (worker_rhs.size() == 0) {
-              worker_rhs.setZero(lhs->num_rows());
+            std::vector<double>& worker_rhs = thread_rhs_[thread_id - 1];
+            if (worker_rhs.empty()) {
+              worker_rhs.assign(lhs->num_rows(), 0.0);
             }
             target_rhs = worker_rhs.data();
           }
@@ -331,11 +331,14 @@ void SchurEliminator<kRowBlockSize, kEBlockSize, kFBlockSize>::Eliminate(
       chunk_partitions_);
 
   if (use_thread_rhs) {
-    VectorRef rhs_vec(rhs, lhs->num_rows());
-    for (Vector& worker_rhs : thread_rhs_) {
-      if (worker_rhs.size() > 0) {
-        ParallelAssign(context_, num_threads_, rhs_vec, rhs_vec + worker_rhs);
-        ParallelSetZero(context_, num_threads_, worker_rhs);
+    const int num_rows = lhs->num_rows();
+    VectorRef rhs_vec(rhs, num_rows);
+    for (std::vector<double>& worker_rhs : thread_rhs_) {
+      if (!worker_rhs.empty()) {
+        VectorRef worker_rhs_vec(worker_rhs.data(), num_rows);
+        ParallelAssign(
+            context_, num_threads_, rhs_vec, rhs_vec + worker_rhs_vec);
+        ParallelSetZero(context_, num_threads_, worker_rhs_vec);
       }
     }
   }

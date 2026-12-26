@@ -361,7 +361,13 @@ class CERES_NO_EXPORT SchurEliminator final : public SchurEliminatorBase {
   // every non-empty vector is reduced into rhs and reset to zero so its
   // storage is reused across Eliminate() calls and any worker that runs no
   // chunks on a later call still holds zeros.
-  std::vector<Vector> thread_rhs_;
+  //
+  // Stored as std::vector<double> rather than Vector to avoid an ODR violation:
+  // schur_eliminator_impl.h defines `#define Eigen EigenForCeres`, whereas
+  // schur_eliminator.cc includes this header with the standard Eigen namespace.
+  // TODO(sameeragarwal): Switch back to std::vector<Vector> once the
+  // EigenForCeres namespace workaround in schur_eliminator_impl.h is removed.
+  std::vector<std::vector<double>> thread_rhs_;
 
   int buffer_size_ = 0;
   int uneliminated_row_begins_ = 0;
