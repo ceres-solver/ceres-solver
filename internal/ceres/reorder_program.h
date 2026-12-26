@@ -31,19 +31,127 @@
 #ifndef CERES_INTERNAL_REORDER_PROGRAM_H_
 #define CERES_INTERNAL_REORDER_PROGRAM_H_
 
-#include <string>
+#include <unordered_set>
 
+#include "absl/base/attributes.h"
 #include "absl/status/status.h"
+#include "absl/status/statusor.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
 #include "ceres/parameter_block_ordering.h"
-#include "ceres/problem_impl.h"
+#include "ceres/problem.h"
 #include "ceres/types.h"
 
 namespace ceres::internal {
 
 class Program;
+
+// Configuration for ReorderProgram.
+struct ReorderProgramOptions {
+  LinearSolverType linear_solver_type ABSL_REQUIRE_EXPLICIT_INIT;
+  PreconditionerType preconditioner_type ABSL_REQUIRE_EXPLICIT_INIT;
+  SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type
+      ABSL_REQUIRE_EXPLICIT_INIT;
+  OrderingType ordering_type ABSL_REQUIRE_EXPLICIT_INIT;
+  bool dynamic_sparsity ABSL_REQUIRE_EXPLICIT_INIT;
+  int max_num_threads ABSL_REQUIRE_EXPLICIT_INIT;
+
+  // Required (non-null) when linear_solver_type == CGNR and
+  // preconditioner_type == SUBSET; ignored otherwise.
+  const std::unordered_set<ResidualBlockId>*
+      residual_blocks_for_subset_preconditioner ABSL_REQUIRE_EXPLICIT_INIT;
+};
+
+// Outputs from ReorderProgram consumed when configuring the LinearSolver.
+struct ReorderProgramResult {
+  // Ordering to pass to the linear solver: OrderingType::NATURAL when
+  // ReorderProgram already ordered the columns or when the linear solver does
+  // not use a sparse fill-reducing ordering, otherwise options.ordering_type.
+  OrderingType linear_solver_ordering_type ABSL_REQUIRE_EXPLICIT_INIT;
+
+  // Start index in program->residual_blocks() of the subset preconditioner
+  // residuals (0 unless linear_solver_type == CGNR and
+  // preconditioner_type == SUBSET).
+  int subset_preconditioner_start_row_block ABSL_REQUIRE_EXPLICIT_INIT;
+};
+
+// Reorders the parameter blocks and residual blocks of program so that the
+// Jacobian has the layout required by options.linear_solver_type and, when
+// supported, low fill-in during sparse factorization.
+//
+// The reordering depends on the linear solver:
+//
+// - Schur solvers (DENSE_SCHUR, SPARSE_SCHUR, ITERATIVE_SCHUR):
+//   Parameter blocks are ordered by elimination group so that the first group
+//   forms an independent set. If parameter_block_ordering has only one group,
+//   Ceres computes a maximal independent set automatically and updates
+//   parameter_block_ordering in place. For SPARSE_SCHUR, the remaining
+//   parameter blocks (the Schur complement columns) are ordered together to
+//   reduce fill-in (respecting additional elimination groups only when
+//   SUITE_SPARSE is used with AMD). Residual blocks are then grouped by their
+//   smallest first-group parameter block index, as required by the Schur
+//   eliminator.
+//
+// - SPARSE_NORMAL_CHOLESKY:
+//   Parameter blocks are ordered to reduce fill-in in the normal equations.
+//
+// - CGNR with SUBSET preconditioner:
+//   Residual blocks in options.residual_blocks_for_subset_preconditioner are
+//   moved to the end of program->residual_blocks(), and their starting index
+//   is returned in subset_preconditioner_start_row_block. Parameter blocks are
+//   then ordered to reduce fill-in in the normal equations of that subset.
+//
+// - All other solvers (DENSE_QR, DENSE_NORMAL_CHOLESKY, CGNR without SUBSET):
+//   program is left unchanged.
+//
+// Fill-reducing column ordering is computed for SUITE_SPARSE, EIGEN_SPARSE,
+// and MKL_SPARSE. It is skipped when options.ordering_type is NATURAL or
+// options.dynamic_sparsity is true. When ReorderProgram orders the columns,
+// or when the linear solver does not use a sparse ordering (dense solvers,
+// DENSE_SCHUR, CGNR without SUBSET, and ITERATIVE_SCHUR without
+// CLUSTER_JACOBI or CLUSTER_TRIDIAGONAL), linear_solver_ordering_type is set
+// to NATURAL; otherwise it remains options.ordering_type so the linear solver
+// computes the ordering itself. When SUITE_SPARSE is used with AMD and
+// parameter_block_ordering is non-null, its elimination groups constrain the
+// ordering.
+//
+// Caller preconditions (as established by Program::CreateReducedProgram):
+//
+// - program is a reduced program: every parameter block is non-constant,
+//   appears in at least one residual block, and has its index synchronized
+//   with program->parameter_blocks().
+//
+// Validated inputs (violating any returns InvalidArgumentError without
+// modifying program or parameter_block_ordering):
+//
+// - program is non-null. If program has no parameter blocks, ReorderProgram
+//   returns {OrderingType::NATURAL, 0} without modifying program and skips
+//   the remaining checks.
+// - parameter_block_ordering is non-null for Schur solvers and matches the
+//   parameter blocks in program whenever non-null for Schur solvers,
+//   SPARSE_NORMAL_CHOLESKY, or CGNR with SUBSET (ignored otherwise).
+// - For Schur solvers with multiple elimination groups, the first group is an
+//   independent set.
+// - options.residual_blocks_for_subset_preconditioner is non-null when
+//   options.linear_solver_type is CGNR and options.preconditioner_type is
+//   SUBSET.
+//
+// Sparse backend failures (such as an uncompiled library or failed ordering)
+// return UnimplementedError or InternalError and may leave program and
+// parameter_block_ordering partially modified.
+CERES_NO_EXPORT absl::StatusOr<ReorderProgramResult> ReorderProgram(
+    const ReorderProgramOptions& options,
+    ParameterBlockOrdering* parameter_block_ordering,
+    Program* program);
+
+// Resolves LinearSolverOrderingType::AUTO to a concrete fill-reducing ordering
+// for the given sparse linear algebra library (NESDIS for MKL_SPARSE, AMD for
+// all other libraries).
+CERES_NO_EXPORT LinearSolverOrderingType DefaultLinearSolverOrderingType(
+    SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type);
+
+// Exposed for testing.
 
 // Reorders the parameter blocks in program using ordering and updates
 // parameter block offsets and indices. Leaves program unchanged on error.
@@ -65,57 +173,6 @@ CERES_NO_EXPORT absl::Status ApplyOrdering(
 CERES_NO_EXPORT void LexicographicallyOrderResidualBlocks(
     int size_of_first_elimination_group, Program* program);
 
-// Schur type solvers require that all parameter blocks eliminated
-// by the Schur eliminator occur before others and the residuals be
-// sorted in lexicographic order of their parameter blocks.
-//
-// If the parameter_block_ordering only contains one elimination
-// group then a maximal independent set is computed and used as the
-// first elimination group, otherwise the user's ordering is used.
-//
-// If the linear solver type is SPARSE_SCHUR and support for
-// constrained fill-reducing ordering is available in the sparse
-// linear algebra library (SuiteSparse version >= 4.2.0) then
-// columns of the schur complement matrix are ordered to reduce the
-// fill-in the Cholesky factorization.
-//
-// Upon return, ordering contains the parameter block ordering that
-// was used to order the program.
-//
-// max_num_threads bounds the number of threads the sparse linear algebra
-// library uses to compute the fill reducing ordering.
-CERES_NO_EXPORT bool ReorderProgramForSchurTypeLinearSolver(
-    LinearSolverType linear_solver_type,
-    SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
-    LinearSolverOrderingType linear_solver_ordering_type,
-    const ProblemImpl::ParameterMap& parameter_map,
-    int max_num_threads,
-    ParameterBlockOrdering* parameter_block_ordering,
-    Program* program,
-    std::string* error);
-
-// Sparse cholesky factorization routines when doing the sparse
-// cholesky factorization of the Jacobian matrix, reorders its
-// columns to reduce the fill-in. Compute this permutation and
-// re-order the parameter blocks.
-//
-// When using SuiteSparse, if the parameter_block_ordering contains
-// more than one elimination group and support for constrained
-// fill-reducing ordering is available in the sparse linear algebra
-// library (SuiteSparse version >= 4.2.0) then the fill reducing
-// ordering will take it into account, otherwise it will be ignored.
-//
-// max_num_threads bounds the number of threads the sparse linear algebra
-// library uses to compute the fill reducing ordering.
-CERES_NO_EXPORT bool ReorderProgramForSparseCholesky(
-    SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
-    LinearSolverOrderingType linear_solver_ordering_type,
-    const ParameterBlockOrdering& parameter_block_ordering,
-    int start_row_block,
-    int max_num_threads,
-    Program* program,
-    std::string* error);
-
 // Reorder the residual blocks in the program so that all the residual
 // blocks in bottom_residual_blocks are at the bottom. The return
 // value is the number of residual blocks in the program in "top" part
@@ -129,19 +186,6 @@ CERES_NO_EXPORT bool ReorderProgramForSparseCholesky(
 CERES_NO_EXPORT int ReorderResidualBlocksByPartition(
     const std::unordered_set<ResidualBlockId>& bottom_residual_blocks,
     Program* program);
-
-// The return value of this function indicates whether the columns of
-// the Jacobian can be reordered using a fill reducing ordering.
-CERES_NO_EXPORT bool AreJacobianColumnsOrdered(
-    LinearSolverType linear_solver_type,
-    PreconditionerType preconditioner_type,
-    SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
-    LinearSolverOrderingType linear_solver_ordering_type);
-
-// Returns the fill reducing ordering algorithm that AUTO selects for the
-// sparse linear algebra library.
-CERES_NO_EXPORT LinearSolverOrderingType DefaultLinearSolverOrderingType(
-    SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type);
 
 }  // namespace ceres::internal
 

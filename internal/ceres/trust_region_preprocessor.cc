@@ -36,6 +36,7 @@
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/status/statusor.h"
 #include "absl/strings/str_format.h"
 #include "ceres/callbacks.h"
 #include "ceres/evaluator.h"
@@ -111,51 +112,18 @@ void AlternateLinearSolverAndPreconditionerForSchurTypeLinearSolver(
   }
 }
 
-// Reorder the program to reduce fill-in and increase cache coherency.
-bool ReorderProgram(PreprocessedProblem* pp) {
-  const Solver::Options& options = pp->options;
-  if (IsSchurType(options.linear_solver_type)) {
-    return ReorderProgramForSchurTypeLinearSolver(
-        options.linear_solver_type,
-        options.sparse_linear_algebra_library_type,
-        options.linear_solver_ordering_type,
-        pp->problem->parameter_map(),
-        options.num_threads,
-        options.linear_solver_ordering.get(),
-        pp->reduced_program.get(),
-        &pp->error);
+OrderingType ToOrderingType(const LinearSolverOrderingType ordering_type) {
+  switch (ordering_type) {
+    case ceres::AMD:
+      return OrderingType::AMD;
+    case ceres::NESDIS:
+      return OrderingType::NESDIS;
+    default:
+      LOG(FATAL) << "Congratulations you have found a bug in Ceres Solver."
+                 << " Please report this to the maintainers. : "
+                 << ordering_type;
+      return OrderingType::NATURAL;
   }
-
-  if (options.linear_solver_type == SPARSE_NORMAL_CHOLESKY &&
-      !options.dynamic_sparsity) {
-    return ReorderProgramForSparseCholesky(
-        options.sparse_linear_algebra_library_type,
-        options.linear_solver_ordering_type,
-        *options.linear_solver_ordering,
-        0, /* use all the rows of the jacobian */
-        options.num_threads,
-        pp->reduced_program.get(),
-        &pp->error);
-  }
-
-  if (options.linear_solver_type == CGNR &&
-      options.preconditioner_type == SUBSET) {
-    pp->linear_solver_options.subset_preconditioner_start_row_block =
-        ReorderResidualBlocksByPartition(
-            options.residual_blocks_for_subset_preconditioner,
-            pp->reduced_program.get());
-
-    return ReorderProgramForSparseCholesky(
-        options.sparse_linear_algebra_library_type,
-        options.linear_solver_ordering_type,
-        *options.linear_solver_ordering,
-        pp->linear_solver_options.subset_preconditioner_start_row_block,
-        options.num_threads,
-        pp->reduced_program.get(),
-        &pp->error);
-  }
-
-  return true;
 }
 
 // Configure and create a linear solver object. In doing so, if a
@@ -196,9 +164,34 @@ bool SetupLinearSolver(PreprocessedProblem* pp) {
 
   // Reorder the program to reduce fill in and improve cache coherency
   // of the Jacobian.
-  if (!ReorderProgram(pp)) {
+  const ReorderProgramOptions reorder_options{
+      /*linear_solver_type=*/options.linear_solver_type,
+      /*preconditioner_type=*/options.preconditioner_type,
+      /*sparse_linear_algebra_library_type=*/
+      options.sparse_linear_algebra_library_type,
+      /*ordering_type=*/ToOrderingType(options.linear_solver_ordering_type),
+      /*dynamic_sparsity=*/options.dynamic_sparsity,
+      /*max_num_threads=*/options.num_threads,
+      /*residual_blocks_for_subset_preconditioner=*/
+      (options.linear_solver_type == CGNR &&
+       options.preconditioner_type == SUBSET)
+          ? &options.residual_blocks_for_subset_preconditioner
+          : nullptr,
+  };
+
+  const absl::StatusOr<ReorderProgramResult> reorder_result =
+      ReorderProgram(reorder_options,
+                     options.linear_solver_ordering.get(),
+                     pp->reduced_program.get());
+  if (!reorder_result.ok()) {
+    pp->error = std::string(reorder_result.status().message());
     return false;
   }
+
+  pp->linear_solver_options.ordering_type =
+      reorder_result->linear_solver_ordering_type;
+  pp->linear_solver_options.subset_preconditioner_start_row_block =
+      reorder_result->subset_preconditioner_start_row_block;
 
   // Configure the linear solver.
   pp->linear_solver_options.min_num_iterations =
@@ -239,24 +232,6 @@ bool SetupLinearSolver(PreprocessedProblem* pp) {
     // elimination group with zero blocks in it.
     if (pp->linear_solver_options.elimination_groups.size() == 1) {
       pp->linear_solver_options.elimination_groups.push_back(0);
-    }
-  }
-
-  if (!options.dynamic_sparsity &&
-      AreJacobianColumnsOrdered(options.linear_solver_type,
-                                options.preconditioner_type,
-                                options.sparse_linear_algebra_library_type,
-                                options.linear_solver_ordering_type)) {
-    pp->linear_solver_options.ordering_type = OrderingType::NATURAL;
-  } else {
-    if (options.linear_solver_ordering_type == ceres::AMD) {
-      pp->linear_solver_options.ordering_type = OrderingType::AMD;
-    } else if (options.linear_solver_ordering_type == ceres::NESDIS) {
-      pp->linear_solver_options.ordering_type = OrderingType::NESDIS;
-    } else {
-      LOG(FATAL) << "Congratulations you have found a bug in Ceres Solver."
-                 << " Please report this to the maintainers. : "
-                 << options.linear_solver_ordering_type;
     }
   }
 

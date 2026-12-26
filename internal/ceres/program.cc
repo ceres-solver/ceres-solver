@@ -464,6 +464,10 @@ Program::CreateJacobianBlockSparsityTranspose(int start_residual_block) const {
       }
 
       const int r = parameter_blocks[j]->index();
+      CHECK_GE(r, 0)
+          << "Did you forget to call Program::SetParameterOffsetsAndIndex()? "
+          << "This is a Ceres bug; please contact the developers!";
+      CHECK_LT(r, num_rows);
       rows[num_nonzeros] = r;
       cols[num_nonzeros] = c - start_residual_block;
       values[num_nonzeros] = 1.0;
