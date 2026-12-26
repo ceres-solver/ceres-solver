@@ -69,26 +69,6 @@ namespace ceres::internal {
 
 namespace {
 
-// Find the minimum index of any parameter block to the given
-// residual.  Parameter blocks that have indices greater than
-// size_of_first_elimination_group are considered to have an index
-// equal to size_of_first_elimination_group.
-static int MinParameterBlock(const ResidualBlock* residual_block,
-                             int size_of_first_elimination_group) {
-  int min_parameter_block_position = size_of_first_elimination_group;
-  for (int i = 0; i < residual_block->NumParameterBlocks(); ++i) {
-    ParameterBlock* parameter_block = residual_block->parameter_blocks()[i];
-    if (!parameter_block->IsConstant()) {
-      CHECK_NE(parameter_block->index(), -1)
-          << "Did you forget to call Program::SetParameterOffsetsAndIndex()? "
-          << "This is a Ceres bug; please contact the developers!";
-      min_parameter_block_position =
-          std::min(parameter_block->index(), min_parameter_block_position);
-    }
-  }
-  return min_parameter_block_position;
-}
-
 Eigen::SparseMatrix<int> CreateBlockJacobian(
     const TripletSparseMatrix& block_jacobian_transpose) {
   using SparseMatrix = Eigen::SparseMatrix<int>;
@@ -220,142 +200,107 @@ absl::StatusOr<std::vector<int>> OrderingForSparseNormalCholesky(
                                      max_num_threads);
 }
 
+// Returns the bucket index for residual_block: the smallest non-constant
+// parameter block index it references, clamped to
+// size_of_first_elimination_group for residuals that only reference later
+// elimination groups.
+int ResidualBucketIndex(const ResidualBlock& residual_block,
+                        const int size_of_first_elimination_group) {
+  int min_index = size_of_first_elimination_group;
+  for (int i = 0; i < residual_block.NumParameterBlocks(); ++i) {
+    const ParameterBlock* parameter_block =
+        residual_block.parameter_blocks()[i];
+    if (!parameter_block->IsConstant()) {
+      CHECK_GE(parameter_block->index(), 0)
+          << "Did you forget to call Program::SetParameterOffsetsAndIndex()? "
+          << "This is a Ceres bug; please contact the developers!";
+      min_index = std::min(parameter_block->index(), min_index);
+    }
+  }
+  return min_index;
+}
+
 }  // namespace
 
-absl::Status ApplyOrdering(const ProblemImpl::ParameterMap& parameter_map,
-                           const ParameterBlockOrdering& ordering,
+absl::Status ApplyOrdering(const ParameterBlockOrdering& ordering,
                            Program* program) {
   const int num_parameter_blocks = program->NumParameterBlocks();
   if (ordering.NumElements() != num_parameter_blocks) {
-    return absl::InvalidArgumentError(
-        absl::StrFormat("User specified ordering does not have the same "
-                        "number of parameters as the problem. The problem"
-                        "has %d blocks while the ordering has %d blocks.",
-                        num_parameter_blocks,
-                        ordering.NumElements()));
+    return absl::InvalidArgumentError(absl::StrFormat(
+        "The program has %d parameter blocks, but the parameter block "
+        "ordering has %d parameter blocks.",
+        num_parameter_blocks,
+        ordering.NumElements()));
+  }
+
+  // Assign each group its starting slot in the reordered parameter_blocks
+  // vector so elements keep their original relative order within each group.
+  const std::map<int, std::set<double*>>& group_to_elements =
+      ordering.group_to_elements();
+  absl::flat_hash_map<int, int> group_cursor;
+  group_cursor.reserve(group_to_elements.size());
+  int next_index = 0;
+  for (const auto& [group_id, elements] : group_to_elements) {
+    group_cursor[group_id] = next_index;
+    next_index += static_cast<int>(elements.size());
   }
 
   const std::unordered_map<double*, int>& element_to_group =
       ordering.element_to_group();
-
-  // Check that all the elements in the ordering are in the problem.
-  for (const auto& p : element_to_group) {
-    auto it = parameter_map.find(p.first);
-    if (it == parameter_map.end()) {
-      return absl::InvalidArgumentError(
-          absl::StrFormat("User specified ordering contains a pointer "
-                          "to a double that is not a parameter block in "
-                          "the problem. The invalid double is in group: %d",
-                          p.second));
-    }
-  }
-
-  // Add the parameter blocks to the new ordering, while maintaining the
-  // original ordering of the parameter blocks within each group.
-  const std::vector<ParameterBlock*> old_parameter_blocks =
-      program->parameter_blocks();
-  std::vector<ParameterBlock*>* parameter_blocks =
-      program->mutable_parameter_blocks();
-  const std::map<int, std::set<double*>>& group_to_elements =
-      ordering.group_to_elements();
-  absl::flat_hash_map<int, int> group_to_index;
-  group_to_index.reserve(group_to_elements.size());
-  int group_cursor = 0;
-  for (const auto& p : group_to_elements) {
-    group_to_index[p.first] = group_cursor;
-    group_cursor += p.second.size();
-  }
-  for (ParameterBlock* block : old_parameter_blocks) {
+  std::vector<ParameterBlock*> reordered(num_parameter_blocks);
+  for (ParameterBlock* block : program->parameter_blocks()) {
     const auto it = element_to_group.find(block->mutable_user_state());
     if (it == element_to_group.end()) {
       return absl::InvalidArgumentError(absl::StrFormat(
           "No ordering specified for parameter block: %d", block->index()));
     }
-    const int group = it->second;
-    int& index = group_to_index[group];
-    (*parameter_blocks)[index] = block;
-    index++;
+    reordered[group_cursor[it->second]++] = block;
   }
 
+  std::swap(*program->mutable_parameter_blocks(), reordered);
+  program->SetParameterOffsetsAndIndex();
   return absl::OkStatus();
 }
 
 void LexicographicallyOrderResidualBlocks(
     const int size_of_first_elimination_group, Program* program) {
-  CHECK_GE(size_of_first_elimination_group, 1)
-      << "Congratulations, you found a Ceres bug! Please report this error "
-      << "to the developers.";
+  CHECK_GE(size_of_first_elimination_group, 1);
 
-  // Create a histogram of the number of residuals for each E block. There is an
-  // extra bucket at the end to catch all non-eliminated F blocks.
-  std::vector<int> residual_blocks_per_e_block(size_of_first_elimination_group +
-                                               1);
-  std::vector<ResidualBlock*>* residual_blocks =
-      program->mutable_residual_blocks();
-  std::vector<int> min_position_per_residual(residual_blocks->size());
-  for (int i = 0; i < residual_blocks->size(); ++i) {
-    ResidualBlock* residual_block = (*residual_blocks)[i];
-    int position =
-        MinParameterBlock(residual_block, size_of_first_elimination_group);
-    min_position_per_residual[i] = position;
-    DCHECK_LE(position, size_of_first_elimination_group);
-    residual_blocks_per_e_block[position]++;
+  std::vector<ResidualBlock*>& residual_blocks =
+      *program->mutable_residual_blocks();
+
+  // Buckets 0..size_of_first_elimination_group-1 hold residuals for each
+  // parameter block in the first elimination group; the final bucket holds
+  // residuals that only reference later elimination groups.
+  std::vector<int> bucket_sizes(size_of_first_elimination_group + 1, 0);
+  std::vector<int> residual_buckets(residual_blocks.size());
+  for (std::size_t i = 0; i < residual_blocks.size(); ++i) {
+    const int bucket = ResidualBucketIndex(*residual_blocks[i],
+                                           size_of_first_elimination_group);
+    residual_buckets[i] = bucket;
+    ++bucket_sizes[bucket];
   }
 
-  // Run a cumulative sum on the histogram, to obtain offsets to the start of
-  // each histogram bucket (where each bucket is for the residuals for that
-  // E-block).
-  std::vector<int> offsets(size_of_first_elimination_group + 1);
-  absl::c_partial_sum(residual_blocks_per_e_block, offsets.begin());
-  CHECK_EQ(offsets.back(), residual_blocks->size())
-      << "Congratulations, you found a Ceres bug! Please report this error "
-      << "to the developers.";
+  // Every parameter block in the first elimination group of a reduced program
+  // must appear in at least one residual.
+  const absl::Span<const int> first_group_counts =
+      absl::MakeConstSpan(bucket_sizes).first(size_of_first_elimination_group);
+  CHECK(absl::c_find(first_group_counts, 0) == first_group_counts.end())
+      << "A parameter block in the first elimination group has no associated "
+      << "residual blocks.";
 
-  CHECK(std::find(residual_blocks_per_e_block.begin(),
-                  residual_blocks_per_e_block.end() - 1,
-                  0) == residual_blocks_per_e_block.end() - 1)
-      << "Congratulations, you found a Ceres bug! Please report this error "
-      << "to the developers.";
-
-  // Fill in each bucket with the residual blocks for its corresponding E block.
-  // Each bucket is individually filled from the back of the bucket to the front
-  // of the bucket. The filling order among the buckets is dictated by the
-  // residual blocks. This loop uses the offsets as counters; subtracting one
-  // from each offset as a residual block is placed in the bucket. When the
-  // filling is finished, the offset pointers should have shifted down one
-  // entry (this is verified below).
-  std::vector<ResidualBlock*> reordered_residual_blocks(
-      (*residual_blocks).size(), static_cast<ResidualBlock*>(nullptr));
-  for (int i = 0; i < residual_blocks->size(); ++i) {
-    int bucket = min_position_per_residual[i];
-
-    // Decrement the cursor, which should now point at the next empty position.
-    offsets[bucket]--;
-
-    // Sanity.
-    CHECK(reordered_residual_blocks[offsets[bucket]] == nullptr)
-        << "Congratulations, you found a Ceres bug! Please report this error "
-        << "to the developers.";
-
-    reordered_residual_blocks[offsets[bucket]] = (*residual_blocks)[i];
-  }
-
-  // Sanity check #1: The difference in bucket offsets should match the
-  // histogram sizes.
+  // Exclusive prefix sum gives the starting write cursor for each bucket.
+  std::vector<int> bucket_cursor(size_of_first_elimination_group + 1, 0);
   for (int i = 0; i < size_of_first_elimination_group; ++i) {
-    CHECK_EQ(residual_blocks_per_e_block[i], offsets[i + 1] - offsets[i])
-        << "Congratulations, you found a Ceres bug! Please report this error "
-        << "to the developers.";
-  }
-  // Sanity check #2: No nullptr's left behind.
-  for (auto* residual_block : reordered_residual_blocks) {
-    CHECK(residual_block != nullptr)
-        << "Congratulations, you found a Ceres bug! Please report this error "
-        << "to the developers.";
+    bucket_cursor[i + 1] = bucket_cursor[i] + bucket_sizes[i];
   }
 
-  // Now that the residuals are collected by E block, swap them in place.
-  swap(*program->mutable_residual_blocks(), reordered_residual_blocks);
+  std::vector<ResidualBlock*> reordered(residual_blocks.size());
+  for (std::size_t i = 0; i < residual_blocks.size(); ++i) {
+    reordered[bucket_cursor[residual_buckets[i]]++] = residual_blocks[i];
+  }
+
+  std::swap(residual_blocks, reordered);
 }
 
 // Orders the f_blocks, i.e., the columns of the Schur complement, using a fill
@@ -433,7 +378,7 @@ bool ReorderProgramForSchurTypeLinearSolver(
     const LinearSolverType linear_solver_type,
     const SparseLinearAlgebraLibraryType sparse_linear_algebra_library_type,
     const LinearSolverOrderingType linear_solver_ordering_type,
-    const ProblemImpl::ParameterMap& parameter_map,
+    const ProblemImpl::ParameterMap& /*parameter_map*/,
     const int max_num_threads,
     ParameterBlockOrdering* parameter_block_ordering,
     Program* program,
@@ -473,7 +418,8 @@ bool ReorderProgramForSchurTypeLinearSolver(
 
     // We could call ApplyOrdering but this is cheaper and
     // simpler.
-    swap(*program->mutable_parameter_blocks(), schur_ordering);
+    std::swap(*program->mutable_parameter_blocks(), schur_ordering);
+    program->SetParameterOffsetsAndIndex();
   } else {
     // The user provided an ordering with more than one elimination
     // group.
@@ -493,14 +439,12 @@ bool ReorderProgramForSchurTypeLinearSolver(
     }
 
     const absl::Status status =
-        ApplyOrdering(parameter_map, *parameter_block_ordering, program);
+        ApplyOrdering(*parameter_block_ordering, program);
     if (!status.ok()) {
       *error = std::string(status.message());
       return false;
     }
   }
-
-  program->SetParameterOffsetsAndIndex();
 
   const int size_of_first_elimination_group =
       parameter_block_ordering->group_to_elements().begin()->second.size();
@@ -602,12 +546,13 @@ bool ReorderProgramForSparseCholesky(
 int ReorderResidualBlocksByPartition(
     const std::unordered_set<ResidualBlockId>& bottom_residual_blocks,
     Program* program) {
-  auto residual_blocks = program->mutable_residual_blocks();
-  auto it = absl::c_partition(*residual_blocks,
-                              [&bottom_residual_blocks](ResidualBlock* r) {
-                                return bottom_residual_blocks.count(r) == 0;
-                              });
-  return it - residual_blocks->begin();
+  std::vector<ResidualBlock*>& residual_blocks =
+      *program->mutable_residual_blocks();
+  const auto partition_point = absl::c_partition(
+      residual_blocks, [&bottom_residual_blocks](ResidualBlock* r) {
+        return bottom_residual_blocks.count(r) == 0;
+      });
+  return static_cast<int>(partition_point - residual_blocks.begin());
 }
 
 bool AreJacobianColumnsOrdered(

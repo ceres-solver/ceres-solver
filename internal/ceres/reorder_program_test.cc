@@ -48,7 +48,6 @@
 #include "ceres/problem_impl.h"
 #include "ceres/program.h"
 #include "ceres/sized_cost_function.h"
-#include "ceres/solver.h"
 #include "ceres/types.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -90,9 +89,9 @@ class TernaryCostFunction : public MockCostFunctionBase<2, 1, 1, 1> {};
 
 TEST(ReorderProgram, ReorderResidualBlockNormalFunction) {
   ProblemImpl problem;
-  double x;
-  double y;
-  double z;
+  double x = 0.0;
+  double y = 0.0;
+  double z = 0.0;
 
   problem.AddParameterBlock(&x, 1);
   problem.AddParameterBlock(&y, 1);
@@ -104,44 +103,144 @@ TEST(ReorderProgram, ReorderResidualBlockNormalFunction) {
   problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &z);
   problem.AddResidualBlock(new BinaryCostFunction(), nullptr, &x, &y);
   problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &y);
-
-  auto linear_solver_ordering = std::make_shared<ParameterBlockOrdering>();
-  linear_solver_ordering->AddElementToGroup(&x, 0);
-  linear_solver_ordering->AddElementToGroup(&y, 0);
-  linear_solver_ordering->AddElementToGroup(&z, 1);
-
-  Solver::Options options;
-  options.linear_solver_type = DENSE_SCHUR;
-  options.linear_solver_ordering = linear_solver_ordering;
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &z);
 
   const std::vector<ResidualBlock*>& residual_blocks =
       problem.program().residual_blocks();
 
-  std::vector<ResidualBlock*> expected_residual_blocks;
-
-  // This is a bit fragile, but it serves the purpose. We know the
-  // bucketing algorithm that the reordering function uses, so we
-  // expect the order for residual blocks for each e_block to be
-  // filled in reverse.
-  expected_residual_blocks.push_back(residual_blocks[4]);
-  expected_residual_blocks.push_back(residual_blocks[1]);
-  expected_residual_blocks.push_back(residual_blocks[0]);
-  expected_residual_blocks.push_back(residual_blocks[5]);
-  expected_residual_blocks.push_back(residual_blocks[2]);
-  expected_residual_blocks.push_back(residual_blocks[3]);
+  // Residuals are grouped by their smallest first-group block index,
+  // preserving original relative order within each bucket, with trailing
+  // residuals at the end.
+  std::vector<ResidualBlock*> expected_residual_blocks = {
+      residual_blocks[0],  // x
+      residual_blocks[1],  // z, x
+      residual_blocks[4],  // x, y
+      residual_blocks[2],  // z, y
+      residual_blocks[5],  // y
+      residual_blocks[3],  // z (trailing)
+      residual_blocks[6],  // z (trailing)
+  };
 
   Program* program = problem.mutable_program();
   program->SetParameterOffsetsAndIndex();
 
-  LexicographicallyOrderResidualBlocks(2, problem.mutable_program());
+  LexicographicallyOrderResidualBlocks(2, program);
   EXPECT_EQ(residual_blocks, expected_residual_blocks);
+}
+
+TEST(ReorderProgram,
+     LexicographicallyOrderResidualBlocksIgnoresConstantBlocks) {
+  ProblemImpl problem;
+  double c = 0.0;
+  double x = 0.0;
+  double y = 0.0;
+
+  problem.AddParameterBlock(&c, 1);
+  problem.AddParameterBlock(&x, 1);
+  problem.AddParameterBlock(&y, 1);
+  problem.SetParameterBlockConstant(&c);
+
+  problem.AddResidualBlock(new BinaryCostFunction(), nullptr, &c, &y);
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &c);
+  problem.AddResidualBlock(new BinaryCostFunction(), nullptr, &c, &x);
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &x);
+
+  Program* program = problem.mutable_program();
+  ParameterBlock* constant_block = program->parameter_blocks()[0];
+  // Reduced programs omit constant parameter blocks, so
+  // SetParameterOffsetsAndIndex assigns them index -1.
+  program->mutable_parameter_blocks()->erase(
+      program->mutable_parameter_blocks()->begin());
+  program->SetParameterOffsetsAndIndex();
+  ASSERT_EQ(constant_block->index(), -1);
+
+  const std::vector<ResidualBlock*>& residual_blocks =
+      program->residual_blocks();
+  std::vector<ResidualBlock*> expected_residual_blocks = {
+      residual_blocks[2],  // c, x
+      residual_blocks[3],  // x
+      residual_blocks[0],  // c, y (trailing)
+      residual_blocks[1],  // c only (trailing)
+  };
+
+  LexicographicallyOrderResidualBlocks(1, program);
+  EXPECT_EQ(residual_blocks, expected_residual_blocks);
+}
+
+TEST(ReorderProgram, LexicographicallyOrderResidualBlocksEmptyTrailingBucket) {
+  ProblemImpl problem;
+  double x = 0.0;
+  double y = 0.0;
+
+  problem.AddParameterBlock(&x, 1);
+  problem.AddParameterBlock(&y, 1);
+
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &y);
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &x);
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &y);
+  problem.AddResidualBlock(new BinaryCostFunction(), nullptr, &x, &y);
+
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  const std::vector<ResidualBlock*>& residual_blocks =
+      program->residual_blocks();
+  std::vector<ResidualBlock*> expected_residual_blocks = {
+      residual_blocks[1],  // x
+      residual_blocks[3],  // x, y
+      residual_blocks[0],  // y
+      residual_blocks[2],  // y
+  };
+
+  LexicographicallyOrderResidualBlocks(2, program);
+  EXPECT_EQ(residual_blocks, expected_residual_blocks);
+}
+
+TEST(LexicographicallyOrderResidualBlocksDeathTest,
+     RejectsNonPositiveGroupSize) {
+  ProblemImpl problem;
+  double x = 0.0;
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &x);
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+  EXPECT_DEATH_IF_SUPPORTED(LexicographicallyOrderResidualBlocks(0, program),
+                            "size_of_first_elimination_group");
+}
+
+TEST(LexicographicallyOrderResidualBlocksDeathTest,
+     RejectsUnindexedParameters) {
+  ProblemImpl problem;
+  double x = 0.0;
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &x);
+  Program* program = problem.mutable_program();
+  program->mutable_parameter_blocks()->front()->set_index(-1);
+  EXPECT_DEATH_IF_SUPPORTED(LexicographicallyOrderResidualBlocks(1, program),
+                            "SetParameterOffsetsAndIndex");
+}
+
+TEST(LexicographicallyOrderResidualBlocksDeathTest,
+     RejectsEmptyFirstGroupBucket) {
+  ProblemImpl problem;
+  double x = 0.0;
+  double y = 0.0;
+  double z = 0.0;
+  problem.AddParameterBlock(&x, 1);
+  problem.AddParameterBlock(&y, 1);
+  problem.AddParameterBlock(&z, 1);
+  problem.AddResidualBlock(new BinaryCostFunction(), nullptr, &x, &z);
+  problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &z);
+
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+  EXPECT_DEATH_IF_SUPPORTED(LexicographicallyOrderResidualBlocks(2, program),
+                            "no associated residual blocks");
 }
 
 TEST(ReorderProgram, ApplyOrderingOrderingTooSmall) {
   ProblemImpl problem;
-  double x;
-  double y;
-  double z;
+  double x = 0.0;
+  double y = 0.0;
+  double z = 0.0;
 
   problem.AddParameterBlock(&x, 1);
   problem.AddParameterBlock(&y, 1);
@@ -152,32 +251,93 @@ TEST(ReorderProgram, ApplyOrderingOrderingTooSmall) {
   linear_solver_ordering.AddElementToGroup(&y, 1);
 
   Program program(problem.program());
-  const absl::Status status =
-      ApplyOrdering(problem.parameter_map(), linear_solver_ordering, &program);
+  const absl::Status status = ApplyOrdering(linear_solver_ordering, &program);
   EXPECT_EQ(status.code(), absl::StatusCode::kInvalidArgument);
+  EXPECT_THAT(UserStates(program.parameter_blocks()), ElementsAre(&x, &y, &z));
+}
+
+TEST(ReorderProgram, ApplyOrderingOrderingTooLarge) {
+  ProblemImpl problem;
+  double x = 0.0;
+  double y = 0.0;
+  double extra = 0.0;
+
+  problem.AddParameterBlock(&x, 1);
+  problem.AddParameterBlock(&y, 1);
+
+  ParameterBlockOrdering linear_solver_ordering;
+  linear_solver_ordering.AddElementToGroup(&x, 0);
+  linear_solver_ordering.AddElementToGroup(&y, 1);
+  linear_solver_ordering.AddElementToGroup(&extra, 2);
+
+  Program* program = problem.mutable_program();
+  const absl::Status status = ApplyOrdering(linear_solver_ordering, program);
+  EXPECT_EQ(status.code(), absl::StatusCode::kInvalidArgument);
+  EXPECT_THAT(UserStates(program->parameter_blocks()), ElementsAre(&x, &y));
+}
+
+TEST(ReorderProgram, ApplyOrderingLeavesProgramUnchangedOnError) {
+  ProblemImpl problem;
+  double x[2] = {};
+  double y[3] = {};
+  double stray = 0.0;
+  problem.AddParameterBlock(x, 2);
+  problem.AddParameterBlock(y, 3);
+
+  ParameterBlockOrdering linear_solver_ordering;
+  linear_solver_ordering.AddElementToGroup(x, 1);
+  linear_solver_ordering.AddElementToGroup(&stray, 0);
+
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+  const absl::Status status = ApplyOrdering(linear_solver_ordering, program);
+  EXPECT_EQ(status.code(), absl::StatusCode::kInvalidArgument);
+  EXPECT_THAT(UserStates(program->parameter_blocks()), ElementsAre(x, y));
+  EXPECT_EQ(program->parameter_blocks()[0]->index(), 0);
+  EXPECT_EQ(program->parameter_blocks()[0]->state_offset(), 0);
+  EXPECT_EQ(program->parameter_blocks()[0]->delta_offset(), 0);
+  EXPECT_EQ(program->parameter_blocks()[1]->index(), 1);
+  EXPECT_EQ(program->parameter_blocks()[1]->state_offset(), 2);
+  EXPECT_EQ(program->parameter_blocks()[1]->delta_offset(), 2);
 }
 
 TEST(ReorderProgram, ApplyOrderingNormal) {
   ProblemImpl problem;
-  double x;
-  double y;
-  double z;
+  double x[2] = {};
+  double y[3] = {};
+  double z[4] = {};
 
-  problem.AddParameterBlock(&x, 1);
-  problem.AddParameterBlock(&y, 1);
-  problem.AddParameterBlock(&z, 1);
+  problem.AddParameterBlock(x, 2);
+  problem.AddParameterBlock(y, 3);
+  problem.AddParameterBlock(z, 4);
 
   ParameterBlockOrdering linear_solver_ordering;
-  linear_solver_ordering.AddElementToGroup(&x, 0);
-  linear_solver_ordering.AddElementToGroup(&y, 2);
-  linear_solver_ordering.AddElementToGroup(&z, 1);
+  linear_solver_ordering.AddElementToGroup(x, 0);
+  linear_solver_ordering.AddElementToGroup(y, 2);
+  linear_solver_ordering.AddElementToGroup(z, 1);
 
   Program* program = problem.mutable_program();
 
-  const absl::Status status =
-      ApplyOrdering(problem.parameter_map(), linear_solver_ordering, program);
+  const absl::Status status = ApplyOrdering(linear_solver_ordering, program);
   ASSERT_TRUE(status.ok()) << status;
-  EXPECT_THAT(UserStates(program->parameter_blocks()), ElementsAre(&x, &z, &y));
+  EXPECT_THAT(UserStates(program->parameter_blocks()), ElementsAre(x, z, y));
+  const std::vector<int> expected_offsets = {0, 2, 6};
+  for (int i = 0; i < program->NumParameterBlocks(); ++i) {
+    EXPECT_EQ(program->parameter_blocks()[i]->index(), i);
+    EXPECT_EQ(program->parameter_blocks()[i]->state_offset(),
+              expected_offsets[i]);
+    EXPECT_EQ(program->parameter_blocks()[i]->delta_offset(),
+              expected_offsets[i]);
+  }
+}
+
+TEST(ReorderProgram, ApplyOrderingEmptyProgram) {
+  ProblemImpl problem;
+  ParameterBlockOrdering ordering;
+  Program* program = problem.mutable_program();
+  const absl::Status status = ApplyOrdering(ordering, program);
+  EXPECT_TRUE(status.ok()) << status;
+  EXPECT_TRUE(program->parameter_blocks().empty());
 }
 
 // Test that ApplyOrdering preserves the original program order within each
@@ -221,8 +381,7 @@ TEST(ReorderProgram, ApplyOrderingPreservesOrderWithinGroups) {
 
   Program* program = problem.mutable_program();
 
-  const absl::Status status =
-      ApplyOrdering(problem.parameter_map(), linear_solver_ordering, program);
+  const absl::Status status = ApplyOrdering(linear_solver_ordering, program);
   ASSERT_TRUE(status.ok()) << status;
 
   // Group 0 elements (evens) come first and group 1 elements (odds) come
@@ -628,7 +787,7 @@ TEST(ReorderProgram, ReorderResidualBlocksbyPartition) {
   std::vector<ResidualBlock*> residual_blocks =
       problem.program().residual_blocks();
   auto rng = std::mt19937{};
-  for (int i = 1; i < 6; ++i) {
+  for (int i = 0; i <= 6; ++i) {
     absl::c_shuffle(residual_block_ids, rng);
     std::unordered_set<ResidualBlockId> bottom(residual_block_ids.begin(),
                                                residual_block_ids.begin() + i);

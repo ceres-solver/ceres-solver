@@ -45,15 +45,23 @@ namespace ceres::internal {
 
 class Program;
 
-// Reorders the parameter blocks in program using ordering.
+// Reorders the parameter blocks in program using ordering and updates
+// parameter block offsets and indices. Leaves program unchanged on error.
 CERES_NO_EXPORT absl::Status ApplyOrdering(
-    const ProblemImpl::ParameterMap& parameter_map,
-    const ParameterBlockOrdering& ordering,
-    Program* program);
+    const ParameterBlockOrdering& ordering, Program* program);
 
-// Reorders the residuals for program, if necessary, so that the residuals
-// involving each E block occur together. This is a necessary condition for the
-// Schur eliminator, which works on these "row blocks" in the jacobian.
+// Groups the residual blocks in program by their smallest non-constant
+// parameter block index in the first elimination group, preserving relative
+// order within each bucket and placing residuals that do not reference the
+// first group at the end. This is required by the Schur eliminator, which
+// works on contiguous row blocks for each eliminated block.
+//
+// Preconditions:
+// - program->parameter_blocks() is ordered so the first elimination group
+//   occupies the contiguous prefix [0, size_of_first_elimination_group), and
+//   each block in that prefix appears in at least one residual.
+// - Parameter block indices are synchronized with program->parameter_blocks()
+//   (e.g. via ApplyOrdering or Program::SetParameterOffsetsAndIndex).
 CERES_NO_EXPORT void LexicographicallyOrderResidualBlocks(
     int size_of_first_elimination_group, Program* program);
 
