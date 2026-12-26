@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <numeric>
 #include <random>
 #include <thread>
@@ -410,6 +411,18 @@ TEST(GuidedParallelFor, PartitionRangeForParallelFor) {
       EXPECT_LE(total, first_admissible);
     }
   }
+}
+
+TEST(GuidedParallelFor, PartitionRangeForParallelForInt64Costs) {
+  constexpr int64_t kUnit = 1'000'000'000;
+  // Individual costs [3, 1, 2, 2] * 1e9 -> total 8e9 (> INT_MAX).
+  const std::vector<int64_t> cumulative_costs = {
+      3 * kUnit, 4 * kUnit, 6 * kUnit, 8 * kUnit};
+  const std::vector<int> partition = PartitionRangeForParallelFor(
+      0, cumulative_costs.size(), 2, cumulative_costs.data(), [](int64_t cost) {
+        return cost;
+      });
+  EXPECT_THAT(partition, ::testing::ElementsAre(0, 2, 4));
 }
 
 // Recursively try to partition range into segements of total cost
