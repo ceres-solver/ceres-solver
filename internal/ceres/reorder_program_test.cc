@@ -169,17 +169,17 @@ TEST(ReorderProgram,
   problem.AddResidualBlock(new BinaryCostFunction(), nullptr, &c, &x);
   problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &x);
 
-  Program* program = problem.mutable_program();
-  ParameterBlock* constant_block = program->parameter_blocks()[0];
+  Program program(problem.program());
+  ParameterBlock* constant_block = program.parameter_blocks()[0];
   // Reduced programs omit constant parameter blocks, so
   // SetParameterOffsetsAndIndex assigns them index -1.
-  program->mutable_parameter_blocks()->erase(
-      program->mutable_parameter_blocks()->begin());
-  program->SetParameterOffsetsAndIndex();
+  program.mutable_parameter_blocks()->erase(
+      program.mutable_parameter_blocks()->begin());
+  program.SetParameterOffsetsAndIndex();
   ASSERT_EQ(constant_block->index(), -1);
 
   const std::vector<ResidualBlock*>& residual_blocks =
-      program->residual_blocks();
+      program.residual_blocks();
   std::vector<ResidualBlock*> expected_residual_blocks = {
       residual_blocks[2],  // c, x
       residual_blocks[3],  // x
@@ -187,7 +187,7 @@ TEST(ReorderProgram,
       residual_blocks[1],  // c only (trailing)
   };
 
-  LexicographicallyOrderResidualBlocks(1, program);
+  LexicographicallyOrderResidualBlocks(1, &program);
   EXPECT_EQ(residual_blocks, expected_residual_blocks);
 }
 
@@ -3044,10 +3044,10 @@ TEST(ReorderProgramEmptyAndDegenerateTest,
   problem.SetParameterBlockConstant(&c);
   problem.AddResidualBlock(new UnaryCostFunction(), nullptr, &c);
 
-  Program* program = problem.mutable_program();
-  program->mutable_parameter_blocks()->clear();
-  program->SetParameterOffsetsAndIndex();
-  const ProgramSnapshot before = SnapshotProgram(*program);
+  Program program(problem.program());
+  program.mutable_parameter_blocks()->clear();
+  program.SetParameterOffsetsAndIndex();
+  const ProgramSnapshot before = SnapshotProgram(program);
 
   ReorderProgramOptions options =
       MakeReorderProgramOptions(CGNR, EIGEN_SPARSE, OrderingType::AMD);
@@ -3055,11 +3055,11 @@ TEST(ReorderProgramEmptyAndDegenerateTest,
   options.residual_blocks_for_subset_preconditioner = nullptr;
 
   const absl::StatusOr<ReorderProgramResult> result =
-      ReorderProgram(options, nullptr, program);
+      ReorderProgram(options, nullptr, &program);
   ASSERT_TRUE(result.ok()) << result.status();
   EXPECT_EQ(result->linear_solver_ordering_type, OrderingType::NATURAL);
   EXPECT_EQ(result->subset_preconditioner_start_row_block, 0);
-  ExpectProgramUnchanged(*program, before);
+  ExpectProgramUnchanged(program, before);
 }
 
 TEST(ReorderProgramEmptyAndDegenerateTest,
