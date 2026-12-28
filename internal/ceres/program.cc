@@ -38,6 +38,7 @@
 #include <string>
 #include <vector>
 
+#include "absl/container/flat_hash_set.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
@@ -411,20 +412,27 @@ bool Program::RemoveFixedBlocks(std::vector<double*>* removed_parameter_blocks,
 
 bool Program::IsParameterBlockSetIndependent(
     const std::set<double*>& independent_set) const {
-  // Loop over each residual block and ensure that no two parameter
-  // blocks in the same residual block are part of
-  // parameter_block_ptrs as that would violate the assumption that it
-  // is an independent set in the Hessian matrix.
+  if (independent_set.size() <= 1 || residual_blocks_.empty()) {
+    return true;
+  }
+
+  // Copy into a pre-reserved flat_hash_set once so the residual scan uses O(1)
+  // lookups instead of O(log |S|) std::set tree lookups per parameter block.
+  absl::flat_hash_set<const double*> independent_blocks;
+  independent_blocks.reserve(independent_set.size());
+  independent_blocks.insert(independent_set.begin(), independent_set.end());
   for (const ResidualBlock* residual_block : residual_blocks_) {
     ParameterBlock* const* parameter_blocks =
         residual_block->parameter_blocks();
     const int num_parameter_blocks = residual_block->NumParameterBlocks();
     int count = 0;
     for (int i = 0; i < num_parameter_blocks; ++i) {
-      count += independent_set.count(parameter_blocks[i]->mutable_user_state());
-    }
-    if (count > 1) {
-      return false;
+      if (independent_blocks.contains(parameter_blocks[i]->user_state())) {
+        ++count;
+        if (count > 1) {
+          return false;
+        }
+      }
     }
   }
   return true;

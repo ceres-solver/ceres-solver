@@ -120,10 +120,9 @@ class CERES_NO_EXPORT Program {
   // have a lower bound greater than or equal to the upper bound.
   bool IsFeasible(std::string* message) const;
 
-  // Loop over each residual block and ensure that no two parameter
-  // blocks in the same residual block are part of
-  // parameter_blocks as that would violate the assumption that it
-  // is an independent set in the Hessian matrix.
+  // Returns true if no residual block references more than one parameter block
+  // in independent_set (i.e., independent_set forms an independent set in the
+  // block Hessian).
   bool IsParameterBlockSetIndependent(
       const std::set<double*>& independent_set) const;
 

@@ -421,5 +421,44 @@ TEST(Program, InfeasibleConstantParameterBlock) {
   EXPECT_THAT(error, HasSubstr("infeasible value"));
 }
 
+TEST(Program, IsParameterBlockSetIndependent) {
+  ProblemImpl empty_problem;
+  double dummy[2] = {};
+  empty_problem.AddParameterBlock(&dummy[0], 1);
+  empty_problem.AddParameterBlock(&dummy[1], 1);
+  EXPECT_TRUE(
+      empty_problem.program().IsParameterBlockSetIndependent({&dummy[0],
+                                                              &dummy[1]}));
+
+  ProblemImpl problem;
+  double p[6] = {};
+  for (double& x : p) {
+    problem.AddParameterBlock(&x, 1);
+  }
+  // Chain: p0-p1, p1-p2, p2-p3, p3-p4, p4-p5.
+  for (int i = 0; i < 5; ++i) {
+    problem.AddResidualBlock(
+        new MockCostFunctionBase<1, 1, 1>(), nullptr, &p[i], &p[i + 1]);
+  }
+  const Program& program = problem.program();
+
+  EXPECT_TRUE(program.IsParameterBlockSetIndependent({}));
+  EXPECT_TRUE(program.IsParameterBlockSetIndependent({&p[0]}));
+  EXPECT_TRUE(program.IsParameterBlockSetIndependent({&p[0], &p[2], &p[4]}));
+  EXPECT_FALSE(program.IsParameterBlockSetIndependent({&p[1], &p[2], &p[4]}));
+
+  // Ternary residual exercises early exit inside the inner parameter loop.
+  double q[3] = {};
+  for (double& x : q) {
+    problem.AddParameterBlock(&x, 1);
+  }
+  problem.AddResidualBlock(
+      new MockCostFunctionBase<1, 1, 1, 1>(), nullptr, &q[0], &q[1], &q[2]);
+  EXPECT_TRUE(program.IsParameterBlockSetIndependent({&p[0], &q[1]}));
+  EXPECT_FALSE(program.IsParameterBlockSetIndependent({&q[0], &q[1]}));
+  EXPECT_FALSE(program.IsParameterBlockSetIndependent({&q[0], &q[2]}));
+  EXPECT_FALSE(program.IsParameterBlockSetIndependent({&q[0], &q[1], &q[2]}));
+}
+
 }  // namespace internal
 }  // namespace ceres
