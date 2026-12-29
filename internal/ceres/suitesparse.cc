@@ -60,7 +60,6 @@
 #include "ceres/compressed_col_sparse_matrix_utils.h"
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/sparse_cholesky.h"
-#include "ceres/triplet_sparse_matrix.h"
 #include "cholmod.h"
 
 namespace ceres::internal {
@@ -142,45 +141,6 @@ absl::StatusOr<std::vector<int>> ComputeCholmodOrdering(
 SuiteSparse::SuiteSparse() { cholmod_start(&cc_); }
 
 SuiteSparse::~SuiteSparse() { cholmod_finish(&cc_); }
-
-cholmod_sparse* SuiteSparse::CreateSparseMatrix(TripletSparseMatrix* A) {
-  cholmod_triplet triplet;
-
-  triplet.nrow = A->num_rows();
-  triplet.ncol = A->num_cols();
-  triplet.nzmax = A->max_num_nonzeros();
-  triplet.nnz = A->num_nonzeros();
-  triplet.i = reinterpret_cast<void*>(A->mutable_rows());
-  triplet.j = reinterpret_cast<void*>(A->mutable_cols());
-  triplet.x = reinterpret_cast<void*>(A->mutable_values());
-  triplet.stype = 0;  // Matrix is not symmetric.
-  triplet.itype = CHOLMOD_INT;
-  triplet.xtype = CHOLMOD_REAL;
-  triplet.dtype = CHOLMOD_DOUBLE;
-
-  return cholmod_triplet_to_sparse(&triplet, triplet.nnz, &cc_);
-}
-
-cholmod_sparse* SuiteSparse::CreateSparseMatrixTranspose(
-    TripletSparseMatrix* A) {
-  cholmod_triplet triplet;
-
-  triplet.ncol = A->num_rows();  // swap row and columns
-  triplet.nrow = A->num_cols();
-  triplet.nzmax = A->max_num_nonzeros();
-  triplet.nnz = A->num_nonzeros();
-
-  // swap rows and columns
-  triplet.j = reinterpret_cast<void*>(A->mutable_rows());
-  triplet.i = reinterpret_cast<void*>(A->mutable_cols());
-  triplet.x = reinterpret_cast<void*>(A->mutable_values());
-  triplet.stype = 0;  // Matrix is not symmetric.
-  triplet.itype = CHOLMOD_INT;
-  triplet.xtype = CHOLMOD_REAL;
-  triplet.dtype = CHOLMOD_DOUBLE;
-
-  return cholmod_triplet_to_sparse(&triplet, triplet.nnz, &cc_);
-}
 
 cholmod_sparse SuiteSparse::CreateSparseMatrixTransposeView(
     CompressedRowSparseMatrix* A) {
@@ -459,38 +419,6 @@ bool SuiteSparse::IsNestedDissectionAvailable() {
 #endif
 }
 
-absl::StatusOr<std::vector<int>> SuiteSparse::Ordering(
-    const TripletSparseMatrix& matrix,
-    const OrderingType ordering_type,
-    const absl::Span<const int> elimination_groups) {
-  if (absl::Status status = ValidateOrderingArguments(matrix.num_rows(),
-                                                      ordering_type,
-                                                      elimination_groups,
-                                                      "SuiteSparse::Ordering");
-      !status.ok()) {
-    return status;
-  }
-  if (matrix.num_rows() == 0) {
-    return std::vector<int>{};
-  }
-
-  SuiteSparse ss;
-  // Silence CHOLMOD's stderr error printing; errors are returned in Status.
-  ss.mutable_cc()->print = 0;
-  cholmod_sparse* cholmod_matrix =
-      ss.CreateSparseMatrix(const_cast<TripletSparseMatrix*>(&matrix));
-  if (cholmod_matrix == nullptr) {
-    return absl::InternalError(absl::StrFormat(
-        "SuiteSparse failed to convert triplet matrix (cholmod status: %d).",
-        ss.mutable_cc()->status));
-  }
-
-  absl::StatusOr<std::vector<int>> ordering = ComputeCholmodOrdering(
-      &ss, cholmod_matrix, ordering_type, elimination_groups);
-  ss.Free(cholmod_matrix);
-  return ordering;
-}
-
 absl::StatusOr<std::vector<int>> SuiteSparse::SymmetricOrdering(
     const Eigen::SparseMatrix<int>& symmetric_pattern,
     const OrderingType ordering_type,
@@ -738,15 +666,6 @@ LinearSolverTerminationType FloatSuiteSparseCholesky::Solve(
 #else  // CERES_NO_SUITESPARSE
 
 namespace ceres::internal {
-
-absl::StatusOr<std::vector<int>> SuiteSparse::Ordering(
-    const TripletSparseMatrix& /*matrix*/,
-    OrderingType /*ordering_type*/,
-    absl::Span<const int> /*elimination_groups*/) {
-  return absl::UnimplementedError(
-      "Ceres was compiled without support for SuiteSparse. "
-      "This requires enabling building with -DWITH_SUITESPARSE=ON.");
-}
 
 absl::StatusOr<std::vector<int>> SuiteSparse::SymmetricOrdering(
     const Eigen::SparseMatrix<int>& /*symmetric_pattern*/,

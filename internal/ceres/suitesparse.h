@@ -61,7 +61,6 @@
 namespace ceres::internal {
 
 class CompressedRowSparseMatrix;
-class TripletSparseMatrix;
 
 // The raw CHOLMOD and SuiteSparseQR libraries have a slightly
 // cumbersome c like calling format. This object abstracts it away and
@@ -72,15 +71,6 @@ class CERES_NO_EXPORT SuiteSparse {
  public:
   SuiteSparse();
   ~SuiteSparse();
-
-  // Functions for building cholmod_sparse objects from sparse
-  // matrices stored in triplet form. The matrix A is not
-  // modified. Called owns the result.
-  cholmod_sparse* CreateSparseMatrix(TripletSparseMatrix* A);
-
-  // This function works like CreateSparseMatrix, except that the
-  // return value corresponds to A' rather than A.
-  cholmod_sparse* CreateSparseMatrixTranspose(TripletSparseMatrix* A);
 
   // Create a cholmod_sparse wrapper around the contents of A. This is
   // a shallow object, which refers to the contents of A and does not
@@ -218,16 +208,6 @@ class CERES_NO_EXPORT SuiteSparse {
   // with Metis support.
   static bool IsNestedDissectionAvailable();
 
-  // Computes a fill-reducing ordering for A * A^T where A is matrix (e.g., the
-  // block Jacobian transpose). ordering_type must be AMD or NESDIS. If
-  // elimination_groups is non-empty, ordering_type must be AMD, and CAMD is
-  // used so rows with smaller group ids are eliminated first (group ids need
-  // not be contiguous).
-  static absl::StatusOr<std::vector<int>> Ordering(
-      const TripletSparseMatrix& matrix,
-      OrderingType ordering_type,
-      absl::Span<const int> elimination_groups);
-
   // Computes a fill-reducing ordering for a symmetric sparsity pattern.
   // symmetric_pattern must be square with its upper triangle populated
   // (lower-triangular entries are ignored). ordering_type must be AMD or
@@ -331,17 +311,11 @@ using cholmod_factor = void;
 
 namespace ceres::internal {
 
-class TripletSparseMatrix;
-
 class CERES_NO_EXPORT SuiteSparse {
  public:
   // Nested dissection is only available if SuiteSparse is compiled
   // with Metis support.
   static bool IsNestedDissectionAvailable() { return false; }
-  static absl::StatusOr<std::vector<int>> Ordering(
-      const TripletSparseMatrix& matrix,
-      OrderingType ordering_type,
-      absl::Span<const int> elimination_groups);
   static absl::StatusOr<std::vector<int>> SymmetricOrdering(
       const Eigen::SparseMatrix<int>& symmetric_pattern,
       OrderingType ordering_type,

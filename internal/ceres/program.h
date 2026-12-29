@@ -45,7 +45,6 @@ namespace ceres::internal {
 class ParameterBlock;
 class ProblemImpl;
 class ResidualBlock;
-class TripletSparseMatrix;
 class ContextImpl;
 
 // A nonlinear least squares optimization problem. This is different from the
@@ -125,15 +124,6 @@ class CERES_NO_EXPORT Program {
   // block Hessian).
   bool IsParameterBlockSetIndependent(
       const std::set<double*>& independent_set) const;
-
-  // Create a TripletSparseMatrix which contains the zero-one
-  // structure corresponding to the block sparsity of the transpose of
-  // the Jacobian matrix.
-  //
-  // start_residual_block which allows the user to ignore the first
-  // start_residual_block residuals.
-  std::unique_ptr<TripletSparseMatrix> CreateJacobianBlockSparsityTranspose(
-      int start_residual_block = 0) const;
 
   // Create a copy of this program and removes constant parameter
   // blocks and residual blocks with no varying parameter blocks while

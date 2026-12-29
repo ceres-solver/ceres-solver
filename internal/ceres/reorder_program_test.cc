@@ -3321,8 +3321,8 @@ TEST(ReorderProgramEmptyAndDegenerateTest,
   }
 }
 
-// Unindexed parameters (-1) fail fast in CreateJacobianBlockSparsityTranspose
-// rather than indexing out of bounds during sparse normal-equations ordering.
+// Unindexed parameters (-1) fail fast when building block sparsity rather than
+// indexing out of bounds during sparse normal-equations ordering.
 TEST(ReorderProgramDeathTest, RejectsUnindexedParametersInNormalEquations) {
   const std::vector<SparseLinearAlgebraLibraryType> libraries =
       AllFillReducingLibraries();
