@@ -31,14 +31,12 @@
 #ifndef CERES_INTERNAL_PARAMETER_BLOCK_ORDERING_H_
 #define CERES_INTERNAL_PARAMETER_BLOCK_ORDERING_H_
 
-#include <memory>
 #include <vector>
 
 #include "ceres/graph.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
 #include "ceres/ordered_groups.h"
-#include "ceres/types.h"
 
 namespace ceres::internal {
 
@@ -78,14 +76,14 @@ CERES_NO_EXPORT void ComputeRecursiveIndependentSetOrdering(
 // structure reflects the sparsity structure of the Hessian. Each
 // vertex corresponds to a parameter block in the Problem except for
 // parameter blocks that are marked constant. An edge connects two
-// parameter blocks, if they co-occur in a residual block.
-CERES_NO_EXPORT std::unique_ptr<Graph<ParameterBlock*>> CreateHessianGraph(
+// parameter blocks if they co-occur in a residual block.
+CERES_NO_EXPORT Graph<ParameterBlock*> CreateHessianGraph(
     const Program& program);
 
-// Iterate over each of the groups in order of their priority and fill
-// summary with their sizes.
-CERES_NO_EXPORT void OrderingToGroupSizes(
-    const ParameterBlockOrdering* ordering, std::vector<int>* group_sizes);
+// Returns the size of each non-empty group in ordering in ascending order of
+// group id, or an empty vector when ordering is nullptr.
+CERES_NO_EXPORT std::vector<int> OrderingToGroupSizes(
+    const ParameterBlockOrdering* ordering);
 
 }  // namespace ceres::internal
 

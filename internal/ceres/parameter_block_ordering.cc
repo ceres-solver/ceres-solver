@@ -31,7 +31,6 @@
 #include "ceres/parameter_block_ordering.h"
 
 #include <map>
-#include <memory>
 #include <set>
 #include <vector>
 
@@ -51,12 +50,12 @@ int ComputeStableSchurOrdering(const Program& program,
   CHECK(ordering != nullptr);
   ordering->clear();
   EventLogger event_logger("ComputeStableSchurOrdering");
-  auto graph = CreateHessianGraph(program);
+  Graph<ParameterBlock*> graph = CreateHessianGraph(program);
   event_logger.AddEvent("CreateHessianGraph");
 
   const std::vector<ParameterBlock*>& parameter_blocks =
       program.parameter_blocks();
-  const auto& vertices = graph->vertices();
+  const auto& vertices = graph.vertices();
   for (auto* parameter_block : parameter_blocks) {
     if (vertices.contains(parameter_block)) {
       ordering->push_back(parameter_block);
@@ -64,7 +63,7 @@ int ComputeStableSchurOrdering(const Program& program,
   }
   event_logger.AddEvent("Preordering");
 
-  int independent_set_size = StableIndependentSetOrdering(*graph, ordering);
+  int independent_set_size = StableIndependentSetOrdering(graph, ordering);
   event_logger.AddEvent("StableIndependentSet");
 
   // Add the excluded blocks to back of the ordering vector.
@@ -83,8 +82,8 @@ int ComputeSchurOrdering(const Program& program,
   CHECK(ordering != nullptr);
   ordering->clear();
 
-  auto graph = CreateHessianGraph(program);
-  int independent_set_size = IndependentSetOrdering(*graph, ordering);
+  Graph<ParameterBlock*> graph = CreateHessianGraph(program);
+  int independent_set_size = IndependentSetOrdering(graph, ordering);
   const std::vector<ParameterBlock*>& parameter_blocks =
       program.parameter_blocks();
 
@@ -104,39 +103,33 @@ void ComputeRecursiveIndependentSetOrdering(const Program& program,
   ordering->Clear();
   const std::vector<ParameterBlock*>& parameter_blocks =
       program.parameter_blocks();
-  auto graph = CreateHessianGraph(program);
+  Graph<ParameterBlock*> graph = CreateHessianGraph(program);
 
   int num_covered = 0;
   int round = 0;
   while (num_covered < parameter_blocks.size()) {
     std::vector<ParameterBlock*> independent_set_ordering;
     const int independent_set_size =
-        IndependentSetOrdering(*graph, &independent_set_ordering);
+        IndependentSetOrdering(graph, &independent_set_ordering);
     for (int i = 0; i < independent_set_size; ++i) {
       ParameterBlock* parameter_block = independent_set_ordering[i];
       ordering->AddElementToGroup(parameter_block->mutable_user_state(), round);
-      graph->RemoveVertex(parameter_block);
+      graph.RemoveVertex(parameter_block);
     }
     num_covered += independent_set_size;
     ++round;
   }
 }
 
-std::unique_ptr<Graph<ParameterBlock*>> CreateHessianGraph(
-    const Program& program) {
-  auto graph = std::make_unique<Graph<ParameterBlock*>>();
-  CHECK(graph != nullptr);
-  const std::vector<ParameterBlock*>& parameter_blocks =
-      program.parameter_blocks();
-  for (auto* parameter_block : parameter_blocks) {
+Graph<ParameterBlock*> CreateHessianGraph(const Program& program) {
+  Graph<ParameterBlock*> graph;
+  for (auto* parameter_block : program.parameter_blocks()) {
     if (!parameter_block->IsConstant()) {
-      graph->AddVertex(parameter_block);
+      graph.AddVertex(parameter_block);
     }
   }
 
-  const std::vector<ResidualBlock*>& residual_blocks =
-      program.residual_blocks();
-  for (auto* residual_block : residual_blocks) {
+  for (auto* residual_block : program.residual_blocks()) {
     const int num_parameter_blocks = residual_block->NumParameterBlocks();
     ParameterBlock* const* parameter_blocks =
         residual_block->parameter_blocks();
@@ -150,7 +143,7 @@ std::unique_ptr<Graph<ParameterBlock*>> CreateHessianGraph(
           continue;
         }
 
-        graph->AddEdge(parameter_blocks[j], parameter_blocks[k]);
+        graph.AddEdge(parameter_blocks[j], parameter_blocks[k]);
       }
     }
   }
@@ -158,21 +151,19 @@ std::unique_ptr<Graph<ParameterBlock*>> CreateHessianGraph(
   return graph;
 }
 
-void OrderingToGroupSizes(const ParameterBlockOrdering* ordering,
-                          std::vector<int>* group_sizes) {
-  CHECK(group_sizes != nullptr);
-  group_sizes->clear();
+std::vector<int> OrderingToGroupSizes(const ParameterBlockOrdering* ordering) {
+  std::vector<int> group_sizes;
   if (ordering == nullptr) {
-    return;
+    return group_sizes;
   }
 
-  // TODO(sameeragarwal): Investigate if this should be a set or an
-  // unordered_set.
   const std::map<int, std::set<double*>>& group_to_elements =
       ordering->group_to_elements();
-  for (const auto& g_t_e : group_to_elements) {
-    group_sizes->push_back(g_t_e.second.size());
+  group_sizes.reserve(group_to_elements.size());
+  for (const auto& [group_id, elements] : group_to_elements) {
+    group_sizes.push_back(static_cast<int>(elements.size()));
   }
+  return group_sizes;
 }
 
 }  // namespace ceres::internal

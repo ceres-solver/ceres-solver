@@ -541,10 +541,10 @@ void PreSolveSummarize(const Solver::Options& options,
                        const internal::ProblemImpl* problem,
                        Solver::Summary* summary) {
   SummarizeGivenProgram(problem->program(), summary);
-  internal::OrderingToGroupSizes(options.linear_solver_ordering.get(),
-                                 &(summary->linear_solver_ordering_given));
-  internal::OrderingToGroupSizes(options.inner_iteration_ordering.get(),
-                                 &(summary->inner_iteration_ordering_given));
+  summary->linear_solver_ordering_given =
+      internal::OrderingToGroupSizes(options.linear_solver_ordering.get());
+  summary->inner_iteration_ordering_given =
+      internal::OrderingToGroupSizes(options.inner_iteration_ordering.get());
 
   // clang-format off
   summary->dense_linear_algebra_library_type  = options.dense_linear_algebra_library_type;
@@ -574,13 +574,13 @@ void PreSolveSummarize(const Solver::Options& options,
 
 void PostSolveSummarize(const internal::PreprocessedProblem& pp,
                         Solver::Summary* summary) {
-  internal::OrderingToGroupSizes(pp.options.linear_solver_ordering.get(),
-                                 &(summary->linear_solver_ordering_used));
+  summary->linear_solver_ordering_used =
+      internal::OrderingToGroupSizes(pp.options.linear_solver_ordering.get());
   // TODO(sameeragarwal): Update the preprocessor to collapse the
   // second and higher groups into one group when nested dissection is
   // used.
-  internal::OrderingToGroupSizes(pp.options.inner_iteration_ordering.get(),
-                                 &(summary->inner_iteration_ordering_used));
+  summary->inner_iteration_ordering_used =
+      internal::OrderingToGroupSizes(pp.options.inner_iteration_ordering.get());
 
   // clang-format off
   summary->inner_iterations_used          = pp.inner_iteration_minimizer != nullptr;

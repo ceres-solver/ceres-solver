@@ -223,8 +223,8 @@ bool SetupLinearSolver(PreprocessedProblem* pp) {
   pp->linear_solver_options.context = pp->problem->context();
 
   if (IsSchurType(pp->linear_solver_options.type)) {
-    OrderingToGroupSizes(options.linear_solver_ordering.get(),
-                         &pp->linear_solver_options.elimination_groups);
+    pp->linear_solver_options.elimination_groups =
+        OrderingToGroupSizes(options.linear_solver_ordering.get());
 
     // Schur type solvers expect at least two elimination groups. If
     // there is only one elimination group, then it is guaranteed that

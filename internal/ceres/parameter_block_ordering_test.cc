@@ -30,10 +30,11 @@
 
 #include "ceres/parameter_block_ordering.h"
 
-#include <memory>
 #include <vector>
 
 #include "ceres/graph.h"
+#include "ceres/ordered_groups.h"
+#include "ceres/parameter_block.h"
 #include "ceres/problem_impl.h"
 #include "ceres/program.h"
 #include "ceres/sized_cost_function.h"
@@ -42,6 +43,7 @@
 
 namespace ceres::internal {
 
+using ::testing::ElementsAre;
 using ::testing::IsEmpty;
 using ::testing::UnorderedElementsAre;
 
@@ -81,26 +83,26 @@ TEST_F(SchurOrderingTest, NoFixed) {
   const Program& program = problem_.program();
   const std::vector<ParameterBlock*>& parameter_blocks =
       program.parameter_blocks();
-  auto graph = CreateHessianGraph(program);
+  const Graph<ParameterBlock*> graph = CreateHessianGraph(program);
 
-  EXPECT_THAT(graph->vertices(),
+  EXPECT_THAT(graph.vertices(),
               UnorderedElementsAre(parameter_blocks[0],
                                    parameter_blocks[1],
                                    parameter_blocks[2],
                                    parameter_blocks[3]));
 
-  EXPECT_THAT(graph->Neighbors(parameter_blocks[0]),
+  EXPECT_THAT(graph.Neighbors(parameter_blocks[0]),
               UnorderedElementsAre(parameter_blocks[2], parameter_blocks[3]));
 
-  EXPECT_THAT(graph->Neighbors(parameter_blocks[1]),
+  EXPECT_THAT(graph.Neighbors(parameter_blocks[1]),
               UnorderedElementsAre(parameter_blocks[2]));
 
   EXPECT_THAT(
-      graph->Neighbors(parameter_blocks[2]),
+      graph.Neighbors(parameter_blocks[2]),
       UnorderedElementsAre(
           parameter_blocks[0], parameter_blocks[1], parameter_blocks[3]));
 
-  EXPECT_THAT(graph->Neighbors(parameter_blocks[3]),
+  EXPECT_THAT(graph.Neighbors(parameter_blocks[3]),
               UnorderedElementsAre(parameter_blocks[0], parameter_blocks[2]));
 }
 
@@ -111,8 +113,8 @@ TEST_F(SchurOrderingTest, AllFixed) {
   problem_.SetParameterBlockConstant(w_);
 
   const Program& program = problem_.program();
-  auto graph = CreateHessianGraph(program);
-  EXPECT_THAT(graph->vertices(), IsEmpty());
+  const Graph<ParameterBlock*> graph = CreateHessianGraph(program);
+  EXPECT_THAT(graph.vertices(), IsEmpty());
 }
 
 TEST_F(SchurOrderingTest, OneFixed) {
@@ -121,26 +123,41 @@ TEST_F(SchurOrderingTest, OneFixed) {
   const Program& program = problem_.program();
   const std::vector<ParameterBlock*>& parameter_blocks =
       program.parameter_blocks();
-  auto graph = CreateHessianGraph(program);
+  const Graph<ParameterBlock*> graph = CreateHessianGraph(program);
 
   EXPECT_THAT(
-      graph->vertices(),
+      graph.vertices(),
       UnorderedElementsAre(
           parameter_blocks[1], parameter_blocks[2], parameter_blocks[3]));
 
-  EXPECT_THAT(graph->Neighbors(parameter_blocks[1]),
+  EXPECT_THAT(graph.Neighbors(parameter_blocks[1]),
               UnorderedElementsAre(parameter_blocks[2]));
 
-  EXPECT_THAT(graph->Neighbors(parameter_blocks[2]),
+  EXPECT_THAT(graph.Neighbors(parameter_blocks[2]),
               UnorderedElementsAre(parameter_blocks[1], parameter_blocks[3]));
 
-  EXPECT_THAT(graph->Neighbors(parameter_blocks[3]),
+  EXPECT_THAT(graph.Neighbors(parameter_blocks[3]),
               UnorderedElementsAre(parameter_blocks[2]));
 
   // The constant parameter block is at the end.
   std::vector<ParameterBlock*> ordering;
   ComputeSchurOrdering(program, &ordering);
   EXPECT_EQ(ordering.back(), parameter_blocks[0]);
+}
+
+TEST(ParameterBlockOrderingTest, OrderingToGroupSizes) {
+  EXPECT_THAT(OrderingToGroupSizes(nullptr), IsEmpty());
+
+  double a = 0.0;
+  double b = 0.0;
+  double c = 0.0;
+  ParameterBlockOrdering ordering;
+  EXPECT_THAT(OrderingToGroupSizes(&ordering), IsEmpty());
+
+  ordering.AddElementToGroup(&a, 10);
+  ordering.AddElementToGroup(&b, 2);
+  ordering.AddElementToGroup(&c, 10);
+  EXPECT_THAT(OrderingToGroupSizes(&ordering), ElementsAre(1, 2));
 }
 
 }  // namespace ceres::internal
