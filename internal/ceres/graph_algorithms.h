@@ -48,19 +48,6 @@
 namespace ceres::internal {
 
 template <typename Vertex>
-class VertexDegreeLessThan {
- public:
-  explicit VertexDegreeLessThan(const Graph<Vertex>& graph) : graph_(graph) {}
-
-  bool operator()(const Vertex& lhs, const Vertex& rhs) const {
-    return graph_.Neighbors(lhs).size() < graph_.Neighbors(rhs).size();
-  }
-
- private:
-  const Graph<Vertex>& graph_;
-};
-
-template <typename Vertex>
 struct IndependentSetPartition {
   std::vector<Vertex> independent_set;
   std::vector<Vertex> complement;
@@ -91,10 +78,17 @@ IndependentSetPartition<Vertex> IndependentSetOrdering(
   CHECK_EQ(vertex_order.size(), num_vertices)
       << "Congratulations, you found a bug in Ceres. Please report it.";
 
-  // Verify vertex_order is a duplicate-free permutation of graph.vertices()
-  // and initialize the exclusion map.
+  // Verify vertex_order is a duplicate-free permutation of graph.vertices(),
+  // initialize the exclusion map, and cache degrees once to avoid O(V log V)
+  // hash lookups during sorting.
+  struct VertexWithDegree {
+    std::size_t degree;
+    Vertex vertex;
+  };
   absl::flat_hash_map<Vertex, bool> excluded;
   excluded.reserve(num_vertices);
+  std::vector<VertexWithDegree> ordered_vertices;
+  ordered_vertices.reserve(num_vertices);
   for (const Vertex& vertex : vertex_order) {
     CHECK(vertices.contains(vertex))
         << "vertex_order contains a vertex not in graph. "
@@ -102,32 +96,34 @@ IndependentSetPartition<Vertex> IndependentSetOrdering(
     CHECK(excluded.emplace(vertex, false).second)
         << "vertex_order contains duplicate vertices. "
         << "Congratulations, you found a bug in Ceres. Please report it.";
+    ordered_vertices.push_back({graph.Neighbors(vertex).size(), vertex});
   }
 
-  std::vector<Vertex> vertex_queue(vertex_order);
-  absl::c_stable_sort(vertex_queue, VertexDegreeLessThan<Vertex>(graph));
+  // Compare only by degree so stable_sort preserves vertex_order on ties and
+  // does not require Vertex::operator<.
+  absl::c_stable_sort(ordered_vertices,
+                      [](const VertexWithDegree& a, const VertexWithDegree& b) {
+                        return a.degree < b.degree;
+                      });
 
   // Walk vertices in sorted order: include each non-excluded vertex and mark
   // its neighbors excluded; excluded vertices go directly into complement.
   IndependentSetPartition<Vertex> result;
-  for (const Vertex& vertex : vertex_queue) {
-    if (excluded[vertex]) {
-      result.complement.push_back(vertex);
+  for (const VertexWithDegree& entry : ordered_vertices) {
+    if (excluded[entry.vertex]) {
+      result.complement.push_back(entry.vertex);
       continue;
     }
 
-    result.independent_set.push_back(vertex);
-    for (const Vertex& neighbor : graph.Neighbors(vertex)) {
-      CHECK(!(neighbor == vertex))
+    result.independent_set.push_back(entry.vertex);
+    for (const Vertex& neighbor : graph.Neighbors(entry.vertex)) {
+      CHECK(!(neighbor == entry.vertex))
           << "Self-loops are not supported. "
           << "Congratulations, you found a bug in Ceres. Please report it.";
       excluded[neighbor] = true;
     }
   }
 
-  CHECK_EQ(result.independent_set.size() + result.complement.size(),
-           num_vertices)
-      << "Congratulations, you found a bug in Ceres. Please report it.";
   return result;
 }
 
