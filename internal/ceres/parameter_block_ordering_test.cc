@@ -30,8 +30,10 @@
 
 #include "ceres/parameter_block_ordering.h"
 
+#include <ostream>
 #include <vector>
 
+#include "absl/strings/str_format.h"
 #include "ceres/graph.h"
 #include "ceres/ordered_groups.h"
 #include "ceres/parameter_block.h"
@@ -43,9 +45,41 @@
 
 namespace ceres::internal {
 
+void PrintTo(const SchurOrdering& ordering, std::ostream* os) {
+  *os << "{independent_set_size: " << ordering.independent_set_size
+      << ", parameter_blocks: "
+      << ::testing::PrintToString(ordering.parameter_blocks) << "}";
+}
+
+namespace {
+
 using ::testing::ElementsAre;
+using ::testing::ElementsAreArray;
+using ::testing::ExplainMatchResult;
 using ::testing::IsEmpty;
+using ::testing::StringMatchResultListener;
 using ::testing::UnorderedElementsAre;
+
+MATCHER_P2(SchurOrderingIs, independent_set_size_matcher, blocks_matcher, "") {
+  bool ok = true;
+  StringMatchResultListener size_listener;
+  if (!ExplainMatchResult(independent_set_size_matcher,
+                          arg.independent_set_size,
+                          &size_listener)) {
+    *result_listener << "independent_set_size " << size_listener.str();
+    ok = false;
+  }
+  StringMatchResultListener blocks_listener;
+  if (!ExplainMatchResult(
+          blocks_matcher, arg.parameter_blocks, &blocks_listener)) {
+    if (!ok) {
+      *result_listener << "; ";
+    }
+    *result_listener << "parameter_blocks " << blocks_listener.str();
+    ok = false;
+  }
+  return ok;
+}
 
 template <int M, int... Ns>
 class DummyCostFunction : public SizedCostFunction<M, Ns...> {
@@ -56,7 +90,7 @@ class DummyCostFunction : public SizedCostFunction<M, Ns...> {
   }
 };
 
-class SchurOrderingTest : public ::testing::Test {
+class FourBlockProblemTest : public ::testing::Test {
  protected:
   void SetUp() final {
     // The explicit calls to AddParameterBlock are necessary because
@@ -79,7 +113,10 @@ class SchurOrderingTest : public ::testing::Test {
   double x_[3], y_[4], z_[5], w_[6];
 };
 
-TEST_F(SchurOrderingTest, NoFixed) {
+class CreateHessianGraphTest : public FourBlockProblemTest {};
+class ComputeSchurOrderingTest : public FourBlockProblemTest {};
+
+TEST_F(CreateHessianGraphTest, NoFixed) {
   const Program& program = problem_.program();
   const std::vector<ParameterBlock*>& parameter_blocks =
       program.parameter_blocks();
@@ -90,34 +127,29 @@ TEST_F(SchurOrderingTest, NoFixed) {
                                    parameter_blocks[1],
                                    parameter_blocks[2],
                                    parameter_blocks[3]));
-
   EXPECT_THAT(graph.Neighbors(parameter_blocks[0]),
               UnorderedElementsAre(parameter_blocks[2], parameter_blocks[3]));
-
   EXPECT_THAT(graph.Neighbors(parameter_blocks[1]),
               UnorderedElementsAre(parameter_blocks[2]));
-
   EXPECT_THAT(
       graph.Neighbors(parameter_blocks[2]),
       UnorderedElementsAre(
           parameter_blocks[0], parameter_blocks[1], parameter_blocks[3]));
-
   EXPECT_THAT(graph.Neighbors(parameter_blocks[3]),
               UnorderedElementsAre(parameter_blocks[0], parameter_blocks[2]));
 }
 
-TEST_F(SchurOrderingTest, AllFixed) {
+TEST_F(CreateHessianGraphTest, AllFixed) {
   problem_.SetParameterBlockConstant(x_);
   problem_.SetParameterBlockConstant(y_);
   problem_.SetParameterBlockConstant(z_);
   problem_.SetParameterBlockConstant(w_);
 
-  const Program& program = problem_.program();
-  const Graph<ParameterBlock*> graph = CreateHessianGraph(program);
+  const Graph<ParameterBlock*> graph = CreateHessianGraph(problem_.program());
   EXPECT_THAT(graph.vertices(), IsEmpty());
 }
 
-TEST_F(SchurOrderingTest, OneFixed) {
+TEST_F(CreateHessianGraphTest, OneFixed) {
   problem_.SetParameterBlockConstant(x_);
 
   const Program& program = problem_.program();
@@ -129,20 +161,102 @@ TEST_F(SchurOrderingTest, OneFixed) {
       graph.vertices(),
       UnorderedElementsAre(
           parameter_blocks[1], parameter_blocks[2], parameter_blocks[3]));
-
   EXPECT_THAT(graph.Neighbors(parameter_blocks[1]),
               UnorderedElementsAre(parameter_blocks[2]));
-
   EXPECT_THAT(graph.Neighbors(parameter_blocks[2]),
               UnorderedElementsAre(parameter_blocks[1], parameter_blocks[3]));
-
   EXPECT_THAT(graph.Neighbors(parameter_blocks[3]),
               UnorderedElementsAre(parameter_blocks[2]));
+}
 
-  // The constant parameter block is at the end.
-  std::vector<ParameterBlock*> ordering;
-  ComputeSchurOrdering(program, &ordering);
-  EXPECT_EQ(ordering.back(), parameter_blocks[0]);
+TEST_F(ComputeSchurOrderingTest, NoFixed) {
+  const Program& program = problem_.program();
+  const std::vector<ParameterBlock*>& parameter_blocks =
+      program.parameter_blocks();
+
+  // Degrees: y (1), x (2), w (2), z (3). Independent set gets y then x (first
+  // of the degree-2 pair in program order); complement gets w then z.
+  EXPECT_THAT(ComputeSchurOrdering(program),
+              SchurOrderingIs(2,
+                              ElementsAre(parameter_blocks[1],
+                                          parameter_blocks[0],
+                                          parameter_blocks[3],
+                                          parameter_blocks[2])));
+}
+
+TEST_F(ComputeSchurOrderingTest, AllFixed) {
+  problem_.SetParameterBlockConstant(x_);
+  problem_.SetParameterBlockConstant(y_);
+  problem_.SetParameterBlockConstant(z_);
+  problem_.SetParameterBlockConstant(w_);
+
+  const Program& program = problem_.program();
+  EXPECT_THAT(ComputeSchurOrdering(program),
+              SchurOrderingIs(0, ElementsAreArray(program.parameter_blocks())));
+}
+
+TEST_F(ComputeSchurOrderingTest, OneFixed) {
+  problem_.SetParameterBlockConstant(x_);
+
+  const Program& program = problem_.program();
+  const std::vector<ParameterBlock*>& parameter_blocks =
+      program.parameter_blocks();
+
+  // Active graph is the path y - z - w; constant block x is placed at the end.
+  EXPECT_THAT(ComputeSchurOrdering(program),
+              SchurOrderingIs(2,
+                              ElementsAre(parameter_blocks[1],
+                                          parameter_blocks[3],
+                                          parameter_blocks[2],
+                                          parameter_blocks[0])));
+}
+
+TEST_F(ComputeSchurOrderingTest, MultipleConstantBlocksPreserveProgramOrder) {
+  problem_.SetParameterBlockConstant(x_);
+  problem_.SetParameterBlockConstant(z_);
+
+  const Program& program = problem_.program();
+  const std::vector<ParameterBlock*>& parameter_blocks =
+      program.parameter_blocks();
+
+  // Active blocks y and w have no edges (both in independent set, empty
+  // complement); constant blocks x and z follow in program order.
+  EXPECT_THAT(ComputeSchurOrdering(program),
+              SchurOrderingIs(2,
+                              ElementsAre(parameter_blocks[1],
+                                          parameter_blocks[3],
+                                          parameter_blocks[0],
+                                          parameter_blocks[2])));
+}
+
+TEST(ComputeSchurOrdering, EmptyProgram) {
+  ProblemImpl problem;
+  EXPECT_THAT(ComputeSchurOrdering(problem.program()),
+              SchurOrderingIs(0, IsEmpty()));
+}
+
+TEST(ComputeSchurOrdering, BreaksTiesByProgramOrder) {
+  // Complete graph on 3 blocks: all vertices have degree 2, so the ordering
+  // must follow the order parameter blocks were added to the problem
+  // regardless of memory addresses.
+  double blocks[3] = {0.0, 0.0, 0.0};
+  for (int first : {0, 2}) {
+    SCOPED_TRACE(absl::StrFormat("first=%d", first));
+    ProblemImpl problem;
+    problem.AddParameterBlock(&blocks[first], 1);
+    problem.AddParameterBlock(&blocks[1], 1);
+    problem.AddParameterBlock(&blocks[2 - first], 1);
+    problem.AddResidualBlock(new DummyCostFunction<1, 1, 1, 1>,
+                             nullptr,
+                             &blocks[0],
+                             &blocks[1],
+                             &blocks[2]);
+
+    const Program& program = problem.program();
+    EXPECT_THAT(
+        ComputeSchurOrdering(program),
+        SchurOrderingIs(1, ElementsAreArray(program.parameter_blocks())));
+  }
 }
 
 TEST(ParameterBlockOrderingTest, OrderingToGroupSizes) {
@@ -160,4 +274,5 @@ TEST(ParameterBlockOrderingTest, OrderingToGroupSizes) {
   EXPECT_THAT(OrderingToGroupSizes(&ordering), ElementsAre(1, 2));
 }
 
+}  // namespace
 }  // namespace ceres::internal

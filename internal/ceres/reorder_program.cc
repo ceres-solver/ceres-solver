@@ -396,24 +396,20 @@ static absl::StatusOr<ReorderProgramResult> ReorderProgramForSchur(
     // parameter block ordering as it sees fit. For Schur type solvers,
     // this means that the user wishes for Ceres to identify the
     // e_blocks, which we do by computing a maximal independent set.
-    std::vector<ParameterBlock*> schur_ordering;
-    const int size_of_first_elimination_group =
-        ComputeStableSchurOrdering(*program, &schur_ordering);
-
-    CHECK_EQ(schur_ordering.size(), program->NumParameterBlocks())
-        << "Congratulations, you found a Ceres bug! Please report this error "
-        << "to the developers.";
+    SchurOrdering schur_ordering = ComputeSchurOrdering(*program);
 
     // Update the parameter_block_ordering object.
-    for (int i = 0; i < schur_ordering.size(); ++i) {
-      double* parameter_block = schur_ordering[i]->mutable_user_state();
-      const int group_id = (i < size_of_first_elimination_group) ? 0 : 1;
+    for (int i = 0; i < schur_ordering.parameter_blocks.size(); ++i) {
+      double* parameter_block =
+          schur_ordering.parameter_blocks[i]->mutable_user_state();
+      const int group_id = (i < schur_ordering.independent_set_size) ? 0 : 1;
       parameter_block_ordering->AddElementToGroup(parameter_block, group_id);
     }
 
     // We could call ApplyOrdering but this is cheaper and
     // simpler.
-    std::swap(*program->mutable_parameter_blocks(), schur_ordering);
+    std::swap(*program->mutable_parameter_blocks(),
+              schur_ordering.parameter_blocks);
     program->SetParameterOffsetsAndIndex();
   } else {
     // The user provided an ordering with more than one elimination

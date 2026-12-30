@@ -46,75 +46,46 @@
 
 namespace ceres::internal {
 
-int ComputeStableSchurOrdering(const Program& program,
-                               std::vector<ParameterBlock*>* ordering) {
-  CHECK(ordering != nullptr);
-  ordering->clear();
-  EventLogger event_logger("ComputeStableSchurOrdering");
+SchurOrdering ComputeSchurOrdering(const Program& program) {
+  EventLogger event_logger("ComputeSchurOrdering");
   Graph<ParameterBlock*> graph = CreateHessianGraph(program);
   event_logger.AddEvent("CreateHessianGraph");
 
+  // CreateHessianGraph inserts every non-constant parameter block as a vertex,
+  // so partitioning parameter_blocks by IsConstant() preserves program order
+  // for tie-breaking and constant blocks without probing graph.vertices().
   const std::vector<ParameterBlock*>& parameter_blocks =
       program.parameter_blocks();
-  const auto& vertices = graph.vertices();
-  std::vector<ParameterBlock*> vertex_order;
-  vertex_order.reserve(vertices.size());
-  for (auto* parameter_block : parameter_blocks) {
-    if (vertices.contains(parameter_block)) {
-      vertex_order.push_back(parameter_block);
+  std::vector<ParameterBlock*> active_blocks;
+  active_blocks.reserve(graph.vertices().size());
+  std::vector<ParameterBlock*> constant_blocks;
+  for (ParameterBlock* parameter_block : parameter_blocks) {
+    if (parameter_block->IsConstant()) {
+      constant_blocks.push_back(parameter_block);
+    } else {
+      active_blocks.push_back(parameter_block);
     }
   }
   event_logger.AddEvent("Preordering");
 
   IndependentSetPartition<ParameterBlock*> partition =
-      IndependentSetOrdering(graph, vertex_order);
-  const int independent_set_size =
+      IndependentSetOrdering(graph, active_blocks);
+  SchurOrdering result;
+  result.independent_set_size =
       static_cast<int>(partition.independent_set.size());
-  *ordering = std::move(partition.independent_set);
-  ordering->reserve(parameter_blocks.size());
-  ordering->insert(ordering->end(),
-                   partition.complement.begin(),
-                   partition.complement.end());
-  event_logger.AddEvent("StableIndependentSet");
+  result.parameter_blocks = std::move(partition.independent_set);
+  result.parameter_blocks.reserve(parameter_blocks.size());
+  result.parameter_blocks.insert(result.parameter_blocks.end(),
+                                 partition.complement.begin(),
+                                 partition.complement.end());
+  event_logger.AddEvent("IndependentSet");
 
-  // Add the excluded blocks to back of the ordering vector.
-  for (auto* parameter_block : parameter_blocks) {
-    if (parameter_block->IsConstant()) {
-      ordering->push_back(parameter_block);
-    }
-  }
+  result.parameter_blocks.insert(result.parameter_blocks.end(),
+                                 constant_blocks.begin(),
+                                 constant_blocks.end());
   event_logger.AddEvent("ConstantParameterBlocks");
 
-  return independent_set_size;
-}
-
-int ComputeSchurOrdering(const Program& program,
-                         std::vector<ParameterBlock*>* ordering) {
-  CHECK(ordering != nullptr);
-  ordering->clear();
-
-  Graph<ParameterBlock*> graph = CreateHessianGraph(program);
-  std::vector<ParameterBlock*> vertex_order(graph.vertices().begin(),
-                                            graph.vertices().end());
-  IndependentSetPartition<ParameterBlock*> partition =
-      IndependentSetOrdering(graph, vertex_order);
-  const int independent_set_size =
-      static_cast<int>(partition.independent_set.size());
-  *ordering = std::move(partition.independent_set);
-  ordering->insert(ordering->end(),
-                   partition.complement.begin(),
-                   partition.complement.end());
-  const std::vector<ParameterBlock*>& parameter_blocks =
-      program.parameter_blocks();
-
-  // Add the excluded blocks to back of the ordering vector.
-  for (auto* parameter_block : parameter_blocks) {
-    if (parameter_block->IsConstant()) {
-      ordering->push_back(parameter_block);
-    }
-  }
-
-  return independent_set_size;
+  return result;
 }
 
 void ComputeRecursiveIndependentSetOrdering(const Program& program,

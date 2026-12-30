@@ -43,27 +43,23 @@ namespace ceres::internal {
 class Program;
 class ParameterBlock;
 
+struct CERES_NO_EXPORT SchurOrdering {
+  // Parameter blocks laid out as:
+  //   [independent set (e_blocks),
+  //    complement of the independent set (f_blocks),
+  //    constant blocks]
+  std::vector<ParameterBlock*> parameter_blocks;
+  // Number of leading elements in parameter_blocks belonging to the
+  // independent set (e_blocks).
+  int independent_set_size = 0;
+};
+
 // Uses an approximate independent set ordering to order the parameter
 // blocks of a problem so that it is suitable for use with Schur-
-// complement-based solvers. The output variable ordering contains an
-// ordering of the parameter blocks and the return value is size of
-// the independent set or the number of e_blocks (see
-// schur_complement_solver.h for an explanation). Constant parameters
-// are added to the end.
-//
-// The ordering vector has the structure
-//
-// ordering = [independent set,
-//             complement of the independent set,
-//             fixed blocks]
-CERES_NO_EXPORT int ComputeSchurOrdering(
-    const Program& program, std::vector<ParameterBlock*>* ordering);
-
-// Same as above, except that ties while computing the independent set
-// ordering are resolved in favour of the order in which the parameter
-// blocks occur in the program.
-CERES_NO_EXPORT int ComputeStableSchurOrdering(
-    const Program& program, std::vector<ParameterBlock*>* ordering);
+// complement-based solvers. Equal-degree ties are broken by the order in
+// which parameter blocks appear in the program. Constant parameters are
+// placed at the end.
+CERES_NO_EXPORT SchurOrdering ComputeSchurOrdering(const Program& program);
 
 // Use an approximate independent set ordering to decompose the
 // parameter blocks of a problem in a sequence of independent
