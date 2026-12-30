@@ -270,8 +270,8 @@ bool CoordinateDescentMinimizer::IsOrderingValid(
 // points.
 std::shared_ptr<ParameterBlockOrdering>
 CoordinateDescentMinimizer::CreateOrdering(const Program& program) {
-  auto ordering = std::make_shared<ParameterBlockOrdering>();
-  ComputeRecursiveIndependentSetOrdering(program, ordering.get());
+  auto ordering = std::make_shared<ParameterBlockOrdering>(
+      ComputeRecursiveIndependentSetOrdering(program));
   ordering->Reverse();
   return ordering;
 }

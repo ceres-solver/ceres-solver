@@ -30,12 +30,12 @@
 
 #include "ceres/parameter_block_ordering.h"
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <utility>
 #include <vector>
 
-#include "absl/log/check.h"
 #include "ceres/event_logger.h"
 #include "ceres/graph.h"
 #include "ceres/graph_algorithms.h"
@@ -88,28 +88,42 @@ SchurOrdering ComputeSchurOrdering(const Program& program) {
   return result;
 }
 
-void ComputeRecursiveIndependentSetOrdering(const Program& program,
-                                            ParameterBlockOrdering* ordering) {
-  CHECK(ordering != nullptr);
-  ordering->Clear();
-  const std::vector<ParameterBlock*>& parameter_blocks =
-      program.parameter_blocks();
+ParameterBlockOrdering ComputeRecursiveIndependentSetOrdering(
+    const Program& program) {
+  ParameterBlockOrdering ordering;
   Graph<ParameterBlock*> graph = CreateHessianGraph(program);
 
-  int num_covered = 0;
+  // Seed the tie-breaking order with non-constant blocks in program order (the
+  // exact vertex set of graph).
+  std::vector<ParameterBlock*> remaining;
+  remaining.reserve(graph.vertices().size());
+  for (ParameterBlock* parameter_block : program.parameter_blocks()) {
+    if (!parameter_block->IsConstant()) {
+      remaining.push_back(parameter_block);
+    }
+  }
+
   int round = 0;
-  while (num_covered < parameter_blocks.size()) {
-    std::vector<ParameterBlock*> vertex_order(graph.vertices().begin(),
-                                              graph.vertices().end());
+  while (!remaining.empty()) {
     IndependentSetPartition<ParameterBlock*> partition =
-        IndependentSetOrdering(graph, vertex_order);
+        IndependentSetOrdering(graph, remaining);
     for (ParameterBlock* parameter_block : partition.independent_set) {
-      ordering->AddElementToGroup(parameter_block->mutable_user_state(), round);
+      ordering.AddElementToGroup(parameter_block->mutable_user_state(), round);
       graph.RemoveVertex(parameter_block);
     }
-    num_covered += static_cast<int>(partition.independent_set.size());
+    // Keep remaining in program order rather than adopting
+    // partition.complement (which is sorted by this round's degree) so
+    // equal-degree ties in later rounds still break by program order.
+    remaining.erase(
+        std::remove_if(remaining.begin(),
+                       remaining.end(),
+                       [&graph](ParameterBlock* parameter_block) {
+                         return !graph.vertices().contains(parameter_block);
+                       }),
+        remaining.end());
     ++round;
   }
+  return ordering;
 }
 
 Graph<ParameterBlock*> CreateHessianGraph(const Program& program) {

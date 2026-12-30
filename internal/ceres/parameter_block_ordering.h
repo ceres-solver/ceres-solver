@@ -61,12 +61,11 @@ struct CERES_NO_EXPORT SchurOrdering {
 // placed at the end.
 CERES_NO_EXPORT SchurOrdering ComputeSchurOrdering(const Program& program);
 
-// Use an approximate independent set ordering to decompose the
-// parameter blocks of a problem in a sequence of independent
-// sets. The ordering covers all the non-constant parameter blocks in
-// the program.
-CERES_NO_EXPORT void ComputeRecursiveIndependentSetOrdering(
-    const Program& program, ParameterBlockOrdering* ordering);
+// Uses an approximate independent set ordering to decompose the non-constant
+// parameter blocks of a problem into a sequence of independent sets (groups
+// 0, 1, ...), breaking equal-degree ties by program order.
+CERES_NO_EXPORT ParameterBlockOrdering
+ComputeRecursiveIndependentSetOrdering(const Program& program);
 
 // Builds a graph on the parameter blocks of a Problem, whose
 // structure reflects the sparsity structure of the Hessian. Each
