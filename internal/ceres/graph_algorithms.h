@@ -34,6 +34,7 @@
 #define CERES_INTERNAL_GRAPH_ALGORITHMS_H_
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -43,27 +44,8 @@
 #include "absl/container/flat_hash_set.h"
 #include "absl/log/check.h"
 #include "ceres/graph.h"
-#include "ceres/internal/export.h"
 
 namespace ceres::internal {
-
-// Compare two vertices of a graph by their degrees, if the degrees
-// are equal then order them by their ids.
-template <typename Vertex>
-class CERES_NO_EXPORT VertexTotalOrdering {
- public:
-  explicit VertexTotalOrdering(const Graph<Vertex>& graph) : graph_(graph) {}
-
-  bool operator()(const Vertex& lhs, const Vertex& rhs) const {
-    if (graph_.Neighbors(lhs).size() == graph_.Neighbors(rhs).size()) {
-      return lhs < rhs;
-    }
-    return graph_.Neighbors(lhs).size() < graph_.Neighbors(rhs).size();
-  }
-
- private:
-  const Graph<Vertex>& graph_;
-};
 
 template <typename Vertex>
 class VertexDegreeLessThan {
@@ -78,146 +60,75 @@ class VertexDegreeLessThan {
   const Graph<Vertex>& graph_;
 };
 
-// Order the vertices of a graph using its (approximately) largest
-// independent set, where an independent set of a graph is a set of
-// vertices that have no edges connecting them. The maximum
-// independent set problem is NP-Hard, but there are effective
-// approximation algorithms available. The implementation here uses a
-// breadth first search that explores the vertices in order of
-// increasing degree. The same idea is used by Saad & Li in "MIQR: A
-// multilevel incomplete QR preconditioner for large sparse
-// least-squares problems", SIMAX, 2007.
-//
-// Given a undirected graph G(V,E), the algorithm is a greedy BFS
-// search where the vertices are explored in increasing order of their
-// degree. The output vector ordering contains elements of S in
-// increasing order of their degree, followed by elements of V - S in
-// increasing order of degree. The return value of the function is the
-// cardinality of S.
 template <typename Vertex>
-int IndependentSetOrdering(const Graph<Vertex>& graph,
-                           std::vector<Vertex>* ordering) {
-  const absl::flat_hash_set<Vertex>& vertices = graph.vertices();
-  const int num_vertices = vertices.size();
+struct IndependentSetPartition {
+  std::vector<Vertex> independent_set;
+  std::vector<Vertex> complement;
+};
 
-  CHECK(ordering != nullptr);
-  ordering->clear();
-  ordering->reserve(num_vertices);
-
-  // Colors for labeling the graph during the BFS.
-  const char kWhite = 0;
-  const char kGrey = 1;
-  const char kBlack = 2;
-
-  // Mark all vertices white.
-  absl::flat_hash_map<Vertex, char> vertex_color;
-  vertex_color.reserve(num_vertices);
-  std::vector<Vertex> vertex_queue;
-  vertex_queue.reserve(num_vertices);
-  for (const Vertex& vertex : vertices) {
-    vertex_color[vertex] = kWhite;
-    vertex_queue.push_back(vertex);
-  }
-
-  absl::c_sort(vertex_queue, VertexTotalOrdering<Vertex>(graph));
-
-  // Iterate over vertex_queue. Pick the first white vertex, add it
-  // to the independent set. Mark it black and its neighbors grey.
-  for (const Vertex& vertex : vertex_queue) {
-    if (vertex_color[vertex] != kWhite) {
-      continue;
-    }
-
-    ordering->push_back(vertex);
-    vertex_color[vertex] = kBlack;
-    const absl::flat_hash_set<Vertex>& neighbors = graph.Neighbors(vertex);
-    for (const Vertex& neighbor : neighbors) {
-      vertex_color[neighbor] = kGrey;
-    }
-  }
-
-  int independent_set_size = ordering->size();
-
-  // Iterate over the vertices and add all the grey vertices to the
-  // ordering. At this stage there should only be black or grey
-  // vertices in the graph.
-  for (const Vertex& vertex : vertex_queue) {
-    DCHECK(vertex_color[vertex] != kWhite);
-    if (vertex_color[vertex] != kBlack) {
-      ordering->push_back(vertex);
-    }
-  }
-
-  CHECK_EQ(ordering->size(), num_vertices);
-  return independent_set_size;
-}
-
-// Same as above with one important difference. The ordering parameter
-// is an input/output parameter which carries an initial ordering of
-// the vertices of the graph. The greedy independent set algorithm
-// starts by sorting the vertices in increasing order of their
-// degree. The input ordering is used to stabilize this sort, i.e., if
-// two vertices have the same degree then they are ordered in the same
-// order in which they occur in "ordering".
+// Partition the vertices of a simple undirected graph G(V, E) (no self-loops)
+// into a maximal independent set S and its complement V - S. The maximum
+// independent set problem is NP-Hard; this greedy algorithm explores vertices
+// in order of increasing degree (the same strategy used by Saad & Li, "MIQR: A
+// multilevel incomplete QR preconditioner for large sparse least-squares
+// problems", SIMAX, 2007).
 //
-// This is useful in eliminating non-determinism from the Schur
-// ordering algorithm over all.
+// Preconditions:
+// - G contains no self-loops.
+// - vertex_order contains every vertex of G exactly once (a permutation of
+//   graph.vertices()).
+//
+// Equal-degree ties are broken by the order in which vertices appear in
+// vertex_order, avoiding non-determinism from hash iteration or
+// pointer-address comparisons. Both independent_set (S) and complement (V - S)
+// are returned in non-decreasing order of vertex degree, with equal-degree
+// ties preserving their relative order in vertex_order.
 template <typename Vertex>
-int StableIndependentSetOrdering(const Graph<Vertex>& graph,
-                                 std::vector<Vertex>* ordering) {
-  CHECK(ordering != nullptr);
+IndependentSetPartition<Vertex> IndependentSetOrdering(
+    const Graph<Vertex>& graph, const std::vector<Vertex>& vertex_order) {
   const absl::flat_hash_set<Vertex>& vertices = graph.vertices();
-  const int num_vertices = vertices.size();
-  CHECK_EQ(vertices.size(), ordering->size());
+  const std::size_t num_vertices = vertices.size();
+  CHECK_EQ(vertex_order.size(), num_vertices)
+      << "Congratulations, you found a bug in Ceres. Please report it.";
 
-  // Colors for labeling the graph during the BFS.
-  const char kWhite = 0;
-  const char kGrey = 1;
-  const char kBlack = 2;
+  // Verify vertex_order is a duplicate-free permutation of graph.vertices()
+  // and initialize the exclusion map.
+  absl::flat_hash_map<Vertex, bool> excluded;
+  excluded.reserve(num_vertices);
+  for (const Vertex& vertex : vertex_order) {
+    CHECK(vertices.contains(vertex))
+        << "vertex_order contains a vertex not in graph. "
+        << "Congratulations, you found a bug in Ceres. Please report it.";
+    CHECK(excluded.emplace(vertex, false).second)
+        << "vertex_order contains duplicate vertices. "
+        << "Congratulations, you found a bug in Ceres. Please report it.";
+  }
 
-  std::vector<Vertex> vertex_queue(*ordering);
-
+  std::vector<Vertex> vertex_queue(vertex_order);
   absl::c_stable_sort(vertex_queue, VertexDegreeLessThan<Vertex>(graph));
 
-  // Mark all vertices white.
-  absl::flat_hash_map<Vertex, char> vertex_color;
-  vertex_color.reserve(num_vertices);
-  for (const Vertex& vertex : vertices) {
-    vertex_color[vertex] = kWhite;
-  }
-
-  ordering->clear();
-  ordering->reserve(num_vertices);
-  // Iterate over vertex_queue. Pick the first white vertex, add it
-  // to the independent set. Mark it black and its neighbors grey.
-  for (int i = 0; i < vertex_queue.size(); ++i) {
-    const Vertex& vertex = vertex_queue[i];
-    if (vertex_color[vertex] != kWhite) {
+  // Walk vertices in sorted order: include each non-excluded vertex and mark
+  // its neighbors excluded; excluded vertices go directly into complement.
+  IndependentSetPartition<Vertex> result;
+  for (const Vertex& vertex : vertex_queue) {
+    if (excluded[vertex]) {
+      result.complement.push_back(vertex);
       continue;
     }
 
-    ordering->push_back(vertex);
-    vertex_color[vertex] = kBlack;
-    const absl::flat_hash_set<Vertex>& neighbors = graph.Neighbors(vertex);
-    for (const Vertex& neighbor : neighbors) {
-      vertex_color[neighbor] = kGrey;
+    result.independent_set.push_back(vertex);
+    for (const Vertex& neighbor : graph.Neighbors(vertex)) {
+      CHECK(!(neighbor == vertex))
+          << "Self-loops are not supported. "
+          << "Congratulations, you found a bug in Ceres. Please report it.";
+      excluded[neighbor] = true;
     }
   }
 
-  int independent_set_size = ordering->size();
-
-  // Iterate over the vertices and add all the grey vertices to the
-  // ordering. At this stage there should only be black or grey
-  // vertices in the graph.
-  for (const Vertex& vertex : vertex_queue) {
-    DCHECK(vertex_color[vertex] != kWhite);
-    if (vertex_color[vertex] != kBlack) {
-      ordering->push_back(vertex);
-    }
-  }
-
-  CHECK_EQ(ordering->size(), num_vertices);
-  return independent_set_size;
+  CHECK_EQ(result.independent_set.size() + result.complement.size(),
+           num_vertices)
+      << "Congratulations, you found a bug in Ceres. Please report it.";
+  return result;
 }
 
 // Find the connected component for a vertex implemented using the

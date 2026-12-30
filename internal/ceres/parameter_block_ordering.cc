@@ -32,6 +32,7 @@
 
 #include <map>
 #include <set>
+#include <utility>
 #include <vector>
 
 #include "absl/log/check.h"
@@ -56,14 +57,24 @@ int ComputeStableSchurOrdering(const Program& program,
   const std::vector<ParameterBlock*>& parameter_blocks =
       program.parameter_blocks();
   const auto& vertices = graph.vertices();
+  std::vector<ParameterBlock*> vertex_order;
+  vertex_order.reserve(vertices.size());
   for (auto* parameter_block : parameter_blocks) {
     if (vertices.contains(parameter_block)) {
-      ordering->push_back(parameter_block);
+      vertex_order.push_back(parameter_block);
     }
   }
   event_logger.AddEvent("Preordering");
 
-  int independent_set_size = StableIndependentSetOrdering(graph, ordering);
+  IndependentSetPartition<ParameterBlock*> partition =
+      IndependentSetOrdering(graph, vertex_order);
+  const int independent_set_size =
+      static_cast<int>(partition.independent_set.size());
+  *ordering = std::move(partition.independent_set);
+  ordering->reserve(parameter_blocks.size());
+  ordering->insert(ordering->end(),
+                   partition.complement.begin(),
+                   partition.complement.end());
   event_logger.AddEvent("StableIndependentSet");
 
   // Add the excluded blocks to back of the ordering vector.
@@ -83,7 +94,16 @@ int ComputeSchurOrdering(const Program& program,
   ordering->clear();
 
   Graph<ParameterBlock*> graph = CreateHessianGraph(program);
-  int independent_set_size = IndependentSetOrdering(graph, ordering);
+  std::vector<ParameterBlock*> vertex_order(graph.vertices().begin(),
+                                            graph.vertices().end());
+  IndependentSetPartition<ParameterBlock*> partition =
+      IndependentSetOrdering(graph, vertex_order);
+  const int independent_set_size =
+      static_cast<int>(partition.independent_set.size());
+  *ordering = std::move(partition.independent_set);
+  ordering->insert(ordering->end(),
+                   partition.complement.begin(),
+                   partition.complement.end());
   const std::vector<ParameterBlock*>& parameter_blocks =
       program.parameter_blocks();
 
@@ -108,15 +128,15 @@ void ComputeRecursiveIndependentSetOrdering(const Program& program,
   int num_covered = 0;
   int round = 0;
   while (num_covered < parameter_blocks.size()) {
-    std::vector<ParameterBlock*> independent_set_ordering;
-    const int independent_set_size =
-        IndependentSetOrdering(graph, &independent_set_ordering);
-    for (int i = 0; i < independent_set_size; ++i) {
-      ParameterBlock* parameter_block = independent_set_ordering[i];
+    std::vector<ParameterBlock*> vertex_order(graph.vertices().begin(),
+                                              graph.vertices().end());
+    IndependentSetPartition<ParameterBlock*> partition =
+        IndependentSetOrdering(graph, vertex_order);
+    for (ParameterBlock* parameter_block : partition.independent_set) {
       ordering->AddElementToGroup(parameter_block->mutable_user_state(), round);
       graph.RemoveVertex(parameter_block);
     }
-    num_covered += independent_set_size;
+    num_covered += static_cast<int>(partition.independent_set.size());
     ++round;
   }
 }
