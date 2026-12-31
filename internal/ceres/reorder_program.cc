@@ -33,7 +33,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <map>
-#include <memory>
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
@@ -59,7 +58,6 @@
 #include "ceres/program.h"
 #include "ceres/residual_block.h"
 #include "ceres/suitesparse.h"
-#include "ceres/triplet_sparse_matrix.h"
 #include "ceres/types.h"
 
 namespace ceres::internal {
@@ -71,26 +69,6 @@ namespace {
 bool SupportsGroupConstraints(const ReorderProgramOptions& options) {
   return options.sparse_linear_algebra_library_type == SUITE_SPARSE &&
          options.ordering_type == OrderingType::AMD;
-}
-
-Eigen::SparseMatrix<int> CreateBlockJacobian(
-    const TripletSparseMatrix& block_jacobian_transpose) {
-  using SparseMatrix = Eigen::SparseMatrix<int>;
-  using Triplet = Eigen::Triplet<int>;
-
-  const int* rows = block_jacobian_transpose.rows();
-  const int* cols = block_jacobian_transpose.cols();
-  int num_nonzeros = block_jacobian_transpose.num_nonzeros();
-  std::vector<Triplet> triplets;
-  triplets.reserve(num_nonzeros);
-  for (int i = 0; i < num_nonzeros; ++i) {
-    triplets.emplace_back(cols[i], rows[i], 1);
-  }
-
-  SparseMatrix block_jacobian(block_jacobian_transpose.num_cols(),
-                              block_jacobian_transpose.num_rows());
-  block_jacobian.setFromTriplets(triplets.begin(), triplets.end());
-  return block_jacobian;
 }
 
 // Permutes program->parameter_blocks()[start_index:] in place according to
@@ -260,31 +238,16 @@ static absl::Status ReorderSchurComplementColumns(
     const ParameterBlockOrdering& parameter_block_ordering,
     const int size_of_first_elimination_group,
     Program* program) {
-  std::unique_ptr<TripletSparseMatrix> tsm_block_jacobian_transpose(
-      program->CreateJacobianBlockSparsityTranspose());
-  using SparseMatrix = Eigen::SparseMatrix<int>;
-  const SparseMatrix block_jacobian =
-      CreateBlockJacobian(*tsm_block_jacobian_transpose);
-  const int num_rows = block_jacobian.rows();
-  const int num_cols = block_jacobian.cols();
-  const int num_f_blocks = num_cols - size_of_first_elimination_group;
+  const int num_f_blocks =
+      program->NumParameterBlocks() - size_of_first_elimination_group;
+  const Eigen::SparseMatrix<int> block_schur_complement =
+      CreateSchurComplementBlockSparsity(*program,
+                                         size_of_first_elimination_group);
 
-  // Vertically partition the jacobian in parameter blocks of type E
-  // and F.
-  const SparseMatrix E =
-      block_jacobian.block(0, 0, num_rows, size_of_first_elimination_group);
-  const SparseMatrix F = block_jacobian.block(
-      0, size_of_first_elimination_group, num_rows, num_f_blocks);
-
-  // Block sparsity pattern of the Schur complement. All entries are positive,
-  // so the sum of both products has the union of their sparsity patterns.
-  const SparseMatrix ef = E.transpose() * F;
-  const SparseMatrix block_schur_complement =
-      F.transpose() * F + ef.transpose() * ef;
-
+  // Group 0 is already separated out as the eliminated E-blocks, so F-blocks
+  // span multiple elimination groups only when there are at least 3 groups.
   std::vector<int> f_elimination_groups;
-  if (options.sparse_linear_algebra_library_type == SUITE_SPARSE &&
-      options.ordering_type == OrderingType::AMD &&
+  if (SupportsGroupConstraints(options) &&
       parameter_block_ordering.NumGroups() > 2) {
     f_elimination_groups = ParameterBlockGroupIds(
         absl::MakeConstSpan(program->parameter_blocks()).last(num_f_blocks),

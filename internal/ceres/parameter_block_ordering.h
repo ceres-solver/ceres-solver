@@ -78,14 +78,31 @@ CERES_NO_EXPORT Graph<ParameterBlock*> CreateHessianGraph(
 
 // Returns the binary symmetric block sparsity pattern of the Hessian J'J
 // (size num_parameter_blocks x num_parameter_blocks) over residual blocks in
-// [start_row_block, NumResidualBlocks()). Constant parameter blocks have empty
-// rows and columns.
+// [start_row_block, NumResidualBlocks()). Constant parameter blocks referenced
+// by residual blocks are ignored.
 //
 // Preconditions:
+// - program has no constant blocks in program.parameter_blocks() (as
+//   established by Program::CreateReducedProgram).
 // - Program::SetParameterOffsetsAndIndex() has been called.
 // - 0 <= start_row_block <= program.NumResidualBlocks().
 CERES_NO_EXPORT Eigen::SparseMatrix<int> CreateHessianBlockSparsity(
     const Program& program, int start_row_block);
+
+// Returns the binary symmetric block sparsity pattern of the Schur complement
+// F'F - F'E (E'E)^{-1} E'F (size num_f_blocks x num_f_blocks), where the first
+// num_e_blocks parameter blocks form an independent set (E) and the remaining
+// parameter blocks form F. Constant parameter blocks referenced by residual
+// blocks are ignored.
+//
+// Preconditions:
+// - program has no constant blocks in program.parameter_blocks() (as
+//   established by Program::CreateReducedProgram).
+// - Program::SetParameterOffsetsAndIndex() has been called.
+// - 0 <= num_e_blocks <= program.NumParameterBlocks().
+// - parameter_blocks[0, num_e_blocks) forms an independent set.
+CERES_NO_EXPORT Eigen::SparseMatrix<int> CreateSchurComplementBlockSparsity(
+    const Program& program, int num_e_blocks);
 
 // Returns the size of each non-empty group in ordering in ascending order of
 // group id, or an empty vector when ordering is nullptr.

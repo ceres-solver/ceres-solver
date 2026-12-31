@@ -217,6 +217,82 @@ Eigen::SparseMatrix<int> CreateHessianBlockSparsity(const Program& program,
   return hessian;
 }
 
+Eigen::SparseMatrix<int> CreateSchurComplementBlockSparsity(
+    const Program& program, const int num_e_blocks) {
+  const int num_parameter_blocks = program.NumParameterBlocks();
+  CHECK_GE(num_e_blocks, 0)
+      << "Congratulations, you found a bug in Ceres. Please report it.";
+  CHECK_LE(num_e_blocks, num_parameter_blocks)
+      << "Congratulations, you found a bug in Ceres. Please report it.";
+  const int num_f_blocks = num_parameter_blocks - num_e_blocks;
+
+  // Two F-blocks are coupled in the Schur complement if they share a residual
+  // directly or if both share residuals with the same E-block (eliminating an
+  // E-block connects all of its neighboring F-blocks into a clique).
+  //
+  // Build a binary matrix B with one row per F-block and one column per clique.
+  // The first num_e_blocks columns hold the F-blocks adjacent to each E-block,
+  // and each remaining column holds the F-blocks of a residual with no E-block.
+  // Entry (i, j) of B * B' is then nonzero iff F-blocks i and j appear together
+  // in some column, which is the block sparsity pattern of the Schur
+  // complement.
+  std::vector<Eigen::Triplet<int>> triplets;
+  triplets.reserve(program.NumResidualBlocks());
+  int num_cols = num_e_blocks;
+  std::vector<int> residual_f_blocks;
+  for (const ResidualBlock* residual_block : program.residual_blocks()) {
+    int e_block = -1;
+    residual_f_blocks.clear();
+    for (int j = 0; j < residual_block->NumParameterBlocks(); ++j) {
+      const ParameterBlock* pb = residual_block->parameter_blocks()[j];
+      if (pb->IsConstant()) {
+        continue;
+      }
+      const int idx = pb->index();
+      CHECK_GE(idx, 0)
+          << "Did you forget to call Program::SetParameterOffsetsAndIndex()? "
+          << "Congratulations, you found a bug in Ceres. Please report it.";
+      CHECK_LT(idx, num_parameter_blocks)
+          << "Congratulations, you found a bug in Ceres. Please report it.";
+      if (idx < num_e_blocks) {
+        CHECK_EQ(e_block, -1)
+            << "E-blocks must form an independent set. "
+            << "Congratulations, you found a bug in Ceres. Please report it.";
+        e_block = idx;
+      } else {
+        residual_f_blocks.push_back(idx - num_e_blocks);
+      }
+    }
+    // Residuals with no F-blocks contribute nothing to the Schur complement.
+    if (residual_f_blocks.empty()) {
+      continue;
+    }
+    // Merge residuals touching E-block e into column e; give each F-only
+    // residual its own trailing column.
+    const int col = (e_block >= 0) ? e_block : num_cols++;
+    for (const int f_block : residual_f_blocks) {
+      triplets.emplace_back(f_block, col, 1);
+    }
+  }
+
+  if (triplets.empty()) {
+    return Eigen::SparseMatrix<int>(num_f_blocks, num_f_blocks);
+  }
+  Eigen::SparseMatrix<int> b(num_f_blocks, num_cols);
+  b.setFromTriplets(triplets.begin(), triplets.end());
+  if (b.nonZeros() > 0) {
+    // setFromTriplets sums repeated observations; clamp to 1 so B * B' entries
+    // are bounded by num_cols and cannot overflow signed int.
+    b.coeffs().setOnes();
+  }
+
+  Eigen::SparseMatrix<int> schur_complement = b * b.transpose();
+  if (schur_complement.nonZeros() > 0) {
+    schur_complement.coeffs().setOnes();
+  }
+  return schur_complement;
+}
+
 std::vector<int> OrderingToGroupSizes(const ParameterBlockOrdering* ordering) {
   std::vector<int> group_sizes;
   if (ordering == nullptr) {

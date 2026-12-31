@@ -1291,6 +1291,33 @@ TEST_P(SchurOrderingTest, NonZeroNonContiguousGroupIds) {
   ExpectSchurResidualOrdering(*program, kNumCameras - 1, original_residuals);
 }
 
+// Repeated observations of the same (point, camera) pair must collapse to a
+// single incidence entry without changing the Schur complement sparsity pattern
+// or risking signed integer overflow.
+TEST_P(SchurOrderingTest, DeduplicatesRepeatedObservations) {
+  constexpr int kCenter = 1;
+  for (int camera = 0; camera < kNumCameras; ++camera) {
+    if (camera != kCenter) {
+      std::vector<int> repeated_cameras;
+      for (int rep = 0; rep < 20; ++rep) {
+        repeated_cameras.push_back(kCenter);
+        repeated_cameras.push_back(camera);
+      }
+      AddPoint(repeated_cameras);
+    }
+  }
+  ASSERT_NO_FATAL_FAILURE(Reorder());
+  EXPECT_EQ(parameter_blocks().back()->user_state(), &cameras_[kCenter]);
+}
+
+// Every camera observes the same point, producing a dense Schur complement.
+TEST_P(SchurOrderingTest, HandlesDenseSchurComplement) {
+  AddPoint({0, 1, 2, 3});
+  ASSERT_NO_FATAL_FAILURE(Reorder());
+  EXPECT_EQ(parameter_blocks().size(), kNumCameras + 1);
+  EXPECT_EQ(parameter_blocks().front()->user_state(), &points_.front());
+}
+
 // There is nothing to order in the Schur complement if every parameter block
 // is eliminated (0 f-blocks).
 TEST_P(SchurOrderingTest, AcceptsProblemWithoutSchurBlocks) {

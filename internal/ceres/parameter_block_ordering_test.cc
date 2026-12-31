@@ -30,7 +30,10 @@
 
 #include "ceres/parameter_block_ordering.h"
 
+#include <algorithm>
+#include <memory>
 #include <ostream>
+#include <string>
 #include <vector>
 
 #include "Eigen/SparseCore"
@@ -108,6 +111,7 @@ class DummyCostFunction : public SizedCostFunction<M, Ns...> {
   bool Evaluate(double const* const* parameters,
                 double* residuals,
                 double** jacobians) const final {
+    std::fill_n(residuals, M, 0.0);
     return true;
   }
 };
@@ -132,7 +136,10 @@ class FourBlockProblemTest : public ::testing::Test {
   }
 
   ProblemImpl problem_;
-  double x_[3], y_[4], z_[5], w_[6];
+  double x_[3] = {};
+  double y_[4] = {};
+  double z_[5] = {};
+  double w_[6] = {};
 };
 
 class CreateHessianGraphTest : public FourBlockProblemTest {};
@@ -233,32 +240,45 @@ TEST_F(CreateHessianBlockSparsityTest, StartRowBlockSlicesTrailingResiduals) {
 
 TEST_F(CreateHessianBlockSparsityTest, SkipsConstantBlocks) {
   problem_.SetParameterBlockConstant(x_);
-  Program* program = problem_.mutable_program();
-  program->SetParameterOffsetsAndIndex();
+  std::vector<double*> removed;
+  double fixed_cost = 0.0;
+  std::string error;
+  auto reduced =
+      problem_.program().CreateReducedProgram(&removed, &fixed_cost, &error);
+  ASSERT_NE(reduced, nullptr) << error;
+  ASSERT_EQ(problem_.program().parameter_blocks()[0]->index(), -1);
 
+  // Remaining parameter blocks are y_ (0), z_ (1), w_ (2). Residuals touching
+  // the removed constant block x_ still reference it with index -1.
   const Eigen::SparseMatrix<int> hessian =
-      CreateHessianBlockSparsity(*program, /*start_row_block=*/0);
-  ASSERT_EQ(hessian.rows(), 4);
-  ASSERT_EQ(hessian.cols(), 4);
+      CreateHessianBlockSparsity(*reduced, /*start_row_block=*/0);
+  ASSERT_EQ(hessian.rows(), 3);
+  ASSERT_EQ(hessian.cols(), 3);
   EXPECT_THAT(StoredValues(hessian), Each(1));
-  EXPECT_THAT(ColumnRows(hessian, 0), IsEmpty());
-  EXPECT_THAT(ColumnRows(hessian, 1), ElementsAre(1, 2));
-  EXPECT_THAT(ColumnRows(hessian, 2), ElementsAre(1, 2, 3));
-  EXPECT_THAT(ColumnRows(hessian, 3), ElementsAre(2, 3));
+  EXPECT_THAT(ColumnRows(hessian, 0), ElementsAre(0, 1));
+  EXPECT_THAT(ColumnRows(hessian, 1), ElementsAre(0, 1, 2));
+  EXPECT_THAT(ColumnRows(hessian, 2), ElementsAre(1, 2));
 }
 
-TEST_F(CreateHessianBlockSparsityTest, AllConstantBlocks) {
-  problem_.SetParameterBlockConstant(x_);
-  problem_.SetParameterBlockConstant(y_);
-  problem_.SetParameterBlockConstant(z_);
-  problem_.SetParameterBlockConstant(w_);
-  Program* program = problem_.mutable_program();
-  program->SetParameterOffsetsAndIndex();
+TEST(CreateHessianBlockSparsity, SkipsResidualWithOnlyRemovedConstantBlock) {
+  ProblemImpl problem;
+  double x[1] = {};
+  double c[1] = {};
+  problem.AddParameterBlock(x, 1);
+  problem.AddParameterBlock(c, 1);
+  problem.SetParameterBlockConstant(c);
+  problem.AddResidualBlock(new DummyCostFunction<1, 1>, nullptr, c);
+
+  Program program(problem.program());
+  ParameterBlock* constant_block = program.parameter_blocks()[1];
+  program.mutable_parameter_blocks()->pop_back();
+  program.SetParameterOffsetsAndIndex();
+  ASSERT_EQ(constant_block->index(), -1);
 
   const Eigen::SparseMatrix<int> hessian =
-      CreateHessianBlockSparsity(*program, /*start_row_block=*/0);
-  EXPECT_EQ(hessian.rows(), 4);
-  EXPECT_EQ(hessian.cols(), 4);
+      CreateHessianBlockSparsity(program, /*start_row_block=*/0);
+  EXPECT_EQ(hessian.rows(), 1);
+  EXPECT_EQ(hessian.cols(), 1);
   EXPECT_EQ(hessian.nonZeros(), 0);
 }
 
@@ -292,6 +312,198 @@ TEST_F(CreateHessianBlockSparsityDeathTest, RejectsStartRowBlockPastEnd) {
   program->SetParameterOffsetsAndIndex();
   EXPECT_DEATH_IF_SUPPORTED(
       CreateHessianBlockSparsity(*program, /*start_row_block=*/6),
+      "bug in Ceres");
+}
+
+TEST(CreateSchurComplementBlockSparsity, FillInAndFOnlyCouplings) {
+  // E-blocks: e0 (0), e1 (1); F-blocks: f0 (2), f1 (3), f2 (4), f3 (5).
+  // Residuals:
+  //   r0: (e0)     -> E-only, contributes nothing
+  //   r1: (e0, f0) and r2: (e0, f1) -> eliminating e0 couples f0 and f1
+  //   r3: (e1, f2) -> diagonal on f2 only
+  //   r4: (f2, f3) -> F-only residual couples f2 and f3
+  ProblemImpl problem;
+  double e0[1], e1[1], f0[1], f1[1], f2[1], f3[1];
+  problem.AddParameterBlock(e0, 1);
+  problem.AddParameterBlock(e1, 1);
+  problem.AddParameterBlock(f0, 1);
+  problem.AddParameterBlock(f1, 1);
+  problem.AddParameterBlock(f2, 1);
+  problem.AddParameterBlock(f3, 1);
+  problem.AddResidualBlock(new DummyCostFunction<1, 1>, nullptr, e0);
+  problem.AddResidualBlock(new DummyCostFunction<1, 1, 1>, nullptr, e0, f0);
+  problem.AddResidualBlock(new DummyCostFunction<1, 1, 1>, nullptr, e0, f1);
+  problem.AddResidualBlock(new DummyCostFunction<1, 1, 1>, nullptr, e1, f2);
+  problem.AddResidualBlock(new DummyCostFunction<1, 1, 1>, nullptr, f2, f3);
+
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  const Eigen::SparseMatrix<int> schur =
+      CreateSchurComplementBlockSparsity(*program, /*num_e_blocks=*/2);
+  ASSERT_EQ(schur.rows(), 4);
+  ASSERT_EQ(schur.cols(), 4);
+  EXPECT_THAT(StoredValues(schur), Each(1));
+  EXPECT_THAT(ColumnRows(schur, 0), ElementsAre(0, 1));
+  EXPECT_THAT(ColumnRows(schur, 1), ElementsAre(0, 1));
+  EXPECT_THAT(ColumnRows(schur, 2), ElementsAre(2, 3));
+  EXPECT_THAT(ColumnRows(schur, 3), ElementsAre(2, 3));
+}
+
+TEST(CreateSchurComplementBlockSparsity, ClampsRepeatedObservationsToBinary) {
+  ProblemImpl problem;
+  double e0[1], f0[1], f1[1];
+  problem.AddParameterBlock(e0, 1);
+  problem.AddParameterBlock(f0, 1);
+  problem.AddParameterBlock(f1, 1);
+  for (int i = 0; i < 5; ++i) {
+    problem.AddResidualBlock(new DummyCostFunction<1, 1, 1>, nullptr, e0, f0);
+  }
+  problem.AddResidualBlock(new DummyCostFunction<1, 1, 1>, nullptr, e0, f1);
+
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  const Eigen::SparseMatrix<int> schur =
+      CreateSchurComplementBlockSparsity(*program, /*num_e_blocks=*/1);
+  ASSERT_EQ(schur.rows(), 2);
+  ASSERT_EQ(schur.cols(), 2);
+  EXPECT_THAT(StoredValues(schur), Each(1));
+  EXPECT_THAT(ColumnRows(schur, 0), ElementsAre(0, 1));
+  EXPECT_THAT(ColumnRows(schur, 1), ElementsAre(0, 1));
+}
+
+TEST(CreateSchurComplementBlockSparsity, ZeroResiduals) {
+  ProblemImpl problem;
+  double e0[1], f0[1], f1[1];
+  problem.AddParameterBlock(e0, 1);
+  problem.AddParameterBlock(f0, 1);
+  problem.AddParameterBlock(f1, 1);
+
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  const Eigen::SparseMatrix<int> schur =
+      CreateSchurComplementBlockSparsity(*program, /*num_e_blocks=*/1);
+  EXPECT_EQ(schur.rows(), 2);
+  EXPECT_EQ(schur.cols(), 2);
+  EXPECT_EQ(schur.nonZeros(), 0);
+}
+
+TEST(CreateSchurComplementBlockSparsity, SkipsConstantBlocks) {
+  ProblemImpl problem;
+  double e0[1] = {};
+  double f0[1] = {};
+  double c0[1] = {};
+  problem.AddParameterBlock(e0, 1);
+  problem.AddParameterBlock(f0, 1);
+  problem.AddParameterBlock(c0, 1);
+  problem.SetParameterBlockConstant(c0);
+  problem.AddResidualBlock(
+      new DummyCostFunction<1, 1, 1, 1>, nullptr, e0, f0, c0);
+
+  std::vector<double*> removed;
+  double fixed_cost = 0.0;
+  std::string error;
+  auto reduced =
+      problem.program().CreateReducedProgram(&removed, &fixed_cost, &error);
+  ASSERT_NE(reduced, nullptr) << error;
+  ASSERT_EQ(problem.program().parameter_blocks()[2]->index(), -1);
+
+  const Eigen::SparseMatrix<int> schur =
+      CreateSchurComplementBlockSparsity(*reduced, /*num_e_blocks=*/1);
+  ASSERT_EQ(schur.rows(), 1);
+  ASSERT_EQ(schur.cols(), 1);
+  EXPECT_THAT(StoredValues(schur), Each(1));
+  EXPECT_THAT(ColumnRows(schur, 0), ElementsAre(0));
+}
+
+TEST(CreateSchurComplementBlockSparsity, ZeroAndAllEBlocks) {
+  ProblemImpl problem;
+  double a[1], b[1];
+  problem.AddParameterBlock(a, 1);
+  problem.AddParameterBlock(b, 1);
+  problem.AddResidualBlock(new DummyCostFunction<1, 1, 1>, nullptr, a, b);
+
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  const Eigen::SparseMatrix<int> no_e =
+      CreateSchurComplementBlockSparsity(*program, /*num_e_blocks=*/0);
+  ASSERT_EQ(no_e.rows(), 2);
+  ASSERT_EQ(no_e.cols(), 2);
+  EXPECT_THAT(StoredValues(no_e), Each(1));
+  EXPECT_THAT(ColumnRows(no_e, 0), ElementsAre(0, 1));
+  EXPECT_THAT(ColumnRows(no_e, 1), ElementsAre(0, 1));
+
+  ProblemImpl independent_problem;
+  double x[1], y[1];
+  independent_problem.AddParameterBlock(x, 1);
+  independent_problem.AddParameterBlock(y, 1);
+  independent_problem.AddResidualBlock(new DummyCostFunction<1, 1>, nullptr, x);
+  independent_problem.AddResidualBlock(new DummyCostFunction<1, 1>, nullptr, y);
+  Program* independent_program = independent_problem.mutable_program();
+  independent_program->SetParameterOffsetsAndIndex();
+
+  const Eigen::SparseMatrix<int> all_e = CreateSchurComplementBlockSparsity(
+      *independent_program, /*num_e_blocks=*/2);
+  EXPECT_EQ(all_e.rows(), 0);
+  EXPECT_EQ(all_e.cols(), 0);
+  EXPECT_EQ(all_e.nonZeros(), 0);
+}
+
+TEST(CreateSchurComplementBlockSparsityDeathTest,
+     RejectsNonIndependentEBlocks) {
+  ProblemImpl problem;
+  double e0[1], e1[1], f0[1];
+  problem.AddParameterBlock(e0, 1);
+  problem.AddParameterBlock(e1, 1);
+  problem.AddParameterBlock(f0, 1);
+  problem.AddResidualBlock(
+      new DummyCostFunction<1, 1, 1, 1>, nullptr, e0, e1, f0);
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  EXPECT_DEATH_IF_SUPPORTED(
+      CreateSchurComplementBlockSparsity(*program, /*num_e_blocks=*/2),
+      "independent set");
+}
+
+TEST(CreateSchurComplementBlockSparsityDeathTest, RejectsUnindexedParameters) {
+  ProblemImpl problem;
+  double e0[1], f0[1];
+  problem.AddParameterBlock(e0, 1);
+  problem.AddParameterBlock(f0, 1);
+  problem.AddResidualBlock(new DummyCostFunction<1, 1, 1>, nullptr, e0, f0);
+  Program* program = problem.mutable_program();
+  program->parameter_blocks()[0]->set_index(-1);
+
+  EXPECT_DEATH_IF_SUPPORTED(
+      CreateSchurComplementBlockSparsity(*program, /*num_e_blocks=*/1),
+      "SetParameterOffsetsAndIndex");
+}
+
+TEST(CreateSchurComplementBlockSparsityDeathTest, RejectsNegativeNumEBlocks) {
+  ProblemImpl problem;
+  double a[1];
+  problem.AddParameterBlock(a, 1);
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  EXPECT_DEATH_IF_SUPPORTED(
+      CreateSchurComplementBlockSparsity(*program, /*num_e_blocks=*/-1),
+      "bug in Ceres");
+}
+
+TEST(CreateSchurComplementBlockSparsityDeathTest, RejectsNumEBlocksPastEnd) {
+  ProblemImpl problem;
+  double a[1];
+  problem.AddParameterBlock(a, 1);
+  Program* program = problem.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  EXPECT_DEATH_IF_SUPPORTED(
+      CreateSchurComplementBlockSparsity(*program, /*num_e_blocks=*/2),
       "bug in Ceres");
 }
 
