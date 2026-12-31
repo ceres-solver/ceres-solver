@@ -453,10 +453,8 @@ static absl::Status ReorderNormalEquationsColumns(
     const ParameterBlockOrdering* parameter_block_ordering,
     const int start_row_block,
     Program* program) {
-  const Eigen::SparseMatrix<int> block_jacobian_transpose =
-      CreateBlockJacobianTranspose(*program, start_row_block);
   const Eigen::SparseMatrix<int> block_hessian =
-      block_jacobian_transpose * block_jacobian_transpose.transpose();
+      CreateHessianBlockSparsity(*program, start_row_block);
 
   std::vector<int> elimination_groups;
   if (SupportsGroupConstraints(options) &&

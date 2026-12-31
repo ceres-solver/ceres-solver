@@ -136,8 +136,8 @@ class FourBlockProblemTest : public ::testing::Test {
 };
 
 class CreateHessianGraphTest : public FourBlockProblemTest {};
-class CreateBlockJacobianTransposeTest : public FourBlockProblemTest {};
-class CreateBlockJacobianTransposeDeathTest : public FourBlockProblemTest {};
+class CreateHessianBlockSparsityTest : public FourBlockProblemTest {};
+class CreateHessianBlockSparsityDeathTest : public FourBlockProblemTest {};
 class ComputeSchurOrderingTest : public FourBlockProblemTest {};
 class ComputeRecursiveIndependentSetOrderingTest : public FourBlockProblemTest {
 };
@@ -195,88 +195,103 @@ TEST_F(CreateHessianGraphTest, OneFixed) {
               UnorderedElementsAre(parameter_blocks[2]));
 }
 
-TEST_F(CreateBlockJacobianTransposeTest, NoFixed) {
+TEST_F(CreateHessianBlockSparsityTest, NoFixed) {
   Program* program = problem_.mutable_program();
   program->SetParameterOffsetsAndIndex();
 
-  const Eigen::SparseMatrix<int> jt =
-      CreateBlockJacobianTranspose(*program, /*start_row_block=*/0);
-  ASSERT_EQ(jt.rows(), 4);
-  ASSERT_EQ(jt.cols(), 5);
-  EXPECT_THAT(StoredValues(jt), Each(1));
-  EXPECT_THAT(ColumnRows(jt, 0), ElementsAre(0));
-  EXPECT_THAT(ColumnRows(jt, 1), ElementsAre(1, 2));
-  EXPECT_THAT(ColumnRows(jt, 2), ElementsAre(0, 2));
-  EXPECT_THAT(ColumnRows(jt, 3), ElementsAre(0, 2));
-  EXPECT_THAT(ColumnRows(jt, 4), ElementsAre(0, 2, 3));
+  const Eigen::SparseMatrix<int> hessian =
+      CreateHessianBlockSparsity(*program, /*start_row_block=*/0);
+  ASSERT_EQ(hessian.rows(), 4);
+  ASSERT_EQ(hessian.cols(), 4);
+  EXPECT_THAT(StoredValues(hessian), Each(1));
+  EXPECT_THAT(ColumnRows(hessian, 0), ElementsAre(0, 2, 3));
+  EXPECT_THAT(ColumnRows(hessian, 1), ElementsAre(1, 2));
+  EXPECT_THAT(ColumnRows(hessian, 2), ElementsAre(0, 1, 2, 3));
+  EXPECT_THAT(ColumnRows(hessian, 3), ElementsAre(0, 2, 3));
 }
 
-TEST_F(CreateBlockJacobianTransposeTest, StartRowBlockSlicesTrailingResiduals) {
+TEST_F(CreateHessianBlockSparsityTest, StartRowBlockSlicesTrailingResiduals) {
   Program* program = problem_.mutable_program();
   program->SetParameterOffsetsAndIndex();
 
-  const Eigen::SparseMatrix<int> jt =
-      CreateBlockJacobianTranspose(*program, /*start_row_block=*/3);
-  ASSERT_EQ(jt.rows(), 4);
-  ASSERT_EQ(jt.cols(), 2);
-  EXPECT_THAT(StoredValues(jt), Each(1));
-  EXPECT_THAT(ColumnRows(jt, 0), ElementsAre(0, 2));
-  EXPECT_THAT(ColumnRows(jt, 1), ElementsAre(0, 2, 3));
+  const Eigen::SparseMatrix<int> hessian =
+      CreateHessianBlockSparsity(*program, /*start_row_block=*/3);
+  ASSERT_EQ(hessian.rows(), 4);
+  ASSERT_EQ(hessian.cols(), 4);
+  EXPECT_THAT(StoredValues(hessian), Each(1));
+  EXPECT_THAT(ColumnRows(hessian, 0), ElementsAre(0, 2, 3));
+  EXPECT_THAT(ColumnRows(hessian, 1), IsEmpty());
+  EXPECT_THAT(ColumnRows(hessian, 2), ElementsAre(0, 2, 3));
+  EXPECT_THAT(ColumnRows(hessian, 3), ElementsAre(0, 2, 3));
 
   const Eigen::SparseMatrix<int> empty_slice =
-      CreateBlockJacobianTranspose(*program, /*start_row_block=*/5);
+      CreateHessianBlockSparsity(*program, /*start_row_block=*/5);
   EXPECT_EQ(empty_slice.rows(), 4);
-  EXPECT_EQ(empty_slice.cols(), 0);
+  EXPECT_EQ(empty_slice.cols(), 4);
   EXPECT_EQ(empty_slice.nonZeros(), 0);
 }
 
-TEST_F(CreateBlockJacobianTransposeTest, SkipsConstantBlocks) {
+TEST_F(CreateHessianBlockSparsityTest, SkipsConstantBlocks) {
   problem_.SetParameterBlockConstant(x_);
   Program* program = problem_.mutable_program();
   program->SetParameterOffsetsAndIndex();
 
-  const Eigen::SparseMatrix<int> jt =
-      CreateBlockJacobianTranspose(*program, /*start_row_block=*/0);
-  ASSERT_EQ(jt.rows(), 4);
-  ASSERT_EQ(jt.cols(), 5);
-  EXPECT_THAT(StoredValues(jt), Each(1));
-  EXPECT_THAT(ColumnRows(jt, 0), IsEmpty());
-  EXPECT_THAT(ColumnRows(jt, 1), ElementsAre(1, 2));
-  EXPECT_THAT(ColumnRows(jt, 2), ElementsAre(2));
-  EXPECT_THAT(ColumnRows(jt, 3), ElementsAre(2));
-  EXPECT_THAT(ColumnRows(jt, 4), ElementsAre(2, 3));
+  const Eigen::SparseMatrix<int> hessian =
+      CreateHessianBlockSparsity(*program, /*start_row_block=*/0);
+  ASSERT_EQ(hessian.rows(), 4);
+  ASSERT_EQ(hessian.cols(), 4);
+  EXPECT_THAT(StoredValues(hessian), Each(1));
+  EXPECT_THAT(ColumnRows(hessian, 0), IsEmpty());
+  EXPECT_THAT(ColumnRows(hessian, 1), ElementsAre(1, 2));
+  EXPECT_THAT(ColumnRows(hessian, 2), ElementsAre(1, 2, 3));
+  EXPECT_THAT(ColumnRows(hessian, 3), ElementsAre(2, 3));
 }
 
-TEST(CreateBlockJacobianTranspose, EmptyProgram) {
+TEST_F(CreateHessianBlockSparsityTest, AllConstantBlocks) {
+  problem_.SetParameterBlockConstant(x_);
+  problem_.SetParameterBlockConstant(y_);
+  problem_.SetParameterBlockConstant(z_);
+  problem_.SetParameterBlockConstant(w_);
+  Program* program = problem_.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  const Eigen::SparseMatrix<int> hessian =
+      CreateHessianBlockSparsity(*program, /*start_row_block=*/0);
+  EXPECT_EQ(hessian.rows(), 4);
+  EXPECT_EQ(hessian.cols(), 4);
+  EXPECT_EQ(hessian.nonZeros(), 0);
+}
+
+TEST(CreateHessianBlockSparsity, EmptyProgram) {
   ProblemImpl problem;
-  const Eigen::SparseMatrix<int> jt =
-      CreateBlockJacobianTranspose(problem.program(), /*start_row_block=*/0);
-  EXPECT_EQ(jt.rows(), 0);
-  EXPECT_EQ(jt.cols(), 0);
-  EXPECT_EQ(jt.nonZeros(), 0);
+  const Eigen::SparseMatrix<int> hessian =
+      CreateHessianBlockSparsity(problem.program(), /*start_row_block=*/0);
+  EXPECT_EQ(hessian.rows(), 0);
+  EXPECT_EQ(hessian.cols(), 0);
+  EXPECT_EQ(hessian.nonZeros(), 0);
 }
 
-TEST_F(CreateBlockJacobianTransposeDeathTest, RejectsUnindexedParameters) {
+TEST_F(CreateHessianBlockSparsityDeathTest, RejectsUnindexedParameters) {
   Program* program = problem_.mutable_program();
   program->parameter_blocks()[0]->set_index(-1);
   EXPECT_DEATH_IF_SUPPORTED(
-      CreateBlockJacobianTranspose(*program, /*start_row_block=*/0),
+      CreateHessianBlockSparsity(*program, /*start_row_block=*/0),
       "SetParameterOffsetsAndIndex");
 }
 
-TEST_F(CreateBlockJacobianTransposeDeathTest, RejectsNegativeStartRowBlock) {
+TEST_F(CreateHessianBlockSparsityDeathTest, RejectsNegativeStartRowBlock) {
   Program* program = problem_.mutable_program();
   program->SetParameterOffsetsAndIndex();
   EXPECT_DEATH_IF_SUPPORTED(
-      CreateBlockJacobianTranspose(*program, /*start_row_block=*/-1),
+      CreateHessianBlockSparsity(*program, /*start_row_block=*/-1),
       "bug in Ceres");
 }
 
-TEST_F(CreateBlockJacobianTransposeDeathTest, RejectsStartRowBlockPastEnd) {
+TEST_F(CreateHessianBlockSparsityDeathTest, RejectsStartRowBlockPastEnd) {
   Program* program = problem_.mutable_program();
   program->SetParameterOffsetsAndIndex();
   EXPECT_DEATH_IF_SUPPORTED(
-      CreateBlockJacobianTranspose(*program, /*start_row_block=*/6),
+      CreateHessianBlockSparsity(*program, /*start_row_block=*/6),
       "bug in Ceres");
 }
 

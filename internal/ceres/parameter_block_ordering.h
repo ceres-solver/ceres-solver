@@ -76,16 +76,15 @@ ComputeRecursiveIndependentSetOrdering(const Program& program);
 CERES_NO_EXPORT Graph<ParameterBlock*> CreateHessianGraph(
     const Program& program);
 
-// Builds the binary CSC block sparsity matrix of J' (starting at
-// start_row_block), with size num_parameter_blocks x num_active_residuals.
-// Constant parameter blocks are omitted. Each column is sorted and
-// deduplicated so every entry of J' * J is bounded by num_active_residuals
-// and cannot overflow signed int.
+// Returns the binary symmetric block sparsity pattern of the Hessian J'J
+// (size num_parameter_blocks x num_parameter_blocks) over residual blocks in
+// [start_row_block, NumResidualBlocks()). Constant parameter blocks have empty
+// rows and columns.
 //
 // Preconditions:
 // - Program::SetParameterOffsetsAndIndex() has been called.
 // - 0 <= start_row_block <= program.NumResidualBlocks().
-CERES_NO_EXPORT Eigen::SparseMatrix<int> CreateBlockJacobianTranspose(
+CERES_NO_EXPORT Eigen::SparseMatrix<int> CreateHessianBlockSparsity(
     const Program& program, int start_row_block);
 
 // Returns the size of each non-empty group in ordering in ascending order of

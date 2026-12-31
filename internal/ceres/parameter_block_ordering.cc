@@ -158,8 +158,8 @@ Graph<ParameterBlock*> CreateHessianGraph(const Program& program) {
   return graph;
 }
 
-Eigen::SparseMatrix<int> CreateBlockJacobianTranspose(
-    const Program& program, const int start_row_block) {
+Eigen::SparseMatrix<int> CreateHessianBlockSparsity(const Program& program,
+                                                    const int start_row_block) {
   const int num_parameter_blocks = program.NumParameterBlocks();
   const std::vector<ResidualBlock*>& residual_blocks =
       program.residual_blocks();
@@ -169,16 +169,24 @@ Eigen::SparseMatrix<int> CreateBlockJacobianTranspose(
   CHECK_LE(start_row_block, num_residual_blocks)
       << "Congratulations, you found a bug in Ceres. Please report it.";
   const int num_cols = num_residual_blocks - start_row_block;
-
   std::vector<int> column_sizes(num_cols);
+  bool has_entries = false;
   for (int c = 0; c < num_cols; ++c) {
     column_sizes[c] =
         residual_blocks[start_row_block + c]->NumParameterBlocks();
+    if (column_sizes[c] > 0) {
+      has_entries = true;
+    }
+  }
+  // Eigen 3.4's reserve(vector) + makeCompressed() reads out of bounds when
+  // cols() == 0; returning early also avoids an empty sparse product.
+  if (!has_entries) {
+    return Eigen::SparseMatrix<int>(num_parameter_blocks, num_parameter_blocks);
   }
 
-  // Reserve per column directly from each residual's arity to avoid a triplet
-  // buffer; coeffRef writes 1 without summing duplicates so every entry of
-  // J' * J is bounded by num_cols.
+  // Build the binary transpose of the active block Jacobian J' via per-column
+  // reserve to avoid a triplet buffer, then form J' * J so memory stays
+  // O(nnz(J) + nnz(H)) even for high-arity residuals.
   Eigen::SparseMatrix<int> jt(num_parameter_blocks, num_cols);
   jt.reserve(column_sizes);
   for (int c = 0; c < num_cols; ++c) {
@@ -198,7 +206,15 @@ Eigen::SparseMatrix<int> CreateBlockJacobianTranspose(
     }
   }
   jt.makeCompressed();
-  return jt;
+
+  if (jt.nonZeros() == 0) {
+    return Eigen::SparseMatrix<int>(num_parameter_blocks, num_parameter_blocks);
+  }
+  Eigen::SparseMatrix<int> hessian = jt * jt.transpose();
+  if (hessian.nonZeros() > 0) {
+    hessian.coeffs().setOnes();
+  }
+  return hessian;
 }
 
 std::vector<int> OrderingToGroupSizes(const ParameterBlockOrdering* ordering) {
