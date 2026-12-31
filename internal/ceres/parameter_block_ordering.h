@@ -33,6 +33,7 @@
 
 #include <vector>
 
+#include "Eigen/SparseCore"
 #include "ceres/graph.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
@@ -74,6 +75,18 @@ ComputeRecursiveIndependentSetOrdering(const Program& program);
 // parameter blocks if they co-occur in a residual block.
 CERES_NO_EXPORT Graph<ParameterBlock*> CreateHessianGraph(
     const Program& program);
+
+// Builds the binary CSC block sparsity matrix of J' (starting at
+// start_row_block), with size num_parameter_blocks x num_active_residuals.
+// Constant parameter blocks are omitted. Each column is sorted and
+// deduplicated so every entry of J' * J is bounded by num_active_residuals
+// and cannot overflow signed int.
+//
+// Preconditions:
+// - Program::SetParameterOffsetsAndIndex() has been called.
+// - 0 <= start_row_block <= program.NumResidualBlocks().
+CERES_NO_EXPORT Eigen::SparseMatrix<int> CreateBlockJacobianTranspose(
+    const Program& program, int start_row_block);
 
 // Returns the size of each non-empty group in ordering in ascending order of
 // group id, or an empty vector when ordering is nullptr.

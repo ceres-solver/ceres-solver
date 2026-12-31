@@ -36,6 +36,8 @@
 #include <utility>
 #include <vector>
 
+#include "Eigen/SparseCore"
+#include "absl/log/check.h"
 #include "ceres/event_logger.h"
 #include "ceres/graph.h"
 #include "ceres/graph_algorithms.h"
@@ -154,6 +156,49 @@ Graph<ParameterBlock*> CreateHessianGraph(const Program& program) {
   }
 
   return graph;
+}
+
+Eigen::SparseMatrix<int> CreateBlockJacobianTranspose(
+    const Program& program, const int start_row_block) {
+  const int num_parameter_blocks = program.NumParameterBlocks();
+  const std::vector<ResidualBlock*>& residual_blocks =
+      program.residual_blocks();
+  const int num_residual_blocks = static_cast<int>(residual_blocks.size());
+  CHECK_GE(start_row_block, 0)
+      << "Congratulations, you found a bug in Ceres. Please report it.";
+  CHECK_LE(start_row_block, num_residual_blocks)
+      << "Congratulations, you found a bug in Ceres. Please report it.";
+  const int num_cols = num_residual_blocks - start_row_block;
+
+  std::vector<int> column_sizes(num_cols);
+  for (int c = 0; c < num_cols; ++c) {
+    column_sizes[c] =
+        residual_blocks[start_row_block + c]->NumParameterBlocks();
+  }
+
+  // Reserve per column directly from each residual's arity to avoid a triplet
+  // buffer; coeffRef writes 1 without summing duplicates so every entry of
+  // J' * J is bounded by num_cols.
+  Eigen::SparseMatrix<int> jt(num_parameter_blocks, num_cols);
+  jt.reserve(column_sizes);
+  for (int c = 0; c < num_cols; ++c) {
+    const ResidualBlock* residual_block = residual_blocks[start_row_block + c];
+    for (int j = 0; j < residual_block->NumParameterBlocks(); ++j) {
+      const ParameterBlock* pb = residual_block->parameter_blocks()[j];
+      if (pb->IsConstant()) {
+        continue;
+      }
+      const int row = pb->index();
+      CHECK_GE(row, 0)
+          << "Did you forget to call Program::SetParameterOffsetsAndIndex()? "
+          << "Congratulations, you found a bug in Ceres. Please report it.";
+      CHECK_LT(row, num_parameter_blocks)
+          << "Congratulations, you found a bug in Ceres. Please report it.";
+      jt.coeffRef(row, c) = 1;
+    }
+  }
+  jt.makeCompressed();
+  return jt;
 }
 
 std::vector<int> OrderingToGroupSizes(const ParameterBlockOrdering* ordering) {

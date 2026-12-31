@@ -33,6 +33,7 @@
 #include <ostream>
 #include <vector>
 
+#include "Eigen/SparseCore"
 #include "absl/strings/str_format.h"
 #include "ceres/graph.h"
 #include "ceres/ordered_groups.h"
@@ -53,6 +54,7 @@ void PrintTo(const SchurOrdering& ordering, std::ostream* os) {
 
 namespace {
 
+using ::testing::Each;
 using ::testing::ElementsAre;
 using ::testing::ElementsAreArray;
 using ::testing::ExplainMatchResult;
@@ -60,6 +62,25 @@ using ::testing::IsEmpty;
 using ::testing::Pair;
 using ::testing::StringMatchResultListener;
 using ::testing::UnorderedElementsAre;
+
+std::vector<int> ColumnRows(const Eigen::SparseMatrix<int>& matrix, int col) {
+  std::vector<int> rows;
+  for (Eigen::SparseMatrix<int>::InnerIterator it(matrix, col); it; ++it) {
+    rows.push_back(static_cast<int>(it.row()));
+  }
+  return rows;
+}
+
+std::vector<int> StoredValues(const Eigen::SparseMatrix<int>& matrix) {
+  std::vector<int> values;
+  values.reserve(matrix.nonZeros());
+  for (int col = 0; col < matrix.outerSize(); ++col) {
+    for (Eigen::SparseMatrix<int>::InnerIterator it(matrix, col); it; ++it) {
+      values.push_back(it.value());
+    }
+  }
+  return values;
+}
 
 MATCHER_P2(SchurOrderingIs, independent_set_size_matcher, blocks_matcher, "") {
   bool ok = true;
@@ -115,6 +136,8 @@ class FourBlockProblemTest : public ::testing::Test {
 };
 
 class CreateHessianGraphTest : public FourBlockProblemTest {};
+class CreateBlockJacobianTransposeTest : public FourBlockProblemTest {};
+class CreateBlockJacobianTransposeDeathTest : public FourBlockProblemTest {};
 class ComputeSchurOrderingTest : public FourBlockProblemTest {};
 class ComputeRecursiveIndependentSetOrderingTest : public FourBlockProblemTest {
 };
@@ -170,6 +193,91 @@ TEST_F(CreateHessianGraphTest, OneFixed) {
               UnorderedElementsAre(parameter_blocks[1], parameter_blocks[3]));
   EXPECT_THAT(graph.Neighbors(parameter_blocks[3]),
               UnorderedElementsAre(parameter_blocks[2]));
+}
+
+TEST_F(CreateBlockJacobianTransposeTest, NoFixed) {
+  Program* program = problem_.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  const Eigen::SparseMatrix<int> jt =
+      CreateBlockJacobianTranspose(*program, /*start_row_block=*/0);
+  ASSERT_EQ(jt.rows(), 4);
+  ASSERT_EQ(jt.cols(), 5);
+  EXPECT_THAT(StoredValues(jt), Each(1));
+  EXPECT_THAT(ColumnRows(jt, 0), ElementsAre(0));
+  EXPECT_THAT(ColumnRows(jt, 1), ElementsAre(1, 2));
+  EXPECT_THAT(ColumnRows(jt, 2), ElementsAre(0, 2));
+  EXPECT_THAT(ColumnRows(jt, 3), ElementsAre(0, 2));
+  EXPECT_THAT(ColumnRows(jt, 4), ElementsAre(0, 2, 3));
+}
+
+TEST_F(CreateBlockJacobianTransposeTest, StartRowBlockSlicesTrailingResiduals) {
+  Program* program = problem_.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  const Eigen::SparseMatrix<int> jt =
+      CreateBlockJacobianTranspose(*program, /*start_row_block=*/3);
+  ASSERT_EQ(jt.rows(), 4);
+  ASSERT_EQ(jt.cols(), 2);
+  EXPECT_THAT(StoredValues(jt), Each(1));
+  EXPECT_THAT(ColumnRows(jt, 0), ElementsAre(0, 2));
+  EXPECT_THAT(ColumnRows(jt, 1), ElementsAre(0, 2, 3));
+
+  const Eigen::SparseMatrix<int> empty_slice =
+      CreateBlockJacobianTranspose(*program, /*start_row_block=*/5);
+  EXPECT_EQ(empty_slice.rows(), 4);
+  EXPECT_EQ(empty_slice.cols(), 0);
+  EXPECT_EQ(empty_slice.nonZeros(), 0);
+}
+
+TEST_F(CreateBlockJacobianTransposeTest, SkipsConstantBlocks) {
+  problem_.SetParameterBlockConstant(x_);
+  Program* program = problem_.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+
+  const Eigen::SparseMatrix<int> jt =
+      CreateBlockJacobianTranspose(*program, /*start_row_block=*/0);
+  ASSERT_EQ(jt.rows(), 4);
+  ASSERT_EQ(jt.cols(), 5);
+  EXPECT_THAT(StoredValues(jt), Each(1));
+  EXPECT_THAT(ColumnRows(jt, 0), IsEmpty());
+  EXPECT_THAT(ColumnRows(jt, 1), ElementsAre(1, 2));
+  EXPECT_THAT(ColumnRows(jt, 2), ElementsAre(2));
+  EXPECT_THAT(ColumnRows(jt, 3), ElementsAre(2));
+  EXPECT_THAT(ColumnRows(jt, 4), ElementsAre(2, 3));
+}
+
+TEST(CreateBlockJacobianTranspose, EmptyProgram) {
+  ProblemImpl problem;
+  const Eigen::SparseMatrix<int> jt =
+      CreateBlockJacobianTranspose(problem.program(), /*start_row_block=*/0);
+  EXPECT_EQ(jt.rows(), 0);
+  EXPECT_EQ(jt.cols(), 0);
+  EXPECT_EQ(jt.nonZeros(), 0);
+}
+
+TEST_F(CreateBlockJacobianTransposeDeathTest, RejectsUnindexedParameters) {
+  Program* program = problem_.mutable_program();
+  program->parameter_blocks()[0]->set_index(-1);
+  EXPECT_DEATH_IF_SUPPORTED(
+      CreateBlockJacobianTranspose(*program, /*start_row_block=*/0),
+      "SetParameterOffsetsAndIndex");
+}
+
+TEST_F(CreateBlockJacobianTransposeDeathTest, RejectsNegativeStartRowBlock) {
+  Program* program = problem_.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+  EXPECT_DEATH_IF_SUPPORTED(
+      CreateBlockJacobianTranspose(*program, /*start_row_block=*/-1),
+      "bug in Ceres");
+}
+
+TEST_F(CreateBlockJacobianTransposeDeathTest, RejectsStartRowBlockPastEnd) {
+  Program* program = problem_.mutable_program();
+  program->SetParameterOffsetsAndIndex();
+  EXPECT_DEATH_IF_SUPPORTED(
+      CreateBlockJacobianTranspose(*program, /*start_row_block=*/6),
+      "bug in Ceres");
 }
 
 TEST_F(ComputeSchurOrderingTest, NoFixed) {

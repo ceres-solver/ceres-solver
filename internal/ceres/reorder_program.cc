@@ -66,6 +66,13 @@ namespace ceres::internal {
 
 namespace {
 
+// Only SuiteSparse AMD (CAMD) supports elimination group constraints during
+// fill-reducing ordering.
+bool SupportsGroupConstraints(const ReorderProgramOptions& options) {
+  return options.sparse_linear_algebra_library_type == SUITE_SPARSE &&
+         options.ordering_type == OrderingType::AMD;
+}
+
 Eigen::SparseMatrix<int> CreateBlockJacobian(
     const TripletSparseMatrix& block_jacobian_transpose) {
   using SparseMatrix = Eigen::SparseMatrix<int>;
@@ -116,23 +123,6 @@ std::vector<int> ParameterBlockGroupIds(
   return group_ids;
 }
 
-absl::StatusOr<std::vector<int>>
-OrderingForSparseNormalCholeskyUsingSuiteSparse(
-    const OrderingType ordering_type,
-    const TripletSparseMatrix& tsm_block_jacobian_transpose,
-    const std::vector<ParameterBlock*>& parameter_blocks,
-    const ParameterBlockOrdering* parameter_block_ordering) {
-  std::vector<int> elimination_groups;
-  if (ordering_type == OrderingType::AMD &&
-      parameter_block_ordering != nullptr &&
-      parameter_block_ordering->NumGroups() > 1) {
-    elimination_groups =
-        ParameterBlockGroupIds(parameter_blocks, *parameter_block_ordering);
-  }
-  return SuiteSparse::Ordering(
-      tsm_block_jacobian_transpose, ordering_type, elimination_groups);
-}
-
 // Computes a fill reducing ordering of the symmetric block sparsity pattern
 // using the sparse linear algebra library. When elimination_groups is
 // non-empty, sparse_linear_algebra_library_type must be SUITE_SPARSE and
@@ -157,26 +147,6 @@ absl::StatusOr<std::vector<int>> ComputeFillReducingOrdering(
                  << "Please report this error to the developers.";
       return absl::InternalError("Unsupported sparse linear algebra library.");
   }
-}
-
-// Computes a fill reducing ordering of the block sparsity pattern of the
-// normal equations using the sparse linear algebra library.
-absl::StatusOr<std::vector<int>> OrderingForSparseNormalCholesky(
-    const ReorderProgramOptions& options,
-    const TripletSparseMatrix& tsm_block_jacobian_transpose) {
-  // TODO(sameeragarwal): This conversion from a TripletSparseMatrix
-  // to a Eigen::Triplet matrix is unfortunate, but unavoidable for
-  // now. It is not a significant performance penalty in the grand
-  // scheme of things. The right thing to do here would be to get a
-  // compressed row sparse matrix representation of the jacobian and
-  // go from there. But that is a project for another day.
-  using SparseMatrix = Eigen::SparseMatrix<int>;
-  const SparseMatrix block_jacobian =
-      CreateBlockJacobian(tsm_block_jacobian_transpose);
-  const SparseMatrix block_hessian =
-      block_jacobian.transpose() * block_jacobian;
-  return ComputeFillReducingOrdering(
-      options, block_hessian, /*elimination_groups=*/{});
 }
 
 // Returns the bucket index for residual_block: the smallest non-constant
@@ -474,24 +444,30 @@ static absl::StatusOr<ReorderProgramResult> ReorderProgramForSchur(
   };
 }
 
+// Orders all parameter blocks using a fill-reducing ordering of the block
+// normal equations J' * J (restricted to residuals from start_row_block
+// onward). Forming J' * J explicitly lets all backends share the symmetric
+// ordering path and avoids CHOLMOD's slower rectangular NESDIS path.
 static absl::Status ReorderNormalEquationsColumns(
     const ReorderProgramOptions& options,
     const ParameterBlockOrdering* parameter_block_ordering,
     const int start_row_block,
     Program* program) {
-  // Compute a block sparse presentation of J'.
-  std::unique_ptr<TripletSparseMatrix> tsm_block_jacobian_transpose(
-      program->CreateJacobianBlockSparsityTranspose(start_row_block));
+  const Eigen::SparseMatrix<int> block_jacobian_transpose =
+      CreateBlockJacobianTranspose(*program, start_row_block);
+  const Eigen::SparseMatrix<int> block_hessian =
+      block_jacobian_transpose * block_jacobian_transpose.transpose();
+
+  std::vector<int> elimination_groups;
+  if (SupportsGroupConstraints(options) &&
+      parameter_block_ordering != nullptr &&
+      parameter_block_ordering->NumGroups() > 1) {
+    elimination_groups = ParameterBlockGroupIds(program->parameter_blocks(),
+                                                *parameter_block_ordering);
+  }
 
   const absl::StatusOr<std::vector<int>> ordering =
-      options.sparse_linear_algebra_library_type == SUITE_SPARSE
-          ? OrderingForSparseNormalCholeskyUsingSuiteSparse(
-                options.ordering_type,
-                *tsm_block_jacobian_transpose,
-                program->parameter_blocks(),
-                parameter_block_ordering)
-          : OrderingForSparseNormalCholesky(options,
-                                            *tsm_block_jacobian_transpose);
+      ComputeFillReducingOrdering(options, block_hessian, elimination_groups);
   if (!ordering.ok()) {
     return ordering.status();
   }
