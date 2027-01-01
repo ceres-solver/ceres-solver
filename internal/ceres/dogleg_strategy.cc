@@ -358,7 +358,7 @@ void DoglegStrategy::ComputeSubspaceDoglegStep(double* dogleg) {
   }
 
   // Create the full step from the optimal 2d solution.
-  dogleg_step = subspace_basis_ * minimum;
+  dogleg_step.noalias() = subspace_basis_ * minimum;
   dogleg_step_norm_ = radius_;
   dogleg_step.array() /= diagonal_.array();
   VLOG(3) << "Dogleg subspace step size: " << dogleg_step_norm_
@@ -431,7 +431,7 @@ Vector DoglegStrategy::MakePolynomialForBoundaryConstrainedProblem() const {
   polynomial(1) = 2.0 * r2 * trB;
   polynomial(2) = r2 * (trB * trB + 2.0 * detB) - subspace_g_.squaredNorm();
   polynomial(3) =
-      -2.0 * (subspace_g_.transpose() * B_adj * subspace_g_ - r2 * detB * trB);
+      -2.0 * (subspace_g_.dot(B_adj * subspace_g_) - r2 * detB * trB);
   polynomial(4) = r2 * detB * detB - (B_adj * subspace_g_).squaredNorm();
 
   return polynomial;
