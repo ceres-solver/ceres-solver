@@ -45,6 +45,9 @@
 #include <utility>
 
 #include "Eigen/Core"
+// Retained for backwards compatibility with downstream callers that rely on
+// ceres/ceres.h transitively providing Eigen/Dense (Geometry, LU, SVD, etc.).
+#include "Eigen/Dense"  // IWYU pragma: keep
 #include "absl/container/fixed_array.h"
 #include "absl/log/absl_check.h"
 #include "ceres/cost_function.h"
