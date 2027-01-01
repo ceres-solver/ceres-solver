@@ -1472,30 +1472,15 @@ namespace Eigen {
 // Creating a specialization of NumTraits enables placing Jet objects inside
 // Eigen arrays, getting all the goodness of Eigen combined with autodiff.
 template <typename T, int N>
-struct NumTraits<ceres::Jet<T, N>> {
+struct NumTraits<ceres::Jet<T, N>> : GenericNumTraits<ceres::Jet<T, N>> {
   using Real = ceres::Jet<T, N>;
   using NonInteger = ceres::Jet<T, N>;
   using Nested = ceres::Jet<T, N>;
   using Literal = ceres::Jet<T, N>;
 
-  static typename ceres::Jet<T, N> dummy_precision() {
-    return ceres::Jet<T, N>(NumTraits<T>::dummy_precision());
+  static Real dummy_precision() {
+    return Real(NumTraits<T>::dummy_precision());
   }
-
-  static inline Real epsilon() {
-    return Real(std::numeric_limits<T>::epsilon());
-  }
-
-  static inline Real quiet_NaN() {
-    return Real(std::numeric_limits<T>::quiet_NaN());
-  }
-
-  static inline Real infinity() {
-    return Real(std::numeric_limits<T>::infinity());
-  }
-
-  static inline int digits10() { return NumTraits<T>::digits10(); }
-  static inline int max_digits10() { return NumTraits<T>::max_digits10(); }
 
   enum {
     IsComplex = 0,
@@ -1507,9 +1492,6 @@ struct NumTraits<ceres::Jet<T, N>> {
     MulCost = 3,
     RequireInitialization = 1
   };
-
-  static inline Real highest() { return Real((std::numeric_limits<T>::max)()); }
-  static inline Real lowest() { return Real(-(std::numeric_limits<T>::max)()); }
 };
 
 // Specifying the return type of binary operations between Jets and scalar types

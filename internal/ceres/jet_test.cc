@@ -1195,6 +1195,33 @@ TEST(Jet, DummyPrecisionFollowsScalar) {
               JetEq(J(Eigen::NumTraits<double>::dummy_precision())));
 }
 
+TEST(Jet, EigenNumTraitsAndStableNorms) {
+  EXPECT_EQ(Eigen::NumTraits<J>::digits(), Eigen::NumTraits<double>::digits());
+  EXPECT_EQ(Eigen::NumTraits<J>::digits10(),
+            Eigen::NumTraits<double>::digits10());
+  EXPECT_EQ(Eigen::NumTraits<J>::max_digits10(),
+            Eigen::NumTraits<double>::max_digits10());
+  EXPECT_EQ(Eigen::NumTraits<J>::min_exponent(),
+            Eigen::NumTraits<double>::min_exponent());
+  EXPECT_EQ(Eigen::NumTraits<J>::max_exponent(),
+            Eigen::NumTraits<double>::max_exponent());
+  EXPECT_THAT(Eigen::NumTraits<J>::epsilon(),
+              JetEq(J(Eigen::NumTraits<double>::epsilon())));
+  EXPECT_THAT(Eigen::NumTraits<J>::highest(),
+              JetEq(J(Eigen::NumTraits<double>::highest())));
+  EXPECT_THAT(Eigen::NumTraits<J>::lowest(),
+              JetEq(J(Eigen::NumTraits<double>::lowest())));
+  EXPECT_THAT(Eigen::NumTraits<J>::infinity(),
+              JetEq(J(Eigen::NumTraits<double>::infinity())));
+  EXPECT_TRUE(std::isnan(Eigen::NumTraits<J>::quiet_NaN().a));
+
+  Eigen::Matrix<J, 2, 1> v;
+  v << MakeJet(3.0, 1.0, -2.0), MakeJet(4.0, 0.5, 1.5);
+  const J expected = v.norm();
+  EXPECT_THAT(v.blueNorm(), IsAlmostEqualTo(expected));
+  EXPECT_THAT(v.stableNorm(), IsAlmostEqualTo(expected));
+}
+
 TEST(Jet, JetsInEigenMatrices) {
   J x = MakeJet(2.3, -2.7, 1e-3);
   J y = MakeJet(1.7, 0.5, 1e+2);
