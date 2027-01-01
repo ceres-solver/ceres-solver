@@ -30,6 +30,7 @@
 
 #include "ceres/dense_cholesky.h"
 
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <sstream>
@@ -103,7 +104,13 @@ TEST_P(DenseCholeskyTest, FactorAndSolve) {
       lhs += VectorType::Ones(num_cols).asDiagonal();
       Vector x = VectorType::Random(num_cols);
       Vector rhs = lhs * x;
-      lhs.triangularView<Eigen::StrictlyUpper>().setZero();
+      // Poison the strictly upper triangle so any read produces NaN on all
+      // builds and any double-to-float cast trips UBSan float-cast-overflow.
+      const bool use_nan_poison = (trial % 2 == 0);
+      const double poison = use_nan_poison
+                                ? std::numeric_limits<double>::quiet_NaN()
+                                : std::numeric_limits<double>::max();
+      lhs.triangularView<Eigen::StrictlyUpper>().setConstant(poison);
       Vector actual = Vector::Random(num_cols);
 
       LinearSolver::Summary summary;
@@ -113,6 +120,15 @@ TEST_P(DenseCholeskyTest, FactorAndSolve) {
       EXPECT_THAT(
           actual,
           RelativeNormNear(x, std::numeric_limits<double>::epsilon() * 10));
+      for (int c = 0; c < num_cols; ++c) {
+        for (int r = 0; r < c; ++r) {
+          if (use_nan_poison) {
+            EXPECT_TRUE(std::isnan(lhs(r, c)));
+          } else {
+            EXPECT_EQ(lhs(r, c), poison);
+          }
+        }
+      }
     }
   }
 }

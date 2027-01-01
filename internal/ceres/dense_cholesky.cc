@@ -187,8 +187,9 @@ LinearSolverTerminationType EigenDenseCholesky::Solve(const double* rhs,
 
 LinearSolverTerminationType FloatEigenDenseCholesky::Factorize(
     int num_cols, double* lhs, std::string* message) {
-  llt_.compute(
-      Eigen::Map<const Eigen::MatrixXd>(lhs, num_cols, num_cols).cast<float>());
+  llt_.compute(Eigen::Map<const Eigen::MatrixXd>(lhs, num_cols, num_cols)
+                   .cast<float>()
+                   .triangularView<Eigen::Lower>());
   if (llt_.info() != Eigen::Success) {
     *message = "Eigen failure. Unable to perform dense Cholesky factorization.";
     return LinearSolverTerminationType::FAILURE;
@@ -277,7 +278,9 @@ LinearSolverTerminationType LAPACKDenseCholesky::Solve(const double* rhs,
 LinearSolverTerminationType FloatLAPACKDenseCholesky::Factorize(
     int num_cols, double* lhs, std::string* message) {
   num_cols_ = num_cols;
-  lhs_ = Eigen::Map<Eigen::MatrixXd>(lhs, num_cols, num_cols).cast<float>();
+  lhs_.resize(num_cols, num_cols);
+  lhs_.triangularView<Eigen::Lower>() =
+      Eigen::Map<const Eigen::MatrixXd>(lhs, num_cols, num_cols).cast<float>();
 
   const char uplo = 'L';
   const LapackInt lapack_num_cols = num_cols_;
@@ -329,8 +332,7 @@ LinearSolverTerminationType FloatLAPACKDenseCholesky::Solve(
 
   *message = "Success";
   termination_type_ = LinearSolverTerminationType::SUCCESS;
-  VectorRef(solution, num_cols_) =
-      rhs_and_solution_.head(num_cols_).cast<double>();
+  VectorRef(solution, num_cols_) = rhs_and_solution_.cast<double>();
   return termination_type_;
 }
 
