@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <sstream>
 #include <stdexcept>  // IWYU pragma: keep -- std::domain_error on Linux
 #include <string>
 #include <type_traits>
@@ -1174,6 +1175,10 @@ static_assert(std::is_same_v<decltype(+std::declval<const J&>()), J>,
               "Unary plus must return a Jet by value, since a reference "
               "dangles when the operand is a temporary.");
 
+static_assert(std::numeric_limits<J>::max_digits10 ==
+                  std::numeric_limits<double>::max_digits10,
+              "numeric_limits<Jet<T, N>> must mirror numeric_limits<T>.");
+
 static_assert(std::numeric_limits<J>::min_exponent10 ==
                   std::numeric_limits<double>::min_exponent10,
               "numeric_limits<Jet<T, N>> must mirror numeric_limits<T>.");
@@ -1199,8 +1204,6 @@ TEST(Jet, EigenNumTraitsAndStableNorms) {
   EXPECT_EQ(Eigen::NumTraits<J>::digits(), Eigen::NumTraits<double>::digits());
   EXPECT_EQ(Eigen::NumTraits<J>::digits10(),
             Eigen::NumTraits<double>::digits10());
-  EXPECT_EQ(Eigen::NumTraits<J>::max_digits10(),
-            Eigen::NumTraits<double>::max_digits10());
   EXPECT_EQ(Eigen::NumTraits<J>::min_exponent(),
             Eigen::NumTraits<double>::min_exponent());
   EXPECT_EQ(Eigen::NumTraits<J>::max_exponent(),
@@ -1220,6 +1223,14 @@ TEST(Jet, EigenNumTraitsAndStableNorms) {
   const J expected = v.norm();
   EXPECT_THAT(v.blueNorm(), IsAlmostEqualTo(expected));
   EXPECT_THAT(v.stableNorm(), IsAlmostEqualTo(expected));
+
+  // FullPrecision formatting calls NumTraits<J>::max_digits10() on Eigen 5
+  // (and digits10() on Eigen 3.4), raising precision above the default 6.
+  Eigen::Matrix<J, 1, 1> third;
+  third << MakeJet(1.0 / 3.0, 1.0, -2.0);
+  std::ostringstream os;
+  os << third.format(Eigen::IOFormat(Eigen::FullPrecision));
+  EXPECT_THAT(os.str(), ::testing::HasSubstr("0.333333333333333"));
 }
 
 TEST(Jet, JetsInEigenMatrices) {
