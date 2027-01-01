@@ -867,6 +867,58 @@ TEST(SphereManifold, DeathTests) {
   EXPECT_DEATH_IF_SUPPORTED(SphereManifold<Eigen::Dynamic> x(1), "size");
 }
 
+TEST(SphereManifold, NormalFunctionTest2D) {
+  SphereManifold<2> manifold;
+  EXPECT_EQ(manifold.AmbientSize(), 2);
+  EXPECT_EQ(manifold.TangentSize(), 1);
+
+  for (int trial = 0; trial < kNumTrials; ++trial) {
+    const Vector x = Vector::Random(manifold.AmbientSize());
+    Vector y = Vector::Random(manifold.AmbientSize());
+    const Vector delta = Vector::Random(manifold.TangentSize());
+
+    if (x.norm() == 0.0 || y.norm() == 0.0) {
+      continue;
+    }
+
+    // x and y need to have the same length.
+    y *= x.norm() / y.norm();
+
+    EXPECT_THAT_MANIFOLD_INVARIANTS_HOLD(manifold, x, delta, y, kTolerance);
+  }
+}
+
+TEST(SphereManifold, NormalFunctionTestDynamic2D) {
+  SphereManifold<ceres::DYNAMIC> manifold(2);
+  EXPECT_EQ(manifold.AmbientSize(), 2);
+  EXPECT_EQ(manifold.TangentSize(), 1);
+
+  for (int trial = 0; trial < kNumTrials; ++trial) {
+    const Vector x = Vector::Random(manifold.AmbientSize());
+    Vector y = Vector::Random(manifold.AmbientSize());
+    const Vector delta = Vector::Random(manifold.TangentSize());
+
+    if (x.norm() == 0.0 || y.norm() == 0.0) {
+      continue;
+    }
+
+    // x and y need to have the same length.
+    y *= x.norm() / y.norm();
+
+    EXPECT_THAT_MANIFOLD_INVARIANTS_HOLD(manifold, x, delta, y, kTolerance);
+  }
+}
+
+TEST(SphereManifold, MinusAntipodalDynamic) {
+  SphereManifold<ceres::DYNAMIC> manifold(4);
+  const Vector4d x(1.0, 0.0, 0.0, 0.0);
+  const Vector4d y = -x;
+  Vector3d delta = Vector3d::Constant(-1.0);
+  EXPECT_TRUE(manifold.Minus(y.data(), x.data(), delta.data()));
+  const Vector3d expected(0.0, 0.0, constants::pi);
+  EXPECT_THAT(delta, NormNear(expected, kTolerance));
+}
+
 TEST(SphereManifold, NormalFunctionTest) {
   SphereManifold<4> manifold;
   EXPECT_EQ(manifold.AmbientSize(), 4);
@@ -1006,6 +1058,48 @@ TEST(LineManifold, Plus) {
     Vector6d gtY;
     gtY << Vector3d(1.0, 2.0, 0.0), Vector3d(kHalfSqrt2, kHalfSqrt2, 0.0);
     EXPECT_THAT(y, NormNear(gtY, kTolerance));
+  }
+}
+
+TEST(LineManifold, NormalFunctionTest2D) {
+  LineManifold<2> manifold;
+  EXPECT_EQ(manifold.AmbientSize(), 4);
+  EXPECT_EQ(manifold.TangentSize(), 2);
+
+  for (int trial = 0; trial < kNumTrials; ++trial) {
+    Vector x = Vector::Random(manifold.AmbientSize());
+    Vector y = Vector::Random(manifold.AmbientSize());
+    const Vector delta = Vector::Random(manifold.TangentSize());
+
+    if (x.tail<2>().norm() == 0.0) {
+      continue;
+    }
+
+    x.tail<2>().normalize();
+    manifold.Plus(x.data(), delta.data(), y.data());
+
+    EXPECT_THAT_MANIFOLD_INVARIANTS_HOLD(manifold, x, delta, y, kTolerance);
+  }
+}
+
+TEST(LineManifold, NormalFunctionTestDynamic2D) {
+  LineManifold<ceres::DYNAMIC> manifold(2);
+  EXPECT_EQ(manifold.AmbientSize(), 4);
+  EXPECT_EQ(manifold.TangentSize(), 2);
+
+  for (int trial = 0; trial < kNumTrials; ++trial) {
+    Vector x = Vector::Random(manifold.AmbientSize());
+    Vector y = Vector::Random(manifold.AmbientSize());
+    const Vector delta = Vector::Random(manifold.TangentSize());
+
+    if (x.tail(2).norm() == 0.0) {
+      continue;
+    }
+
+    x.tail(2).normalize();
+    manifold.Plus(x.data(), delta.data(), y.data());
+
+    EXPECT_THAT_MANIFOLD_INVARIANTS_HOLD(manifold, x, delta, y, kTolerance);
   }
 }
 

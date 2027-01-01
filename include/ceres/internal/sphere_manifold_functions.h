@@ -90,6 +90,8 @@ template <typename VT, typename JacobianT>
 inline void ComputeSphereManifoldPlusJacobian(const VT& x,
                                               JacobianT* jacobian) {
   constexpr int AmbientSpaceDim = VT::RowsAtCompileTime;
+  constexpr int TangentSpaceDim =
+      AmbientSpaceDim == Eigen::Dynamic ? Eigen::Dynamic : AmbientSpaceDim - 1;
   using AmbientVector = Eigen::Matrix<double, AmbientSpaceDim, 1>;
   const int ambient_size = x.size();
   const int tangent_size = x.size() - 1;
@@ -102,13 +104,13 @@ inline void ComputeSphereManifoldPlusJacobian(const VT& x,
   // have trouble deducing the type of v automatically.
   ComputeHouseholderVector<VT, double, AmbientSpaceDim>(x, &v, &beta);
 
-  // The Jacobian is equal to J = H.leftCols(size_ - 1) where H is the
+  // The Jacobian is equal to J = ||x|| * H.leftCols(size_ - 1) where H is the
   // Householder matrix (H = I - beta * v * v').
-  for (int i = 0; i < tangent_size; ++i) {
-    (*jacobian).col(i) = -beta * v(i) * v;
-    (*jacobian)(i, i) += 1.0;
-  }
-  (*jacobian) *= x.norm();
+  const double x_norm = x.norm();
+  jacobian->noalias() =
+      (-beta * x_norm) * v *
+      v.template head<TangentSpaceDim>(tangent_size).transpose();
+  jacobian->diagonal().array() += x_norm;
 }
 
 template <typename VT, typename XT, typename YT, typename YMinusXT>
@@ -128,7 +130,7 @@ inline void ComputeSphereManifoldMinus(
   const double hy_norm = hy.template head<TangentSpaceDim>(tangent_size).norm();
   if (hy_norm == 0.0) {
     y_minus_x->setZero();
-    y_minus_x->data()[tangent_size - 1] = y_last >= 0 ? 0.0 : constants::pi;
+    (*y_minus_x)(tangent_size - 1) = y_last >= 0 ? 0.0 : constants::pi;
   } else {
     *y_minus_x = std::atan2(hy_norm, y_last) / hy_norm *
                  hy.template head<TangentSpaceDim>(tangent_size);
@@ -139,6 +141,8 @@ template <typename VT, typename JacobianT>
 inline void ComputeSphereManifoldMinusJacobian(const VT& x,
                                                JacobianT* jacobian) {
   constexpr int AmbientSpaceDim = VT::RowsAtCompileTime;
+  constexpr int TangentSpaceDim =
+      AmbientSpaceDim == Eigen::Dynamic ? Eigen::Dynamic : AmbientSpaceDim - 1;
   using AmbientVector = Eigen::Matrix<double, AmbientSpaceDim, 1>;
   const int ambient_size = x.size();
   const int tangent_size = x.size() - 1;
@@ -151,16 +155,13 @@ inline void ComputeSphereManifoldMinusJacobian(const VT& x,
   // have trouble deducing the type of v automatically.
   ComputeHouseholderVector<VT, double, AmbientSpaceDim>(x, &v, &beta);
 
-  // The Jacobian is equal to J = H.leftCols(size_ - 1) where H is the
+  // The Jacobian is equal to J = H.topRows(size_ - 1) / ||x|| where H is the
   // Householder matrix (H = I - beta * v * v').
-  for (int i = 0; i < tangent_size; ++i) {
-    // NOTE: The transpose is used for correctness (the product is expected to
-    // be a row vector), although here there seems to be no difference between
-    // transposing or not for Eigen (possibly a compile-time auto fix).
-    (*jacobian).row(i) = -beta * v(i) * v.transpose();
-    (*jacobian)(i, i) += 1.0;
-  }
-  (*jacobian) /= x.norm();
+  const double inv_x_norm = 1.0 / x.norm();
+  jacobian->noalias() = (-beta * inv_x_norm) *
+                        v.template head<TangentSpaceDim>(tangent_size) *
+                        v.transpose();
+  jacobian->diagonal().array() += inv_x_norm;
 }
 
 }  // namespace ceres::internal

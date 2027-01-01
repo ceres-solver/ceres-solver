@@ -195,7 +195,7 @@ template <int AmbientSpaceDimension>
 bool SphereManifold<AmbientSpaceDimension>::Minus(const double* y_ptr,
                                                   const double* x_ptr,
                                                   double* y_minus_x_ptr) const {
-  AmbientVector y = Eigen::Map<const AmbientVector>(y_ptr, size_);
+  Eigen::Map<const AmbientVector> y(y_ptr, size_);
   Eigen::Map<const AmbientVector> x(x_ptr, size_);
   Eigen::Map<TangentVector> y_minus_x(y_minus_x_ptr, size_ - 1);
 
