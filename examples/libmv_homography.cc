@@ -67,6 +67,7 @@
 #include <utility>
 
 #include "Eigen/Core"
+#include "Eigen/LU"
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"
 #include "ceres/ceres.h"

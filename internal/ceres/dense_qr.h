@@ -40,7 +40,8 @@
 #include <optional>
 #include <vector>
 
-#include "Eigen/Dense"
+#include "Eigen/Core"
+#include "Eigen/QR"
 #include "ceres/context_impl.h"
 #include "ceres/eigen.h"
 #include "ceres/internal/disable_warnings.h"

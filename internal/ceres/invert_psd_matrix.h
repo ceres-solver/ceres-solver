@@ -31,8 +31,9 @@
 #ifndef CERES_INTERNAL_INVERT_PSD_MATRIX_H_
 #define CERES_INTERNAL_INVERT_PSD_MATRIX_H_
 
+#include "Eigen/Cholesky"
 #include "Eigen/Core"
-#include "Eigen/Dense"
+#include "Eigen/LU"
 #include "ceres/eigen.h"
 
 namespace ceres::internal {

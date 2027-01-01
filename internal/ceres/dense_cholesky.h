@@ -40,7 +40,8 @@
 #include <optional>
 #include <vector>
 
-#include "Eigen/Dense"
+#include "Eigen/Cholesky"
+#include "Eigen/Core"
 #include "ceres/context_impl.h"
 #include "ceres/cuda_buffer.h"
 #include "ceres/linear_solver.h"

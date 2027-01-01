@@ -44,7 +44,7 @@
 #include <limits>
 #include <utility>
 
-#include "Eigen/Dense"
+#include "Eigen/Core"
 #include "absl/container/fixed_array.h"
 #include "absl/log/absl_check.h"
 #include "ceres/cost_function.h"
