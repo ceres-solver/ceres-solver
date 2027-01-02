@@ -103,7 +103,7 @@ FILENAME_SHORTENING_MAP = dict(
 
 COPYRIGHT_HEADER = (
 """// Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -141,14 +141,12 @@ COPYRIGHT_HEADER = (
 
 BUNDLE_ADJUSTMENT_TEST_TEMPLATE = (COPYRIGHT_HEADER + """
 
-#include "ceres/bundle_adjustment_test_util.h"
-#include "ceres/internal/config.h"
+%(config_include)s%(preprocessor_conditions_begin)s#include "ceres/bundle_adjustment_test_util.h"
 #include "ceres/problem.h"
 #include "ceres/solver.h"
 #include "ceres/types.h"
 #include "gtest/gtest.h"
 
-%(preprocessor_conditions_begin)s
 namespace ceres::internal {
 
 TEST_F(BundleAdjustmentTest,
@@ -258,18 +256,18 @@ def generate_bundle_test(linear_solver,
     preprocessor_conditions_begin.append('#ifndef CERES_NO_CUDA')
     preprocessor_conditions_end.insert(0, '#endif  // CERES_NO_CUDA')
 
-  # If there are #ifdefs, put newlines around them.
+  # Only include config.h when preprocessor guards reference config macros.
   if preprocessor_conditions_begin:
-    preprocessor_conditions_begin.insert(0, '')
-    preprocessor_conditions_begin.append('')
-    preprocessor_conditions_end.insert(0, '')
-    preprocessor_conditions_end.append('')
-
-  # Put #ifdef/#ifndef stacks into the template parameters.
-  template_parameters['preprocessor_conditions_begin'] = '\n'.join(
-      preprocessor_conditions_begin)
-  template_parameters['preprocessor_conditions_end'] = '\n'.join(
-      preprocessor_conditions_end)
+    template_parameters['config_include'] = (
+        '#include "ceres/internal/config.h"  // IWYU pragma: keep\n\n')
+    template_parameters['preprocessor_conditions_begin'] = (
+        '\n'.join(preprocessor_conditions_begin) + '\n\n')
+    template_parameters['preprocessor_conditions_end'] = (
+        '\n' + '\n'.join(preprocessor_conditions_end) + '\n')
+  else:
+    template_parameters['config_include'] = ''
+    template_parameters['preprocessor_conditions_begin'] = ''
+    template_parameters['preprocessor_conditions_end'] = ''
 
   # Substitute variables into the test template, and write the result to a file.
   filename_tag = '_'.join(FILENAME_SHORTENING_MAP.get(x) for x in [

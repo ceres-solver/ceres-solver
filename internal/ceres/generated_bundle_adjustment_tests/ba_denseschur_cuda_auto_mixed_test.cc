@@ -1,5 +1,5 @@
 // Ceres Solver - A fast non-linear least squares minimizer
-// Copyright 2023 Google Inc. All rights reserved.
+// Copyright 2026 Google Inc. All rights reserved.
 // http://ceres-solver.org/
 //
 // Redistribution and use in source and binary forms, with or without
@@ -35,15 +35,15 @@
 //
 // This file is generated using generate_bundle_adjustment_tests.py.
 
+#include "ceres/internal/config.h"  // IWYU pragma: keep
+
+#ifndef CERES_NO_CUDA
+
 #include "ceres/bundle_adjustment_test_util.h"
-#include "ceres/internal/config.h"
 #include "ceres/problem.h"
 #include "ceres/solver.h"
 #include "ceres/types.h"
 #include "gtest/gtest.h"
-
-
-#ifndef CERES_NO_CUDA
 
 namespace ceres::internal {
 

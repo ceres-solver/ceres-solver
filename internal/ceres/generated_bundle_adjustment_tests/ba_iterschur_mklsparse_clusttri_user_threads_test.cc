@@ -35,15 +35,15 @@
 //
 // This file is generated using generate_bundle_adjustment_tests.py.
 
+#include "ceres/internal/config.h"  // IWYU pragma: keep
+
+#ifndef CERES_NO_MKL
+
 #include "ceres/bundle_adjustment_test_util.h"
-#include "ceres/internal/config.h"
 #include "ceres/problem.h"
 #include "ceres/solver.h"
 #include "ceres/types.h"
 #include "gtest/gtest.h"
-
-
-#ifndef CERES_NO_MKL
 
 namespace ceres::internal {
 
