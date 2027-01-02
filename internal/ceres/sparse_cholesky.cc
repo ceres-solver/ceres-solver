@@ -38,12 +38,9 @@
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
-#include "ceres/eigensparse.h"
 #include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/iterative_refiner.h"
 #include "ceres/linear_solver.h"
-#include "ceres/mkl_sparse.h"
-#include "ceres/suitesparse.h"
 #include "ceres/types.h"
 
 #ifndef CERES_NO_ACCELERATE_SPARSE
@@ -52,6 +49,18 @@
 
 #ifndef CERES_NO_CUDA
 #include "ceres/cuda_sparse_cholesky.h"
+#endif
+
+#ifdef CERES_USE_EIGEN_SPARSE
+#include "ceres/eigensparse.h"
+#endif
+
+#ifndef CERES_NO_MKL
+#include "ceres/mkl_sparse.h"
+#endif
+
+#ifndef CERES_NO_SUITESPARSE
+#include "ceres/suitesparse.h"
 #endif
 
 namespace ceres::internal {

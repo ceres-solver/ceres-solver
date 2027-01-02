@@ -31,7 +31,7 @@
 #ifndef CERES_INTERNAL_LAPACK_H_
 #define CERES_INTERNAL_LAPACK_H_
 
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 
 #ifndef CERES_NO_LAPACK
 

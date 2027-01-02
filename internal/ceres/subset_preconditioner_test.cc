@@ -42,7 +42,7 @@
 #include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/eigen.h"
 #include "ceres/inner_product_computer.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/preconditioner.h"
 #include "ceres/test_util.h"
 #include "ceres/types.h"

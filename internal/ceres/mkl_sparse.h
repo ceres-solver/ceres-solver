@@ -35,18 +35,22 @@
 #include "ceres/internal/config.h"  // IWYU pragma: keep
 // clang-format on
 
-#include <cstdint>
-#include <memory>
-#include <string>
 #include <vector>
 
 #include "Eigen/SparseCore"
 #include "absl/status/statusor.h"
-#include "ceres/compressed_row_sparse_matrix.h"
-#include "ceres/eigen.h"
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
+
+#ifndef CERES_NO_MKL
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "ceres/compressed_row_sparse_matrix.h"
+#include "ceres/eigen.h"
 #include "ceres/sparse_cholesky.h"
+#endif  // CERES_NO_MKL
 
 namespace ceres::internal {
 

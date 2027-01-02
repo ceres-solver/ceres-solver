@@ -34,7 +34,7 @@
 
 #include "absl/log/log.h"
 #include "absl/strings/ascii.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 
 namespace ceres {
 

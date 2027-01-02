@@ -33,21 +33,21 @@
 
 // This include must come before any #ifndef check on Ceres compile options.
 // clang-format off
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 // clang-format on
 
 #include <memory>
 #include <optional>
-#include <vector>
+#include <string>
 
 #include "Eigen/Cholesky"
 #include "Eigen/Core"
-#include "ceres/context_impl.h"
-#include "ceres/cuda_buffer.h"
+#include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"
 
 #ifndef CERES_NO_CUDA
 #include "ceres/context_impl.h"
+#include "ceres/cuda_buffer.h"
 #include "cuda_runtime.h"
 #include "cusolverDn.h"
 #endif  // CERES_NO_CUDA

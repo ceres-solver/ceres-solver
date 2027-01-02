@@ -33,8 +33,7 @@
 #include <string>
 
 #include "Eigen/Core"  // IWYU pragma: keep -- EIGEN_VERSION_STRING / EIGEN_*_VERSION
-#include "ceres/internal/config.h"
-#include "ceres/internal/export.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/version.h"
 #ifndef CERES_NO_CUDA
 #include "cuda_runtime.h"

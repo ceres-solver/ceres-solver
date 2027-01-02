@@ -41,8 +41,9 @@
 #include "ceres/covariance.h"
 #include "ceres/covariance_impl.h"
 #include "ceres/eigen.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/problem.h"
+#include "ceres/types.h"
 
 namespace ceres::internal {
 namespace {

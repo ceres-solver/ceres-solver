@@ -32,7 +32,7 @@
 // End-to-end tests for Ceres using Powell's function.
 
 #include "ceres/autodiff_cost_function.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/jet.h"
 #include "ceres/problem.h"
 #include "ceres/solver.h"

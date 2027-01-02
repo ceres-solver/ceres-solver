@@ -43,7 +43,7 @@
 #include "absl/strings/str_format.h"
 #include "ceres/context_impl.h"
 #include "ceres/eigen.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/iterative_refiner.h"
 #include "ceres/linear_solver.h"
 #include "ceres/test_util.h"

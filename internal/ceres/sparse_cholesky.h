@@ -31,15 +31,11 @@
 #ifndef CERES_INTERNAL_SPARSE_CHOLESKY_H_
 #define CERES_INTERNAL_SPARSE_CHOLESKY_H_
 
-// This include must come before any #ifndef check on Ceres compile options.
-// clang-format off
-#include "ceres/internal/config.h"
-// clang-format on
-
 #include <memory>
 #include <string>
 
 #include "absl/status/statusor.h"
+#include "ceres/compressed_row_sparse_matrix.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"
 #include "ceres/linear_solver.h"

@@ -33,16 +33,15 @@
 
 // This include must come before any #ifndef check on Ceres compile options.
 // clang-format off
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 // clang-format on
 
 #include <memory>
 #include <optional>
-#include <vector>
+#include <string>
 
 #include "Eigen/Core"
 #include "Eigen/QR"
-#include "ceres/context_impl.h"
 #include "ceres/eigen.h"
 #include "ceres/internal/disable_warnings.h"
 #include "ceres/internal/export.h"

@@ -38,7 +38,7 @@
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
-#include "ceres/internal/config.h"
+#include "ceres/internal/config.h"  // IWYU pragma: keep
 #include "ceres/iterative_refiner.h"
 #include "ceres/lapack.h"
 #include "ceres/linear_solver.h"
